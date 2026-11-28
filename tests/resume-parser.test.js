@@ -1011,3 +1011,171 @@ test("skills-rail tool names do not become job records", () => {
     "an acronym-tailed tool name never lands in the company slot");
   assert.ok(!r.experience.some((e) => /EPDMS/.test(e.company || "")), "tool names are not employment records");
 });
+
+/* ------------------------------------------------------------------ */
+/* Import→export data-integrity regressions (spaced text, parens,      */
+/* work modes, skill labels, project pipes, wrapped bullets, GPA).     */
+/* ------------------------------------------------------------------ */
+
+test("parenthesized role qualifiers never split title from organization", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nFull Stack Developer (Project - Based) | Rathisoft Innovation | Sep 2025 – Jan 2026 • Lahore, Pakistan\n• Delivered client website"
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.equal(r.experience[0].role, "Full Stack Developer (Project - Based)");
+  assert.equal(r.experience[0].company, "Rathisoft Innovation");
+  assert.equal(r.experience[0].location, "Lahore, Pakistan");
+});
+
+test("work-mode cells land in location, not in the bullet details", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nSoftware Engineer | Acme Corp | Apr 2026 – Jul 2026 • Hybrid\n• Built things\nConsultant | Beta LLC | 2023 – 2025\nRemote\n• Advised teams"
+  ).resume;
+  assert.equal(r.experience[0].location, "Hybrid");
+  assert.ok(!/Hybrid/i.test(r.experience[0].details || ""), "mode is not a bullet");
+  assert.equal(r.experience[1].location, "Remote");
+  assert.ok(!/Remote/i.test(r.experience[1].details || ""), "bare mode line is not a bullet");
+});
+
+test("OCR-style spaced hyphens, split years and letter fragments normalize", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nDeveloper | Acme | 20 18 – 202 0\n• Built and shipped end - to - end systems\n• Collaborated with cross - functional teams"
+  ).resume;
+  assert.equal(r.experience[0].start, "2018");
+  assert.equal(r.experience[0].end, "2020");
+  assert.ok(/end-to-end/.test(r.experience[0].details || ""), "spaced hyphens rejoin");
+  assert.ok(/cross-functional/.test(r.experience[0].details || ""), "hyphen chains rejoin");
+});
+
+test("stray spacing before commas and periods is repaired", () => {
+  const lines = normalizeResumeLines("translate feedback into requirements .\ncontent sharing , feeds");
+  assert.ok(lines[0].endsWith("requirements."), "period re-attaches");
+  assert.ok(/sharing,/.test(lines[1]), "comma re-attaches");
+});
+
+test("education entries split degree from school incl. plural institutions", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\nIntermediate Pre Engineering — Concordia Colleges | 202 0 – 20 22\nBS, Software Engineering — The University of Lahore | 2022 – 2026"
+  ).resume;
+  const inter = r.education.find((e) => /Intermediate/.test(e.degree || ""));
+  assert.ok(inter, "intermediate record exists");
+  assert.equal(inter.school, "Concordia Colleges");
+  assert.equal(inter.start, "2020");
+  assert.equal(inter.end, "2022");
+  const bs = r.education.find((e) => /Software Engineering/.test(e.degree || ""));
+  assert.ok(bs && /University of Lahore/.test(bs.school || ""), "BS keeps its school");
+});
+
+test("education preserves GPA and multi-line details", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\nB.S. Computer Science — Massachusetts Institute of Technology | 2018 – 2022 | GPA: 3.8/4.0\n• Dean's List 2020\nM.S. Data Science — Stanford University, Stanford, CA | Sep 2022 – Jun 2024"
+  ).resume;
+  const bs = r.education.find((e) => /B\.S\./.test(e.degree || ""));
+  assert.ok(/GPA: 3\.8\/4\.0/.test(bs.details || ""), "GPA lands in details");
+  assert.ok(/Dean/.test(bs.details || ""), "sub-line joins the same record");
+  const ms = r.education.find((e) => /M\.S\./.test(e.degree || ""));
+  assert.equal(ms.location, "Stanford, CA");
+  assert.equal(ms.end, "Jun 2024");
+});
+
+test("pipe-merged project rows keep name, stack, link and dates together", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nPROJECTS\nPortfolio Site — React, TypeScript | github.com/jane/portfolio | 2023\n• Personal site with blog engine\nData Pipeline Tool — Python, Airflow — https://pipeline.example.com\n• ETL workflows for analytics"
+  ).resume;
+  assert.equal(r.projects.length, 2, "no orphan cells become projects");
+  assert.equal(r.projects[0].name, "Portfolio Site");
+  assert.equal(r.projects[0].role, "React, TypeScript");
+  assert.equal(r.projects[0].link, "github.com/jane/portfolio");
+  assert.ok(/blog engine/.test(r.projects[0].details || ""), "bullet joins its project");
+  assert.equal(r.projects[1].link, "https://pipeline.example.com");
+  assert.ok(/ETL workflows/.test(r.projects[1].details || ""));
+});
+
+test("a 'Portfolio' word inside a project name is not claimed as a heading", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nPROJECTS\nPortfolio Site — React\n• Built it\nSecond Project — Vue"
+  ).resume;
+  assert.equal(r.projects[0].name, "Portfolio Site", "leading section word stays in the name");
+  assert.equal(r.projects[1].name, "Second Project");
+});
+
+test("Languages: label inside a skills section does not hijack the section", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nTECHNICAL SKILLS\nLanguages: JavaScript, TypeScript, Python\nFrontend & Mobile: React.js, Flutter\nBackend: Node.js, Express.js\nSKILLS\nTeamwork, Communication"
+  ).resume;
+  assert.ok(r.skills.includes("JavaScript"), "programming languages stay skills");
+  assert.ok(r.skills.includes("Flutter"), "compound &-labels strip");
+  assert.ok(r.skills.includes("Express.js"));
+  assert.ok(r.skills.includes("Teamwork"), "second skills section still merges");
+  assert.deepEqual(r.languages, [], "no human languages invented");
+});
+
+test("real language lists still extract to languages, never to skills", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nLANGUAGES\nEnglish — Fluent, Urdu — Native\nSKILLS\nJavaScript, Python"
+  ).resume;
+  assert.ok(r.languages.some((l) => /English/.test(l)));
+  assert.ok(!r.skills.some((s) => /^(English|Urdu)/.test(s)), "languages stay out of skills");
+});
+
+test("spaced hyphens inside profile URLs are repaired", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nLahore, Pakistan | jane@example.com | linkedin.com/in/jane - marie - doe |\nhttps://github.com/jane - doe"
+  ).resume;
+  assert.equal(r.profile.linkedin, "linkedin.com/in/jane-marie-doe");
+  assert.equal(r.profile.github, "https://github.com/jane-doe");
+});
+
+test("multi-column pipe rows route cells to the right sections", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\njane@example.com\nEDUCATION | SKILLS\nBS — Westlake University | JavaScript, React\n2018 – 2022 | Python, Django"
+  ).resume;
+  assert.ok(r.education.some((e) => /Westlake/.test(e.school || "") || /Westlake/.test(e.degree || "")), "left column lands in education");
+  assert.ok(r.skills.includes("JavaScript") || r.skills.some((s) => /React/.test(s)), "right column lands in skills");
+});
+
+test("adjacent title/company/date cells keep association across entries", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nSenior Engineer | Acme Corp | Jan 2020 – Present\n• Led platform work\nJunior Engineer | Beta Inc | Jun 2017 – Dec 2019 • Austin, TX\n• Shipped features"
+  ).resume;
+  assert.equal(r.experience.length, 2);
+  assert.deepEqual(
+    r.experience.map((e) => [e.role, e.company]),
+    [["Senior Engineer", "Acme Corp"], ["Junior Engineer", "Beta Inc"]],
+    "titles and companies never cross-bind"
+  );
+  assert.equal(r.experience[1].location, "Austin, TX");
+});
+
+test("wrapped bullets rejoin inside a record instead of spawning entries", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nEngineer | Acme | 2020 – 2022\n• Built and shipped scalable web applications covering both frontend and\nbackend layers.\n• Second bullet stays separate."
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.ok(/frontend and backend layers/.test(r.experience[0].details || ""), "wrapped bullet merges");
+  assert.ok(/Second bullet/.test(r.experience[0].details || ""));
+});
+
+test("multi-page extraction artifacts (form feeds, page numbers) are dropped", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\njane@example.com\nWORK EXPERIENCE\nEngineer | Acme | 2020 – 2022\n• First bullet\n\f2\nPage 2 of 3\n• Continued bullet"
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.ok(/Continued bullet/.test(r.experience[0].details || ""), "content after page break survives");
+  assert.ok(!/Page 2/.test(r.experience[0].details || ""), "page furniture is gone");
+});
+
+test("import → edit → re-sanitize keeps every field association intact", () => {
+  const parsed = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nEngineer | Acme | 2020 – 2022 • Hybrid\n• Built systems\nEDUCATION\nBS — Westlake University | 2016 – 2020\nPROJECTS\nSite — React | github.com/jane/site"
+  ).resume;
+  // Simulate an editor change, then run the same sanitize path save uses.
+  parsed.experience[0].details = "Rewritten bullet by the user";
+  parsed.projects[0].name = "Edited Site Name";
+  const restored = safeResume(JSON.parse(JSON.stringify(parsed)));
+  assert.equal(restored.experience[0].company, "Acme");
+  assert.equal(restored.experience[0].location, "Hybrid");
+  assert.equal(restored.experience[0].details, "Rewritten bullet by the user");
+  assert.equal(restored.projects[0].name, "Edited Site Name");
+  assert.equal(restored.education[0].school, "Westlake University");
+});

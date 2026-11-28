@@ -296,7 +296,7 @@ const DEGREE_RE = /\b(b\.?\s?sc|bachelor|master|m\.?\s?sc|mba|ph\.?\s?d|doctorat
 // "school education" — a subject/skill phrase ("middle school education"),
 // not an institution. "Harvard School of Education" still matches via "of".
 // instituto/universidad/politécnico/escuela — non-English institution names.
-const INSTITUTION_RE = /\b(university|college|institute|academy|polytechnic|instituto|universidad|universit[eé]|polit[eé]cnico|escuela|facultad|faculdade|ecole|hochschule)\b|\bschool\b(?!\s+education)/i;
+const INSTITUTION_RE = /\b(universit(?:y|ies)|colleges?|institutes?|academ(?:y|ies)|polytechnics?|instituto|universidad|universit[eé]|polit[eé]cnico|escuela|facultad|faculdade|ecole|hochschule)\b|\bschools?\b(?!\s+education)/i;
 const MS_OFFICE_RE = /\bm\.?s\.?\s+(office|word|excel|powerpoint|outlook|project|visio|access|sql|teams?|paint|dos|windows)\b/i;
 // A trailing state code is a place, not a credential — "Oxford, MS" must not
 // read as "Master of Science" and split an institution out of its record.
@@ -324,7 +324,23 @@ export function normalizeResumeLines(source) {
     .replace(/\f/g, "\n")
     .replace(/\r/g, "\n")
     .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").replace(/^[•●▪◦‣*·\-–—~»›▸‹]\s*/, "").trim())
+    .map((line) => line.replace(/\s+/g, " ")
+      // PDF/OCR spacing damage — repair before any structural parsing:
+      // lowercase words split at their hyphen ("hands - on" → "hands-on",
+      // "end - to - end" chains). Uppercase-anchored "Role - Company"
+      // separators are untouched.
+      .replace(/([a-z]) - ([a-z])/g, "$1-$2")
+      // Years split mid-digits by extraction ("20 22", "202 0") — rejoin
+      // when the two halves combine into a plausible 4-digit year.
+      .replace(/\b((?:19|20)\d{0,2}) (\d{1,2})\b/g, (whole, left, right) =>
+        (left + right).length === 4 ? left + right : whole)
+      // A lone consonant glued to its word fragment ("b uilt", "d eveloped")
+      // — vowels and "a"/"I" are real words and stay separate.
+      .replace(/\b([bcdfghjklmnpqrstvwxz]) ([a-z]{2,})\b/g, "$1$2")
+      // Orphaned spacing before punctuation ("sharing ,", "requirements .").
+      .replace(/(\S) ,/g, "$1,")
+      .replace(/(\w) \.$/, "$1.")
+      .replace(/^[•●▪◦‣*·\-–—~»›▸‹]\s*/, "").trim())
     .filter((line) => line
       && !/^(page\s+)?\d+\s*(of\s+\d+)?$/i.test(line)
       // Template footers, boilerplate, dot-leader artifacts and personal-data
@@ -573,7 +589,14 @@ export function splitResumeSections(lines) {
             // AND TRAINING" — the content is a school line, not credentials.
             || /^training$/i.test(delimiter[1].trim()));
           const expContent = current === "experience" && (ACTION_START_RE.test(content) || (ROLE_WORD_RE.test(content) && !isDegreeLine(content)));
-          if (eduContent || expContent) {
+          // "Languages:" inside a skills section labels programming
+          // languages ("Languages: JavaScript, TypeScript") — a human-language
+          // row ("Languages: English, Urdu") still claims the section.
+          const skillContent = current === "skills" && possible.key === "languages" && (() => {
+            const cells = splitOutsideParentheses(content);
+            return cells.length && cells.filter((cell) => !isLanguageEntry(cell)).length > cells.length / 2;
+          })();
+          if (eduContent || expContent || skillContent) {
             push(current, line);
             prevWasHeading = false;
             continue;
@@ -617,6 +640,11 @@ export function splitResumeSections(lines) {
       prevHeadingKey = match.key;
     } else if (columnMap && current !== "header") {
       routeColumnLine(line);
+    } else if (current === "projects" && /\|/.test(line)) {
+      // "Name — stack | link | 2023" is one project record, not columns —
+      // orphan cells like "2023" would otherwise become fake entries.
+      push(current, line);
+      lazyTarget = current;
     } else if (current !== "header" && /\|/.test(line)
       && !new RegExp("^\\s*" + DATE_POINT_RE + "\\s*[-–—]?\\s*\\|", "i").test(line)) {
       // Interleaved columns without a declared heading row: route each
@@ -632,8 +660,10 @@ export function splitResumeSections(lines) {
       } else if (parts.length >= 2) {
         // The left cell may be a heading row with content glued on:
         // "EDUCATION AND O Master of Science | Electrical Engineering | 2015".
+        // A "heading" for the section already open is a content word —
+        // "Portfolio Site — React" inside Projects keeps "Portfolio".
         const embedded = leadingHeading(parts[0]);
-        if (embedded) {
+        if (embedded && embedded.key !== current) {
           current = embedded.key;
           if (!sections[current]) sections[current] = [];
           headingLines.push(embedded.normalized);
@@ -645,7 +675,12 @@ export function splitResumeSections(lines) {
         } else {
         const targets = parts.map((part, partIndex) => {
           if (partIndex === 0) return current;
-          if (ACTION_START_RE.test(part) || (ROLE_WORD_RE.test(part) && !isDegreeLine(part))) {
+          // A bare role-word cell ("Trainer") inside a skills row is a skill
+          // item — only date/org evidence moves it to experience.
+          const roleEvidence = ACTION_START_RE.test(part)
+            || (ROLE_WORD_RE.test(part) && !isDegreeLine(part)
+              && (current !== "skills" || extractDateRange(part) || /\b(?:19|20)\d{2}\b/.test(part) || ORG_WORD_RE.test(part)));
+          if (roleEvidence) {
             return "experience";
           }
           if (!ROLE_WORD_RE.test(part) && (isDegreeLine(part) || INSTITUTION_RE.test(part))) {
@@ -767,8 +802,8 @@ export function joinSplitDateLines(lines, kind) {
 // "City, ST", "City ST", "City, Country" tails on company/school lines are the
 // entry's location, not part of the organization name. Never split a name
 // that grammatically continues into the place ("University of Tampa, FL").
-const TRAILING_STATE_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3}?)\s*,?\s*([A-Z]{2})$/;
-const TRAILING_COUNTRY_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3}?)\s*,\s*([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})$/;
+const TRAILING_STATE_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})\s*,?\s*([A-Z]{2})$/;
+const TRAILING_COUNTRY_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})\s*,\s*([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})$/;
 // Institution words only block a place that IS the word ("University, IL") —
 // "College Park, MD" is a real city. Corporate suffixes block anywhere in the
 // name ("U.A.E Exchange Co L.L.C, U.A.E." is a company, not a place).
@@ -794,7 +829,29 @@ export function extractTrailingLocation(text) {
   const city = match[2].replace(/\s+/g, " ").trim();
   const region = match[3].trim();
   if (isBlockedPlace(city) || city.length < 2) return { text: value, location: "" };
-  return { text: remainder.replace(/[\s,/|•·-]+$/g, ""), location: city + ", " + region };
+  // "…, Chicago, Illinois, US" — a capitalized comma-segment just before the
+  // captured tail is the city proper, not part of the remainder. Address and
+  // org vocabulary disqualifies it ("…120 Main Street, Chicago, IL" keeps
+  // only the tail).
+  let location = city + ", " + region;
+  let remainderText = remainder.replace(/[\s,/|•·-]+$/g, "");
+  const segment = remainder.match(/,\s*([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,2})\s*$/);
+  if (segment && !isBlockedPlace(segment[1])
+    && !/\d|\b(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|floor|suite|ste|apt|apartment|highway|hwy|po box|box)\b\.?/i.test(segment[1])) {
+    location = segment[1] + ", " + location;
+    remainderText = remainder.slice(0, remainder.length - segment[0].length).replace(/[\s,/|•·-]+$/g, "");
+  } else {
+    // "Q Chicago, Illinois, US" — OCR icon noise replaced the comma between
+    // the city and the rest. A 1-2 char noise token before the last capital
+    // word plays the comma's role.
+    const iconRest = remainder.replace(/[\s,/|•·-]+$/g, "")
+      .match(/^[A-Za-z]{1,2}\s+([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,2})$/);
+    if (iconRest && !isBlockedPlace(iconRest[1])) {
+      location = iconRest[1] + ", " + location;
+      remainderText = "";
+    }
+  }
+  return { text: remainderText, location };
 }
 
 // A whole line that is only a place: "New York, NY", "Chicago IL", "Karachi, Pakistan".
@@ -883,9 +940,14 @@ export function isLanguageEntry(value) {
 }
 
 function collectSkillItems(lines) {
-  const categoryPrefix = /^(?:programming languages?|languages?|frameworks?|libraries|tools?|platforms?|databases?|cloud|technologies|technical skills|soft skills|hard skills|core competencies|methodologies|other skills?|core|back\s*end|front\s*end|full\s*stack|backend & data|frontend & design|data|delivery|devops|mobile|web|general|additional|also|extras?|other|strengths|specialties|specialities)\s*[:：-]\s*/i;
-  // A lone group label ("Languages", "Tools") carries no skill itself.
-  const groupLabel = /^(?:programming languages?|programming|languages?|frameworks?|libraries|tools?|platforms?|databases?|cloud|technologies|technical skills|soft skills|hard skills|core competencies|methodologies|other skills?|core|back\s*end|front\s*end|full\s*stack|data|devops|mobile|web|general|extras?|other|strengths|specialties|specialities|skills?|competencies|expertise|areas of expertise|professional|technical)\s*[:：-]?\s*$/i;
+  const skillLabelWord = "(?:programming(?:\\s*languages?)?|languages?|frameworks?|libraries|tools?|platforms?|databases?|cloud|technologies|technical skills|soft skills|hard skills|core competencies|methodologies|other skills?|core|back\\s*end|front\\s*end|full\\s*stack|data|analytics|delivery|devops|mobile|web|design|development|engineering|management|science|general|additional|also|extras?|other|strengths|specialties|specialities|skills?|competencies|expertise|areas of expertise|professional|technical|infrastructure|security|testing)";
+  // Category labels may be &-joined or space-joined compounds:
+  // "Frontend & Mobile:", "Databases & Cloud:", "Web Development:".
+  const categoryPrefix = new RegExp("^" + skillLabelWord + "(?:\\s*[&/+]?\\s*" + skillLabelWord + ")*\\s*[:：-]\\s*", "i");
+  // A lone group label ("Languages", "Tools & Platforms") carries no skill
+  // itself — compounds here need an explicit joiner, so a standalone
+  // "Data Science" or "Web Design" skill item is never swallowed.
+  const groupLabel = new RegExp("^" + skillLabelWord + "(?:\\s*[&/+]\\s*" + skillLabelWord + ")*\\s*[:：-]?\\s*$", "i");
   // Competency sentences are prose, not skill tokens.
   const prose = /^(?:awareness|knowledge|experience|hands[- ]on|proven|fluent|native|intermediate|elementary|conversational|bilingual|basic|strong|ability|skilled|proficient|expertise|familiar|working knowledge|in[- ]depth|extensive|solid|excellent|good|deep|advanced|comprehensive|thorough|developed|demonstrated|proactively|liaising|sharing)\b/i;
   // Join lines whose parentheses were left open by a wrapped bullet:
@@ -994,6 +1056,9 @@ function isLikelyEntryTitle(line, kind) {
     // with a capital or digit and never with a past-tense work verb.
     if (/^[a-z(]/.test(value)) return false;
     if (/^(?:built|developed|created|designed|implemented|used|using|incorporated|utilized|adopted|leveraged|employed|delivered|worked|helped|assisted|led|managed|collaborated|mobile app live|flutter\/firebase app|saas that|live real estate website|ai-tools marketplace with)\b/i.test(value)) return false;
+    // Lowercase prose connectors mark a wrapped description, not a title:
+    // "Personal site with blog engine" vs the name "Portfolio Site".
+    if (/ (?:with|using|via|that|which|featuring|including|while|where|because|for) /.test(value)) return false;
     if (/\b(?:that publishes|live on google play|with ai mood|with admin|end-to-end|meta review pending|contributed; in development|github|google play|app store|tmdb apis?|spotify apis?|youtube apis?)\b/i.test(value)) return false;
     return value.length <= 100 && !/^https?:\/\//i.test(value);
   }
@@ -1041,7 +1106,27 @@ function splitRoleAndOrganization(value) {
     const rest = slashParts[0] === place ? slashParts[1] : slashParts[0];
     return { title: rest, organization: place, extras: [] };
   }
-  const explicitParts = text.split(/\s+[|·•/]\s+|\s+[–—-]\s+/).map((part) => part.trim()).filter(Boolean);
+  // Separator split that respects parentheses — "(Project - Based)" is part
+  // of the title, not a title/org boundary.
+  const explicitParts = [];
+  {
+    let depth = 0;
+    let buffer = "";
+    for (let index = 0; index < text.length; index += 1) {
+      const ch = text[index];
+      const separator = depth === 0 && text.slice(index).match(/^\s+[|·•/]\s+|^\s+[–—-]\s+/);
+      if (separator) {
+        if (buffer.trim()) explicitParts.push(buffer.trim());
+        buffer = "";
+        index += separator[0].length - 1;
+        continue;
+      }
+      if (ch === "(" || ch === "[") depth += 1;
+      else if (ch === ")" || ch === "]") depth = Math.max(0, depth - 1);
+      buffer += ch;
+    }
+    if (buffer.trim()) explicitParts.push(buffer.trim());
+  }
   // A dash-separated pair of role words is one compound title
   // ("Airline Pilot - First Officer"), not "Role - Company".
   if (explicitParts.length >= 2 && !(explicitParts.length === 2 && ROLE_WORD_RE.test(explicitParts[0]) && ROLE_WORD_RE.test(explicitParts[1]))) {
@@ -1265,7 +1350,20 @@ function parseEntryBlocks(lines, kind) {
       organization = swapped;
       split.organization = swapped;
     }
+    // The split-derived organization can also be a duty tail glued to the
+    // title ("Trainer — Helped clients…") — same evidence bar as remaining
+    // lines, and the rejected text returns to the record's details.
+    if (organization && kind === "experience"
+      && (ACTION_START_RE.test(organization) || THIRD_PERSON_START_RE.test(organization)
+        || (/^[A-Z][a-z]{2,}ed\b/.test(organization) && !ORG_WORD_RE.test(organization)))) {
+      split.extras.push(organization);
+      organization = "";
+      split.organization = "";
+    }
     const remaining = content.filter((line) => line !== titleLine && !split.extras.includes(line));
+    split.extras.forEach((extra) => {
+      if (!split.organization && !remaining.includes(extra)) remaining.unshift(extra);
+    });
     const isOrgCandidate = (line) =>
       line.length <= 95 &&
       // "2"/"0000" — bare rating glyphs or page numbers, never an employer.
@@ -1296,6 +1394,14 @@ function parseEntryBlocks(lines, kind) {
       // employer name ("Revamped organizational introduction…").
       !ACTION_START_RE.test(line) &&
       !THIRD_PERSON_START_RE.test(line) &&
+      // Any past-tense-verb lead is a duty — "Helped clients of all ages
+      // improve health" (the verb list can't name every verb). Org names
+      // survive only when the whole line is short and name-shaped —
+      // "Advanced Micro Devices", "United Airlines" — not a prose sentence
+      // that merely contains an org word mid-stream.
+      !(/^[A-Z][a-z]{2,}ed\b/.test(line)
+        && !(ORG_WORD_RE.test(line) && line.split(/\s+/).length <= 6)
+        && !/^(?:advanced|united|applied|associated|allied|combined|consolidated|dedicated|affiliated|accredited)\b/i.test(line)) &&
       // A wrapped bullet can end mid-sentence ("…algorithms and programming
       // languages to") — an organization never ends on a function word.
       !/\b(?:and|or|of|the|to|in|for|with|under|on|at|as|by|are|is|an?|its?|their|our|your|we|from)\.?$/i.test(line) &&
@@ -1401,6 +1507,15 @@ function parseEntryBlocks(lines, kind) {
         remaining.splice(index, 1);
       }
     }
+    // Standalone work-mode lines ("Hybrid", "Remote", "On-site") describe
+    // where the work happened — they are the entry's location, not bullets.
+    for (let index = remaining.length - 1; index >= 0; index -= 1) {
+      const bare = remaining[index].trim().replace(/^[•●▪◦‣*·~»›▸‹]\s*/, "");
+      if (/^(remote|hybrid|on[- ]?site|freelance|contract|part[- ]?time|full[- ]?time)\.?$/i.test(bare)) {
+        if (!inlineLocation) inlineLocation = bare.replace(/\s+/g, " ").replace(/\.$/, "");
+        remaining.splice(index, 1);
+      }
+    }
     for (let index = remaining.length - 1; index >= 0; index -= 1) {
       if (SUB_LABEL_RE.test(remaining[index])) remaining.splice(index, 1);
     }
@@ -1418,7 +1533,21 @@ function parseEntryBlocks(lines, kind) {
       remaining.unshift(organization);
       organization = "";
     }
-    const details = remaining.join("\n").replace(/^[•●▪◦‣*·~»›▸‹]\s*/gm, "").trim();
+    // Bullet markers are stripped upstream, so a wrapped bullet arrives as
+    // two lines ("…frontend and" + "backend layers."). Rejoin a line that
+    // grammatically continues the previous one — the previous line ends
+    // mid-sentence (comma, conjunction, preposition) or this line starts
+    // lowercase — so exports don't render fake extra bullets.
+    const details = remaining.reduce((joined, line) => {
+      const prev = joined[joined.length - 1];
+      const prevOpen = prev && !/[.!?:;)\]}"'%»›]\s*$/.test(prev);
+      if (prev && prevOpen && (/^[a-z]/.test(line) || /(?:,|;|and|or|of|the|to|in|for|with|by|on|at|as|&|an?|into|via|using)\s*$/i.test(prev))) {
+        joined[joined.length - 1] = prev + " " + line;
+      } else {
+        joined.push(line);
+      }
+      return joined;
+    }, []).join("\n").replace(/^[•●▪◦‣*·~»›▸‹]\s*/gm, "").trim();
 
     if (kind === "education") {
       const degreeLine = content.find((line) => isDegreeLine(line)) || titleLine;
@@ -1495,7 +1624,7 @@ function parseEntryBlocks(lines, kind) {
         } else {
           // "Amravati University, Shegaon, Maharashtra" — the institution
           // name ends at the first comma; the rest is its location.
-          const boundary = school.match(/^(.{3,70}?\b(?:university|college|institute|academy|polytechnic|school|high school)\b[^,]*)\s*,\s*(.+)$/i);
+          const boundary = school.match(/^(.{3,70}?\b(?:universit(?:y|ies)|colleges?|institutes?|academ(?:y|ies)|polytechnics?|schools?|high schools?)\b[^,]*)\s*,\s*(.+)$/i);
           if (boundary && !location) {
             school = boundary[1].trim();
             location = boundary[2].replace(/[,|]+/g, ", ").replace(/\s+/g, " ").trim();
@@ -1504,7 +1633,7 @@ function parseEntryBlocks(lines, kind) {
       }
       // "BS in Computer Science, University of Michigan" — degree and school
       // share one line; split at the institution phrase.
-      const inlineSchool = degree.match(/^(.*?)(?:\s+from\s+|\s+at\s+|,\s*)([A-Za-z&' .-]*?\b(?:university|college|institute|academy|polytechnic|community college)\b[^,|]*?)([,/|].*)?$/i);
+      const inlineSchool = degree.match(/^(.*?)(?:\s+from\s+|\s+at\s+|,\s*)([A-Za-z&' .-]*?\b(?:universit(?:y|ies)|colleges?|institutes?|academ(?:y|ies)|polytechnics?|community colleges?)\b[^,|]*?)([,/|].*)?$/i);
       if (!school && inlineSchool && isDegreeLine(inlineSchool[1]) && inlineSchool[1].trim().length > 2) {
         degree = inlineSchool[1].trim().replace(/[,\s]+$/g, "");
         school = inlineSchool[2].trim();
@@ -1643,6 +1772,15 @@ function parseEntryBlocks(lines, kind) {
         company = "";
       }
     }
+    if (!location) {
+      // Pipe/extras tails after the date ("…| Jul 2026 • Hybrid",
+      // "…• Lahore, Pakistan") are work mode or place, not detail text.
+      for (const extra of split.extras) {
+        if (isPurePlaceLine(extra)) { location = extra.replace(/\s+/g, " "); break; }
+        const mode = extractWorkMode(extra).mode;
+        if (mode) { location = mode; break; }
+      }
+    }
     if (!location) location = inlineLocation;
     return {
       role: String(role || "").replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " ").replace(/[,\s]+$/, "").trim(),
@@ -1744,6 +1882,8 @@ function parseProjectEntries(lines) {
     // role, never a new project.
     if (/^(?:creator|developer|designer|contributor|collaborator|owner|lead|team lead|co-author|author|member|solo|personal|volunteer|founder|maintainer)\b\.?$/i.test(name)) return false;
     if (/^(?:built|developed|created|designed|implemented|utilized|incorporated|worked|helped|assisted|led|managed|used|using|collaborated|delivered|designed and developed)\b/i.test(name)) return false;
+    // Lowercase prose connectors mark a wrapped description, not a name.
+    if (/ (?:with|using|via|that|which|featuring|including|while|where|because|for) /.test(name)) return false;
     if (/@|https?|www\.|\.com\b|[.!?]$/.test(name)) return false;
     // "CLIENT:" / "COMPANY:" — a lone all-caps label prefixes the employer,
     // it is not itself a project name.
@@ -1754,6 +1894,7 @@ function parseProjectEntries(lines) {
   };
 
   clean.forEach((rawLine) => {
+    const hadBullet = /^[•●▪◦‣*·]\s*/.test(rawLine);
     const line = rawLine.replace(/^[•●▪◦‣*·]\s*/, "").trim();
     if (!line) return;
 
@@ -1805,15 +1946,46 @@ function parseProjectEntries(lines) {
       return;
     }
 
-    const stackParts = line.split(/\s*—\s*/);
+    // A bare date line inside the section belongs to the open project —
+    // never a project title ("2023" is not a name).
+    if (extractDateRange(line) || LONE_DATE_POINT_RE.test(line)) {
+      if (current) appendDetailsAndLinks(line);
+      return;
+    }
+
+    const stackParts = line.split(/\s*—\s*|\s+–\s+/);
     const possibleTitle = stackParts[0].trim();
+    // A bulleted single-cell line under an open project is a wrapped detail —
+    // "• Personal site with blog engine" is not a new project name.
+    if (hadBullet && current && stackParts.length === 1) {
+      appendDetailsAndLinks(line);
+      return;
+    }
     if (isLikelyEntryTitle(possibleTitle, "project")) {
       flush();
+      // "Name — stack | link | year" — URLs go to link, lone date cells to
+      // details, the rest is the tech/role tail.
+      const restCells = stackParts.length > 1 ? stackParts.slice(1).flatMap((part) => part.split(/\s*\|\s*/)).filter(Boolean) : [];
+      const linkParts = [];
+      const roleParts = [];
+      const dateParts = [];
+      restCells.forEach((cell) => {
+        const urls = cell.match(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig) || [];
+        if (urls.length) {
+          linkParts.push(...urls);
+          const leftover = cell.replace(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig, "").trim();
+          if (leftover) roleParts.push(leftover);
+        } else if (/^(?:19|20)\d{2}x?(?:\s*[-–—]\s*(?:(?:19|20)\d{2}x?|present|current))?$/i.test(cell.trim())) {
+          dateParts.push(cell.trim());
+        } else {
+          roleParts.push(cell);
+        }
+      });
       current = {
         name: possibleTitle,
-        role: stackParts.length > 1 ? stackParts.slice(1).join(" — ").trim() : "",
-        link: "",
-        details: [],
+        role: roleParts.join(" — ").trim(),
+        link: linkParts.join(" | "),
+        details: dateParts,
       };
       return;
     }
@@ -1848,8 +2020,11 @@ export function extractGithubProfileUrl(source) {
     "github account",
     "github",
   ]);
-  const urlMatch = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Z0-9-]{1,39})(?:\/[A-Z0-9_.-]+)?/i);
-  if (urlMatch?.[1]) return "https://github.com/" + urlMatch[1];
+  // Extraction sometimes pads hyphens inside handles ("syed - hamza") — allow
+  // spaced hyphen chains, then strip the spaces back out.
+  const urlMatch = text.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Z0-9_-]+(?:\s*-\s*[A-Z0-9_-]+)*)(?:\/[A-Z0-9_.-]+)?/i);
+  const handle = urlMatch?.[1]?.replace(/\s/g, "");
+  if (handle && handle.length <= 39) return "https://github.com/" + handle;
 
   if (labeled) {
     const valueMatch = labeled.match(/(?:https?:\/\/)?(?:www\.)?github\.com\/([A-Z0-9-]{1,39})/i);
@@ -1894,14 +2069,18 @@ export function parseTextIntoResume(source, existing = {}, meta = {}) {
       const digits = candidate.replace(/\D/g, "");
       return digits.length >= 8 && digits.length <= 15;
     });
-  const linkedinMatch = raw.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Z0-9-_%]+/i);
+  // A hyperlinked display slug ("linkedin.com/in/syed" linking to the full
+  // URL) truncates the plain-text match — the injected annotation URL is the
+  // canonical slug, so prefer the explicit https:// form when present.
+  const linkedinMatch = raw.match(/https?:\/\/(?:www\.)?linkedin\.com\/in\/[A-Z0-9%_-]+(?:\s*-\s*[A-Z0-9%_-]+)*/i)
+    || raw.match(/(?:www\.)?linkedin\.com\/in\/[A-Z0-9%_-]+(?:\s*-\s*[A-Z0-9%_-]+)*/i);
   // Prefer a profile URL found in the document header over the first GitHub
   // mention anywhere — project links later in the file would otherwise win.
   const github = extractGithubProfileUrl(header.join("\n")) || extractGithubProfileUrl(raw);
   const websiteSource = raw
     .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, " ")
-    .replace(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Z0-9-_%]+/gi, " ")
-    .replace(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Z0-9-]{1,39}(?:\/[A-Z0-9_.-]+)?/gi, " ");
+    .replace(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Z0-9%_-]+(?:\s*-\s*[A-Z0-9%_-]+)*/gi, " ")
+    .replace(/(?:https?:\/\/)?(?:www\.)?github\.com\/[A-Z0-9_-]+(?:\s*-\s*[A-Z0-9_-]+)*(?:\/[A-Z0-9_.-]+)?/gi, " ");
   // "React.js"/"Node.js" look like domains to a naive regex. Skip
   // filename-style TLDs so a headline or skills token never wins the website.
   const websiteMatch = (websiteSource.match(/(?:https?:\/\/)?(?:www\.)?(?:[A-Z0-9-]+\.)+[A-Z]{2,}(?:\/[^\s|]*)?/gi) || [])
@@ -2177,7 +2356,7 @@ export function parseTextIntoResume(source, existing = {}, meta = {}) {
     headline: headlineCandidate || existingProfile.headline || "",
     email: emailMatch ? emailMatch[0] : "",
     phone: phoneMatch ? phoneMatch.trim() : "",
-    linkedin: linkedinMatch ? linkedinMatch[0] : "",
+    linkedin: linkedinMatch ? linkedinMatch[0].replace(/\s/g, "").replace(/^https?:\/\//i, "").replace(/^www\./i, "") : "",
     github,
     website: extractLabeledValue(raw, ["portfolio", "website", "personal website"]) || websiteMatch || "",
     location: explicitLocation || (() => {
