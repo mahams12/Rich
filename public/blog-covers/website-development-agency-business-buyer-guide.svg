@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+  <title id="title">How to choose a website development agency</title>
+  <desc id="desc">An editorial illustration showing a business website brief, agency evaluation checklist and a handover-ready website.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#090d13"/><stop offset="1" stop-color="#17232d"/></linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f28a32"/><stop offset="1" stop-color="#f4b45f"/></linearGradient>
+    <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#42c6b5"/><stop offset="1" stop-color="#238f8b"/></linearGradient>
+    <pattern id="grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#9bb0bd" stroke-opacity=".08"/></pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12"/></filter>
+  </defs>
+  <rect width="1200" height="675" fill="url(#bg)"/><rect width="1200" height="675" fill="url(#grid)"/>
+  <circle cx="1010" cy="320" r="190" fill="#32b8a7" opacity=".08" filter="url(#glow)"/><circle cx="270" cy="430" r="170" fill="#ef8a32" opacity=".07" filter="url(#glow)"/>
+  <text x="72" y="72" fill="#f4a34e" font-family="Arial,Helvetica,sans-serif" font-size="18" font-weight="700" letter-spacing="4">NOVEXAHUB / WEBSITE BUYER GUIDE</text>
+  <text x="72" y="135" fill="#f5f7f8" font-family="Arial,Helvetica,sans-serif" font-size="43" font-weight="700">CHOOSE THE RIGHT</text>
+  <text x="72" y="184" fill="#f5f7f8" font-family="Arial,Helvetica,sans-serif" font-size="43" font-weight="700">WEB DEVELOPMENT PARTNER</text>
+  <text x="74" y="220" fill="#aab9c3" font-family="Arial,Helvetica,sans-serif" font-size="20">Evaluate the work, scope, ownership and support</text>
+  <g transform="translate(74 280)">
+    <rect width="410" height="278" rx="18" fill="#111a22" stroke="#53636d" stroke-opacity=".7"/>
+    <rect width="410" height="43" rx="18" fill="#202c35"/><path d="M0 25Q0 0 18 0H392Q410 0 410 18V43H0Z" fill="#202c35"/>
+    <circle cx="24" cy="21" r="5" fill="#ef8a32"/><circle cx="43" cy="21" r="5" fill="#778a95"/><circle cx="62" cy="21" r="5" fill="#778a95"/>
+    <text x="88" y="27" fill="#c4d0d6" font-family="Arial,Helvetica,sans-serif" font-size="13">PROJECT BRIEF</text>
+    <rect x="20" y="61" width="370" height="54" rx="9" fill="#192833" stroke="#3c5663"/>
+    <text x="38" y="84" fill="#f2f7f8" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700">BUSINESS GOAL</text>
+    <text x="38" y="103" fill="#aab9c3" font-family="Arial,Helvetica,sans-serif" font-size="13">Enquiries • bookings • sales</text>
+    <g transform="translate(22 137)" fill="none" stroke="#52636d" stroke-width="1.4"><rect width="18" height="18" rx="4"/><rect y="36" width="18" height="18" rx="4"/><rect y="72" width="18" height="18" rx="4"/></g>
+    <g fill="#d7e1e6" font-family="Arial,Helvetica,sans-serif" font-size="15"><text x="54" y="151">Clear scope &amp; pages</text><text x="54" y="187">Relevant live work</text><text x="54" y="223">Ownership &amp; support</text></g>
+    <g stroke="url(#accent)" stroke-width="3" stroke-linecap="round" fill="none"><path d="M29 146L34 151L43 140"/><path d="M29 182L34 187L43 176"/><path d="M29 218L34 223L43 212"/></g>
+  </g>
+  <g fill="none" stroke="url(#accent)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"><path d="M505 420H602C625 420 625 355 649 355H690"/><path d="M672 337L692 355L672 373"/></g>
+  <circle cx="602" cy="420" r="7" fill="#f4a34e"/><circle cx="649" cy="355" r="7" fill="#f4a34e"/>
+  <g transform="translate(725 270)">
+    <rect width="390" height="78" rx="15" fill="#152b32" stroke="#36b6a6" stroke-opacity=".8"/>
+    <circle cx="39" cy="39" r="17" fill="url(#teal)"/><path d="M32 39L37 44L47 33" fill="none" stroke="#07151a" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="72" y="34" fill="#f2f7f8" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700">TESTABLE DELIVERY</text><text x="72" y="57" fill="#a7c6c5" font-family="Arial,Helvetica,sans-serif" font-size="13">Staging, quality and acceptance</text>
+    <path d="M195 78V106" stroke="#3ab6a5" stroke-width="3" stroke-linecap="round"/>
+    <rect x="0" y="106" width="390" height="78" rx="15" fill="#182630" stroke="#3b6e78"/>
+    <circle cx="39" cy="145" r="17" fill="#284b57"/><path d="M31 145H47M39 137V153" stroke="#7dd9ce" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="72" y="140" fill="#f2f7f8" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700">CLEAR OWNERSHIP</text><text x="72" y="163" fill="#a7c6c5" font-family="Arial,Helvetica,sans-serif" font-size="13">Accounts, code and content</text>
+    <path d="M195 184V212" stroke="#3ab6a5" stroke-width="3" stroke-linecap="round"/>
+    <rect x="0" y="212" width="390" height="78" rx="15" fill="#152b32" stroke="#36b6a6" stroke-opacity=".8"/>
+    <circle cx="39" cy="251" r="17" fill="url(#teal)"/><path d="M30 251H48M39 242V260" stroke="#07151a" stroke-width="2.5" stroke-linecap="round"/>
+    <text x="72" y="246" fill="#f2f7f8" font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700">SUPPORT AFTER LAUNCH</text><text x="72" y="269" fill="#a7c6c5" font-family="Arial,Helvetica,sans-serif" font-size="13">Maintenance and documented handover</text>
+  </g>
+  <text x="74" y="622" fill="#7f939e" font-family="Arial,Helvetica,sans-serif" font-size="14" letter-spacing="2">DEFINE THE JOB • COMPARE THE SCOPE • KEEP CONTROL</text>
+  <text x="1127" y="622" fill="#f4a34e" font-family="Arial,Helvetica,sans-serif" font-size="14" font-weight="700" text-anchor="end">NOVEXAHUB</text>
+</svg>
