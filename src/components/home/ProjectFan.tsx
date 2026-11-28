@@ -82,7 +82,7 @@ export function ProjectFan({ items: list }: { items: Project[] }) {
               key={project.id}
               type="button"
               onClick={() => setActive(index)}
-              className="absolute left-1/2 top-4 origin-bottom overflow-hidden rounded-[1.15rem] border border-black/10 bg-[#2a2420] shadow-[0_18px_40px_rgba(22,17,14,0.16)] sm:top-6 sm:rounded-[1.4rem]"
+              className="absolute left-1/2 top-4 flex origin-bottom flex-col overflow-hidden rounded-[1.15rem] border border-black/10 bg-[#2a2420] shadow-[0_18px_40px_rgba(22,17,14,0.16)] sm:top-6 sm:rounded-[1.4rem]"
               style={{
                 width: cardW,
                 height: cardH,
@@ -93,13 +93,29 @@ export function ProjectFan({ items: list }: { items: Project[] }) {
               }}
               aria-label={project.title}
             >
-              <ProjectVisual
-                kind={project.visual.kind}
-                mood={project.visual.mood}
-                title={project.title}
-                cover={projectCover(project)}
-                className="h-full w-full"
-              />
+              {project.visual.kind === "mobile" ? (
+                <div className="flex h-5 shrink-0 items-center justify-center bg-[#14100d] sm:h-6">
+                  <span className="h-1 w-7 rounded-full bg-white/15 sm:h-1.5 sm:w-9" />
+                </div>
+              ) : (
+                <div className="flex h-5 shrink-0 items-center gap-[3px] bg-[#efe7dc] px-1.5 sm:h-6 sm:gap-1 sm:px-2">
+                  <span className="h-[5px] w-[5px] rounded-full bg-[#e0694f] sm:h-1.5 sm:w-1.5" />
+                  <span className="h-[5px] w-[5px] rounded-full bg-[#e8b04a] sm:h-1.5 sm:w-1.5" />
+                  <span className="h-[5px] w-[5px] rounded-full bg-[#7fb069] sm:h-1.5 sm:w-1.5" />
+                  <span className="ml-0.5 min-w-0 flex-1 truncate rounded-full bg-white px-1.5 py-0.5 text-[6px] leading-3 text-[#8a7d6e] sm:px-2 sm:text-[7px]">
+                    {project.title}
+                  </span>
+                </div>
+              )}
+              <div className="relative min-h-0 flex-1">
+                <ProjectVisual
+                  kind={project.visual.kind}
+                  mood={project.visual.mood}
+                  title={project.title}
+                  cover={projectCover(project)}
+                  className="absolute inset-0 h-full w-full"
+                />
+              </div>
               {isCenter ? (
                 <span className="absolute bottom-2 left-2 right-2 rounded-xl bg-black/55 px-2 py-1.5 text-left text-white backdrop-blur-sm sm:bottom-3 sm:left-3 sm:right-3 sm:rounded-2xl sm:px-3 sm:py-2">
                   <span className="block text-[8px] font-semibold uppercase tracking-[0.14em] text-white/70 sm:text-[10px]">

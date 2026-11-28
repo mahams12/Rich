@@ -69,12 +69,18 @@ const byCategory: Record<string, string> = {
   academic: shot("photo-1481627834876-b7833e8f5570"),
 };
 
+const RASTER = /\.(jpe?g|png|webp|avif|gif)([?#]|$)/i;
+
 export function projectCover(project: Project) {
-  const firstGallery = project.gallery?.map((item) => item.trim()).find(Boolean);
-  const uploaded = [firstGallery, project.cover?.trim()].find((value) =>
+  const gallery = (project.gallery ?? []).map((item) => item.trim()).filter(Boolean);
+  const uploaded = [gallery[0], project.cover?.trim()].find((value) =>
     value && /firebasestorage\.googleapis\.com|\.firebasestorage\.app/i.test(value),
   );
-  return uploaded || bySlug[project.slug] || firstGallery || project.cover || byCategory[project.category] || byCategory.websites;
+  // First real screenshot in the gallery (typically the 2nd item, after cover.svg)
+  // is the display image; generated SVG covers stay the fallback.
+  const shot = gallery.find((value) => RASTER.test(value));
+  const rasterCover = project.cover && RASTER.test(project.cover) ? project.cover.trim() : undefined;
+  return uploaded || shot || rasterCover || bySlug[project.slug] || gallery[0] || project.cover || byCategory[project.category] || byCategory.websites;
 }
 
 /** Uploaded gallery images only (1–4). Falls back to cover/stock when none uploaded. */
