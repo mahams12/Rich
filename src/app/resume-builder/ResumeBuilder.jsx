@@ -1,23 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   DEFAULT_RESUME_DESIGN,
   DEFAULT_SECTION_ORDER,
   blankImportResume,
-  extractKeywords,
-  importLinkedInRows,
   makeId,
-  parseCsv,
   parseTextIntoResume,
   pdfPageToLines,
+  positionedToLines,
+  ocrWordsToPositioned,
   resumePrintTitle,
   safeResume,
   starterResume,
   validateResumeJson,
 } from "@/lib/resume/parser";
-import "./resume-builder.css";
+import { analyzeJobDescription, matchKeywordsToResume, normalizeTermText, termVariants, displayTerm, keywordPriorityReason, extractResumeKeywords, canonicalTerm, isLexiconTerm, keywordSub, dedupeTerms, stripSkillLabel, SUBCATEGORY_ORDER, SUBCATEGORY_LABELS } from "@/lib/resume/keywords";
+import { buildOptimizationPlan, applyOptimizationPlan, resolveJdEntries } from "@/lib/resume/optimize";
+import { Icon } from "@/components/ui/Icon";
+import { Badge } from "@/components/ui/Button";
+import { trackConversion } from "@/components/analytics/Tracker";
+import FeedbackPanel from "./FeedbackPanel";
+import "./resume-document.css";
+import "./studio.css";
 
 const STORAGE_KEY = "novexahub-resume-studio-v1";
 
@@ -40,16 +46,73 @@ const TEMPLATE_OPTIONS = [
   { id: "gridline", name: "Gridline", note: "Compact, information-dense and composed", tag: "Compact", color: "#3d5148" },
 ];
 
-const SECTION_ORDER_OPTIONS = [
-  { id: "profile", label: "Profile" },
-  { id: "experience", label: "Experience" },
-  { id: "education", label: "Education" },
-  { id: "projects", label: "Projects" },
-  { id: "skills", label: "Skills" },
-  { id: "certificates", label: "Certifications" },
-  { id: "languages", label: "Languages" },
-  { id: "interests", label: "Interests" },
-  { id: "achievements", label: "Achievements" },
+// The left-hand editor column is ordered the same way as the resume document:
+// dragging a section panel moves it in the preview and the exported PDF.
+// Skills and languages are edited together but occupy two document slots.
+const FORM_BLOCK_OF = {
+  profile: "profile", experience: "experience", education: "education", projects: "projects",
+  skills: "skillsLang", languages: "skillsLang", certificates: "certificates",
+  interests: "interests", achievements: "achievements",
+};
+const FORM_BLOCK_ENTRIES = { skillsLang: ["skills", "languages"] };
+const ALL_FORM_BLOCKS = ["profile", "experience", "education", "projects", "skillsLang", "certificates", "interests", "achievements"];
+const FORM_BLOCK_TITLES = {
+  profile: "Personal details", experience: "Work experience", education: "Education", projects: "Projects",
+  skillsLang: "Skills and languages", certificates: "Certifications", interests: "Hobbies and interests", achievements: "Achievements",
+};
+
+function formBlockOrder(sectionOrder) {
+  const seen = new Set();
+  const blocks = [];
+  (sectionOrder || []).forEach((id) => {
+    const block = FORM_BLOCK_OF[id];
+    if (block && !seen.has(block)) { seen.add(block); blocks.push(block); }
+  });
+  ALL_FORM_BLOCKS.forEach((block) => { if (!seen.has(block)) blocks.push(block); });
+  return blocks;
+}
+
+const RB_DND_TYPE = "application/x-rb-reorder";
+
+// Shared reorder helper for drag-and-drop and the ↑/↓ fallbacks.
+function moveArrayIndex(list, from, to) {
+  const next = [...list];
+  const [moved] = next.splice(from, 1);
+  next.splice(to, 0, moved);
+  return next;
+}
+
+const NAV_ITEMS = [
+  { id: "dashboard", label: "Overview", icon: "grid" },
+  { id: "resumes", label: "My resumes", icon: "user" },
+  { id: "templates", label: "Templates", icon: "spark" },
+  { id: "feedback", label: "Feedback", icon: "chat" },
+];
+
+const HOW_IT_WORKS = [
+  { step: "01", title: "Start free, no sign-up", text: "Open the studio and start typing — or import a PDF, DOCX, TXT or JSON backup. Your existing resume becomes editable in seconds." },
+  { step: "02", title: "Shape it in a live preview", text: "Every field updates the document in real time. Switch between 16 professional templates, adjust accent colors, typography, spacing, photo and section order." },
+  { step: "03", title: "Match the role, then export", text: "Paste a job description to compare keywords, refine your language, then export a clean, selectable-text PDF — straight from your browser." },
+];
+
+const FEATURES = [
+  { icon: "bolt", title: "Live WYSIWYG editing", text: "The preview is the document. What you see while editing is exactly what recruiters receive — no guessing, no surprise re-flows." },
+  { icon: "spark", title: "16 designer templates", text: "Corporate, editorial, timeline and sidebar layouts. Each template is fully editable — colors, fonts, photo shape, sidebar width and section order." },
+  { icon: "shield", title: "Private by design", text: "Your resume never leaves this device. Drafts live in your browser's local storage — nothing is uploaded, tracked or sold." },
+  { icon: "search", title: "Job-description keyword match", text: "Paste any job ad to surface the terms worth adding — compared against your resume by AI when available, locally otherwise." },
+  { icon: "arrow", title: "Import what you have", text: "Bring in PDF, DOCX, TXT or JSON backups — the parsed resume loads straight into the editor." },
+  { icon: "check", title: "Selectable-text PDF export", text: "Export through the browser's print engine produces a real, machine-readable A4 document — friendly to applicant tracking systems." },
+];
+
+const FAQ_ITEMS = [
+  { q: "Is this resume builder really free?", a: "Yes — completely. You can create, edit, switch templates and export a PDF without an account, a trial or a watermark. NovexaHub offers it as a free tool alongside its studio services." },
+  { q: "Where is my resume data stored?", a: "Only in your browser's local storage on this device. Nothing is sent to NovexaHub servers. To move between devices, use the editable JSON backup export, then import it elsewhere." },
+  { q: "Can I import my existing resume?", a: "Yes. Upload a text-based PDF, DOCX or TXT file, or a NovexaHub JSON backup. The import is parsed locally and loads straight into the editor." },
+  { q: "Will the exported PDF work with ATS software?", a: "The PDF keeps real, selectable text in a clean reading order with standard section headings — the qualities applicant tracking systems rely on. No tool can guarantee a specific ATS score, but this structure is built to parse cleanly." },
+  { q: "How does the keyword tool work?", a: "Paste a job description in the editor's Keywords panel and the studio extracts skill and requirement terms, then compares them against your resume. When AI is configured it runs through our server-side Gemini integration (your key is never exposed); otherwise a local analyser handles it in your browser." },
+  { q: "Can I add a photo to my resume?", a: "Yes — most templates support a profile photo with circle, rounded or square framing, placed in the header or sidebar. Photos are resized locally before they are stored." },
+  { q: "Do I need an internet connection?", a: "Once the page is loaded, the editor works offline. Import parsers for PDF and Word files load on demand from a CDN, so those two formats need a connection the first time you use them." },
+  { q: "Can I keep more than one resume?", a: "Yes — the workspace holds multiple resumes, each with its own template and design settings. Tailor a version per role and switch between them instantly." },
 ];
 
 const emptyExperience = { role: "", company: "", location: "", start: "", end: "", details: "" };
@@ -59,7 +122,20 @@ const emptyCertificate = { name: "", issuer: "", date: "", link: "" };
 
 const TEMPLATE_PREVIEW = starterResume("template-preview");
 
-const EDITOR_VIEWS = new Set(["dashboard", "resumes", "templates", "keywords", "editor"]);
+const EDITOR_VIEWS = new Set(["dashboard", "resumes", "templates", "editor"]);
+
+const inputCls =
+  "w-full rounded-xl border border-black/10 bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-neutral-400 focus:border-[#c45c3a]/60 focus:ring-2 focus:ring-[#c45c3a]/15";
+const selectCls =
+  "w-full rounded-xl border border-black/10 bg-white px-3 py-2.5 text-sm text-ink outline-none transition focus:border-[#c45c3a]/60";
+const btnPrimary =
+  "inline-flex items-center justify-center gap-2 rounded-full bg-[#16110e] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#2a221c] pressable";
+const btnAccent =
+  "inline-flex items-center justify-center gap-2 rounded-full bg-[#c45c3a] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#a14b30] pressable";
+const btnGhost =
+  "inline-flex items-center justify-center gap-2 rounded-full border border-black/15 bg-white px-4 py-2.5 text-sm font-semibold text-ink transition hover:border-[#c45c3a]/50 hover:text-[#a14b30] pressable";
+const btnSmall =
+  "inline-flex items-center justify-center gap-1.5 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-ink/80 transition hover:border-[#c45c3a]/40 hover:text-[#a14b30] pressable";
 
 function withTimeout(promise, ms, fallback) {
   return Promise.race([
@@ -157,8 +233,12 @@ async function extractPdfEmbeddedPhoto(documentPdf, pdfjs) {
     renderCanvas.height = Math.max(1, Math.ceil(renderViewport.height));
     const renderContext = renderCanvas.getContext("2d");
     if (renderContext) {
-      try { await withTimeout(page.render({ canvasContext: renderContext, viewport: renderViewport }).promise, 8000, null); }
-      catch { /* Text import should continue even if this page cannot be rasterized. */ }
+      const task = page.render({ canvasContext: renderContext, viewport: renderViewport });
+      const done = await withTimeout(task.promise.then(() => true, () => true), 8000, false);
+      // A timed-out render keeps running in the background and blocks every
+      // later render call on this page — cancel it so the OCR raster pass
+      // is not starved by the preview.
+      if (!done) { try { await task.cancel(); } catch { /* already finished */ } }
     }
     const operations = await withTimeout(page.getOperatorList(), 8000, null);
     if (!operations) continue;
@@ -185,12 +265,282 @@ async function extractPdfEmbeddedPhoto(documentPdf, pdfjs) {
   return candidates[0]?.dataUrl || "";
 }
 
-async function extractDocumentText(file) {
+// tesseract.js reports words either flat under data.words or nested inside
+// blocks/paragraphs/lines — read whichever shape is present.
+function tesseractWords(data) {
+  if (!data || typeof data !== "object") return [];
+  if (Array.isArray(data.words) && data.words.length) return data.words;
+  const found = [];
+  (data.blocks || []).forEach((block) => (block.paragraphs || []).forEach((paragraph) => (paragraph.lines || []).forEach((line) => {
+    (line.words || []).forEach((word) => found.push(word));
+  })));
+  if (!found.length) (data.lines || []).forEach((line) => (line.words || []).forEach((word) => found.push(word)));
+  return found;
+}
+
+let tesseractWorkerPromise = null;
+async function getTesseractWorker() {
+  if (!tesseractWorkerPromise) {
+    tesseractWorkerPromise = (async () => {
+      const Tesseract = await loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js", "rb-tesseract", "Tesseract");
+      const worker = await Tesseract.createWorker("eng");
+      // Sparse-text segmentation reads every text region on the page — the
+      // default layout analysis discards stylized banners, colored side
+      // rails and labels as "graphics", losing names and contact details.
+      await worker.setParameters({ tessedit_pageseg_mode: "11" });
+      // Prime the WASM engine — a fresh worker's first real recognize is the
+      // one that intermittently resolves empty. A tiny warm-up read absorbs
+      // lazy-init cost; its result is discarded and failures are harmless.
+      try {
+        await withTimeout(worker.recognize(
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+        ), 15000, null);
+      } catch { /* warm-up is best-effort only */ }
+      return worker;
+    })();
+    tesseractWorkerPromise.catch(() => { tesseractWorkerPromise = null; });
+  }
+  return tesseractWorkerPromise;
+}
+
+// The shared worker degrades under sustained use — after enough recognize
+// calls it stalls and every later page reads as empty. Imports must not
+// depend on session position: each document starts on a fresh engine and a
+// stalled recognize retries once on a new worker before failing.
+async function terminateTesseractWorker() {
+  const pending = tesseractWorkerPromise;
+  tesseractWorkerPromise = null;
+  if (pending) {
+    try {
+      const worker = await pending;
+      await worker?.terminate();
+    } catch { /* a dead worker is already gone */ }
+  }
+}
+
+const OCR_RENDER_SCALE = 2.5;
+const TEXT_LAYER_MIN_CHARS = 40;
+
+// Fraction of sampled pixels that are dark — decides whether an inverted
+// (white-on-dark) OCR pass is worth running for banner/sidebar designs.
+// `rows` optionally limits the sample to the top fraction of the image —
+// name banners are thin strips that never move a whole-page average.
+function darkPixelFraction(imageData, rows = 1) {
+  const { data, width, height } = imageData;
+  const rowLimit = Math.max(1, Math.floor(height * rows));
+  let dark = 0;
+  let sampled = 0;
+  for (let y = 0; y < rowLimit; y += 4) {
+    for (let x = 0; x < width; x += 4) {
+      const index = (y * width + x) * 4;
+      const luminance = data[index] * 0.299 + data[index + 1] * 0.587 + data[index + 2] * 0.114;
+      if (luminance < 80) dark += 1;
+      sampled += 1;
+    }
+  }
+  return sampled ? dark / sampled : 0;
+}
+
+function invertCanvas(canvas, context) {
+  const image = context.getImageData(0, 0, canvas.width, canvas.height);
+  const data = image.data;
+  for (let index = 0; index < data.length; index += 4) {
+    data[index] = 255 - data[index];
+    data[index + 1] = 255 - data[index + 1];
+    data[index + 2] = 255 - data[index + 2];
+  }
+  context.putImageData(image, 0, 0);
+}
+
+// Merge a second OCR pass's words into the first: overlapping boxes keep the
+// higher-confidence reading, non-overlapping words are appended.
+function mergeOcrWords(primary, secondary) {
+  const merged = [...primary];
+  const overlap = (a, b) => {
+    const x0 = Math.max(a.bbox.x0, b.bbox.x0);
+    const y0 = Math.max(a.bbox.y0, b.bbox.y0);
+    const x1 = Math.min(a.bbox.x1, b.bbox.x1);
+    const y1 = Math.min(a.bbox.y1, b.bbox.y1);
+    if (x1 <= x0 || y1 <= y0) return 0;
+    const intersection = (x1 - x0) * (y1 - y0);
+    const areaA = (a.bbox.x1 - a.bbox.x0) * (a.bbox.y1 - a.bbox.y0);
+    const areaB = (b.bbox.x1 - b.bbox.x0) * (b.bbox.y1 - b.bbox.y0);
+    return intersection / Math.max(1, Math.min(areaA, areaB));
+  };
+  secondary.forEach((word) => {
+    let best = null;
+    let bestScore = 0;
+    for (const existing of merged) {
+      const score = overlap(existing, word);
+      if (score > bestScore) { bestScore = score; best = existing; }
+    }
+    if (!best || bestScore < 0.35) merged.push(word);
+    else if ((word.confidence || 0) > (best.confidence || 0)) Object.assign(best, word);
+  });
+  return merged;
+}
+
+// Rasterize a PDF page and OCR it, returning pdf.js-style positioned items.
+// `withHeaderPass` adds a high-resolution read of the top band — only page 1
+// carries the name/contact region worth the extra recognize call.
+async function ocrPdfPageItems(page, viewport, onProgress, withHeaderPass = false) {
+  const scale = Math.min(OCR_RENDER_SCALE, 4200 / Math.max(1, viewport.width), 6000 / Math.max(1, viewport.height));
+  const renderViewport = page.getViewport({ scale });
+  let canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.ceil(renderViewport.width));
+  canvas.height = Math.max(1, Math.ceil(renderViewport.height));
+  let context = canvas.getContext("2d", { willReadFrequently: true });
+  if (!context) throw new Error("Canvas is unavailable in this browser.");
+  // The render must actually finish — a short timeout here resolves while
+  // pdf.js keeps painting in the background and every later read sees a
+  // half-drawn or blank canvas.
+  // "print" intent waits for embedded image resources to fully decode — the
+  // default "display" intent can resolve on a scanned page before its JPEG
+  // has streamed back, yielding a resolved-but-blank canvas.
+  const pageTask = page.render({ canvasContext: context, viewport: renderViewport, intent: "print" });
+  const pageDone = await withTimeout(pageTask.promise.then(() => true, () => true), 90000, false);
+  if (!pageDone) { try { await pageTask.cancel(); } catch { /* already finished */ } }
+  // Under raster/GPU pressure the canvas can still come back blank — a near-
+  // zero dark fraction on a resume page means the raster failed. pdf.js
+  // forbids re-rendering into the same context, so the retry paints a fresh
+  // canvas and swaps it in.
+  let pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  if (darkPixelFraction(pixels) < 0.0005) {
+    const retryCanvas = document.createElement("canvas");
+    retryCanvas.width = canvas.width;
+    retryCanvas.height = canvas.height;
+    const retryContext = retryCanvas.getContext("2d", { willReadFrequently: true });
+    if (retryContext) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const retryTask = page.render({ canvasContext: retryContext, viewport: renderViewport, intent: "print" });
+      const retryDone = await withTimeout(retryTask.promise.then(() => true, () => true), 90000, false);
+      if (!retryDone) { try { await retryTask.cancel(); } catch { /* already finished */ } }
+      const retryPixels = retryContext.getImageData(0, 0, canvas.width, canvas.height);
+      if (darkPixelFraction(retryPixels) >= darkPixelFraction(pixels)) {
+        canvas = retryCanvas;
+        context = retryContext;
+        pixels = retryPixels;
+      }
+    }
+  }
+  const darkFraction = darkPixelFraction(pixels);
+  let worker = await withTimeout(getTesseractWorker(), 45000, null);
+  if (!worker) throw new Error("The OCR engine could not be loaded.");
+  // A stalled read swaps in a fresh engine and retries once — the shared
+  // worker's degradation must never silently empty a page. A "successful"
+  // read returning zero words is the same failure shape on a text page.
+  // The engine reads a PNG data URL rather than the canvas element — tesseract
+  // converts a canvas via the async toBlob raster path, which intermittently
+  // yields a degenerate image that legitimately reads as zero words. A data
+  // URL is validated synchronously below and decoded CPU-side by the engine.
+  const read = async (image, timeoutMs) => {
+    let out = await withTimeout(worker.recognize(image), timeoutMs, null).catch(() => null);
+    if (out && tesseractWords(out.data).length) return out;
+    // Empty or stalled reads are never silently accepted — after a short
+    // settle delay they retry on a fresh engine, up to two fresh workers.
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await terminateTesseractWorker();
+      await new Promise((resolve) => setTimeout(resolve, 250));
+      const fresh = await withTimeout(getTesseractWorker(), 45000, null);
+      if (!fresh) return out;
+      worker = fresh;
+      const retry = await withTimeout(worker.recognize(image), timeoutMs, null).catch(() => null);
+      if (retry && tesseractWords(retry.data).length) return retry;
+      out = retry || out;
+    }
+    return out;
+  };
+  onProgress?.("Reading page text with OCR…");
+  // A text-dense page encodes to a large PNG; a degenerate raster compresses
+  // to a tiny data URL. When the pixel check said the canvas has ink but the
+  // encoding is implausibly small, re-render onto a fresh canvas — pdf.js
+  // rejects a second render on the same context.
+  let pageImage = canvas.toDataURL("image/png");
+  if (pageImage.length < 30000 && darkFraction >= 0.0005) {
+    const retryCanvas = document.createElement("canvas");
+    retryCanvas.width = canvas.width;
+    retryCanvas.height = canvas.height;
+    const retryContext = retryCanvas.getContext("2d", { willReadFrequently: true });
+    if (retryContext) {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+      const retryTask = page.render({ canvasContext: retryContext, viewport: renderViewport, intent: "print" });
+      const retryDone = await withTimeout(retryTask.promise.then(() => true, () => true), 90000, false);
+      if (!retryDone) { try { await retryTask.cancel(); } catch { /* already finished */ } }
+      const retryImage = retryCanvas.toDataURL("image/png");
+      if (retryImage.length > pageImage.length) {
+        canvas = retryCanvas;
+        context = retryContext;
+        pixels = retryContext.getImageData(0, 0, canvas.width, canvas.height);
+        pageImage = retryImage;
+      }
+    }
+  }
+  const recognized = await read(pageImage, 120000);
+  if (!recognized) throw new Error("OCR timed out on this page.");
+  let words = tesseractWords(recognized.data);
+  const topBandDark = darkPixelFraction(pixels, 0.22);
+  const invertedNeeded = darkFraction > 0.1 || topBandDark > 0.3;
+  // Names and contact details live in the top band and are rendered in thin
+  // or display fonts that page-scale OCR misses — re-read that region
+  // upsampled, in the same polarity passes as the page.
+  const headerZoom = 1.75;
+  const headerBand = Math.ceil(canvas.height * 0.22);
+  const headerCanvas = document.createElement("canvas");
+  headerCanvas.width = Math.max(1, Math.ceil(canvas.width * headerZoom));
+  headerCanvas.height = Math.max(1, Math.ceil(headerBand * headerZoom));
+  const headerContext = headerCanvas.getContext("2d", { willReadFrequently: true });
+  const headerWords = (data) => tesseractWords(data).map((word) => ({
+    ...word,
+    bbox: {
+      x0: word.bbox.x0 / headerZoom,
+      y0: word.bbox.y0 / headerZoom,
+      x1: word.bbox.x1 / headerZoom,
+      y1: word.bbox.y1 / headerZoom,
+    },
+  }));
+  if (withHeaderPass && headerContext && headerBand > 30) {
+    onProgress?.("Reading header region with OCR…");
+    headerContext.drawImage(canvas, 0, 0, canvas.width, headerBand, 0, 0, headerCanvas.width, headerCanvas.height);
+    const headerRead = await read(headerCanvas.toDataURL("image/png"), 60000);
+    if (headerRead) words = mergeOcrWords(words, headerWords(headerRead.data).filter((word) => (word.confidence || 0) >= 45));
+  }
+  // Dark banners and side rails carry white-on-dark text that a single
+  // polarity pass misses entirely — re-OCR the inverted raster and merge.
+  if (invertedNeeded) {
+    onProgress?.("Reading inverted regions with OCR…");
+    invertCanvas(canvas, context);
+    const inverted = await read(canvas.toDataURL("image/png"), 120000);
+    // White-on-dark text that only the inverted pass sees is admitted at a
+    // higher confidence bar — weak inverted reads are usually glyph noise.
+    if (inverted) words = mergeOcrWords(words, tesseractWords(inverted.data).filter((word) => (word.confidence || 0) >= 50));
+    if (withHeaderPass && headerContext && headerBand > 30) {
+      invertCanvas(headerCanvas, headerContext);
+      const headerInverted = await read(headerCanvas.toDataURL("image/png"), 60000);
+      if (headerInverted) words = mergeOcrWords(words, headerWords(headerInverted.data).filter((word) => (word.confidence || 0) >= 55));
+    }
+  }
+  // Pure-punctuation fragments are OCR noise, not text — drop the low-
+  // confidence ones while keeping every alphanumeric word.
+  words = words.filter((word) => /[\p{L}\p{N}]/u.test(word.text) || (word.confidence || 0) >= 40);
+  if (!words.length) throw new Error(`OCR found no readable words on this page. (ink=${darkFraction.toFixed(4)} png=${pageImage.length})`);
+  // Debug hook for audit tooling: page word counts are always tracked (they
+  // cost nothing); full word lists only when the audit flag asks for them.
+  try {
+    (window.__rbOcrPageWords = window.__rbOcrPageWords || []).push(words.length);
+    if (window.localStorage.getItem("rb-ocr-debug") === "words") (window.__rbOcrWords = window.__rbOcrWords || []).push(...words);
+  } catch {}
+  return ocrWordsToPositioned(words, viewport.height, scale);
+}
+
+async function extractDocumentText(file, onProgress) {
   const extension = file.name.split(".").pop().toLowerCase();
   if (file.size > 20 * 1024 * 1024) {
     throw new Error("This file is larger than 20 MB. Export a smaller or text-only version and try again.");
   }
   if (extension === "pdf") {
+    // Reuse the shared worker — recreating per document churns WASM heaps and
+    // provokes intermittent empty reads. A stalled/empty read() swaps in a
+    // fresh worker and retries once, which handles degradation.
     const pdfjs = await loadScript("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "rb-pdfjs", "pdfjsLib");
     pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
     const documentPdf = await withTimeout(
@@ -205,6 +555,7 @@ async function extractDocumentText(file) {
     const pages = [];
     const extractionWarnings = [];
     let photoDataUrl = "";
+    let ocrAttempted = false;
     try { photoDataUrl = await withTimeout(extractPdfEmbeddedPhoto(documentPdf, pdfjs), 20000, ""); }
     catch { extractionWarnings.push("An embedded photo could not be extracted automatically. You can still add it in Profile photo."); }
     let columnWarningAdded = false;
@@ -212,13 +563,31 @@ async function extractDocumentText(file) {
       const page = await documentPdf.getPage(pageNumber);
       const viewport = page.getViewport({ scale: 1 });
       const content = await page.getTextContent();
-      let annotations = [];
-      try {
-        annotations = await page.getAnnotations({ intent: "display" });
-      } catch {
-        extractionWarnings.push("Some PDF hyperlink destinations could not be read. Check project and profile links after import.");
+      const meaningfulChars = (content.items || []).reduce((sum, item) => sum + String(item?.str || "").replace(/\s/g, "").length, 0);
+      let pageLines = [];
+      let columnDetected = false;
+      if (meaningfulChars >= TEXT_LAYER_MIN_CHARS) {
+        let annotations = [];
+        try {
+          annotations = await page.getAnnotations({ intent: "display" });
+        } catch {
+          extractionWarnings.push("Some PDF hyperlink destinations could not be read. Check project and profile links after import.");
+        }
+        ({ lines: pageLines, columnDetected } = pdfPageToLines(content.items, annotations, viewport.width));
+      } else {
+        // No usable text layer — fall back to OCR on the rasterized page so
+        // scanned/image-only PDFs import through the same layout pipeline.
+        ocrAttempted = true;
+        onProgress?.(`Page ${pageNumber} of ${documentPdf.numPages} has no text layer — running OCR…`);
+        try {
+          const positioned = await ocrPdfPageItems(page, viewport, onProgress, pageNumber === 1);
+          ({ lines: pageLines, columnDetected } = positionedToLines(positioned, viewport.width));
+          extractionWarnings.push(`Page ${pageNumber} had no text layer, so OCR was used (${positioned.length} words read). Review the imported fields carefully.`);
+        } catch (error) {
+          extractionWarnings.push(`Page ${pageNumber} could not be read: ${error.message || "OCR failed"}. Any text on that page is missing from the import.`);
+          try { (window.__rbOcrErrors = window.__rbOcrErrors || []).push(`p${pageNumber}: ${error.message || "OCR failed"}`); } catch {}
+        }
       }
-      const { lines: pageLines, columnDetected } = pdfPageToLines(content.items, annotations, viewport.width);
       if (columnDetected && !columnWarningAdded) {
         extractionWarnings.push("This PDF appears to use columns. Columns were read separately; check the order of experience and education entries.");
         columnWarningAdded = true;
@@ -227,9 +596,16 @@ async function extractDocumentText(file) {
     }
     const text = pages.join("\n\n");
     if (text.trim().length < 80) {
-      return { text, warnings: [...extractionWarnings, "Very little selectable text was found. This PDF may be scanned, image-only or protected."] };
+      return {
+        text,
+        pageTexts: pages,
+        ocrAttempted,
+        warnings: [...extractionWarnings, ocrAttempted
+          ? "OCR found very little readable text. The scan may be too low quality to import — try a clearer scan or a text-based PDF."
+          : "Very little selectable text was found. This PDF may be scanned, image-only or protected."],
+      };
     }
-    return { text, warnings: extractionWarnings, photoDataUrl };
+    return { text, warnings: extractionWarnings, photoDataUrl, pageTexts: pages, ocrAttempted };
   }
   if (extension === "docx") {
     const mammoth = await loadScript("https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.8.0/mammoth.browser.min.js", "rb-mammoth", "mammoth");
@@ -323,7 +699,7 @@ function ResumePreview({ resume, compact }) {
     skills: resume.skills?.filter(Boolean).length ? (
       <ResumeSection key="skills" sectionId="skills" title="Skills" className="rb-skills-section">
         <div className="rb-resume-skill-list">
-          {resume.skills.filter(Boolean).map((skill, index) => <span key={skill + "-" + index}>{skill}</span>)}
+          {dedupeTerms(resume.skills).map((skill, index) => <span key={skill + "-" + index}>{skill}</span>)}
         </div>
       </ResumeSection>
     ) : null,
@@ -392,7 +768,7 @@ function ResumePreview({ resume, compact }) {
         <div className="rb-sidebar-block rb-sidebar-languages"><h3>Languages</h3><ul>{resume.languages.filter(Boolean).map((language, index) => <li key={index}>{language}</li>)}</ul></div>
       ) : null}
       {resume.skills?.filter(Boolean).length ? (
-        <div className="rb-sidebar-block rb-sidebar-skills"><h3>{template === "vertical" ? "Software & Skills" : "Core Skills"}</h3><ul>{resume.skills.filter(Boolean).map((skill, index) => <li key={index}>{skill}</li>)}</ul></div>
+        <div className="rb-sidebar-block rb-sidebar-skills"><h3>{template === "vertical" ? "Software & Skills" : "Core Skills"}</h3><ul>{dedupeTerms(resume.skills).map((skill, index) => <li key={index}>{skill}</li>)}</ul></div>
       ) : null}
       {resume.interests?.filter(Boolean).length && template !== "vertical" ? (
         <div className="rb-sidebar-block"><h3>Interests</h3><p>{resume.interests.join(" · ")}</p></div>
@@ -438,18 +814,32 @@ function ResumePreview({ resume, compact }) {
   );
 }
 
-function Icon({ children }) {
-  return <span className="rb-icon" aria-hidden="true">{children}</span>;
-}
-
 function Field({ label, value, onChange, placeholder, multiline, type }) {
   return (
-    <label className={"rb-field" + (multiline ? " rb-field-wide" : "")}>
-      <span>{label}</span>
+    <label className={"block" + (multiline ? " sm:col-span-2" : "")}>
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">{label}</span>
       {multiline
-        ? <textarea value={value || ""} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || label} rows={4} />
-        : <input type={type || "text"} value={value || ""} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || label} />}
+        ? <textarea className={inputCls} value={value || ""} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || label} rows={4} />
+        : <input className={inputCls} type={type || "text"} value={value || ""} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || label} />}
     </label>
+  );
+}
+
+function FormSection({ num, title, hint, open, children, headerBefore, headerAfter, className, ...rest }) {
+  return (
+    <details className={"rs-acc group rounded-2xl border border-black/10 bg-white" + (className || "")} open={open} {...rest}>
+      <summary className="flex items-center gap-3 px-4 py-3.5">
+        {headerBefore ? <span className="flex items-center" onClick={(event) => event.preventDefault()}>{headerBefore}</span> : null}
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-[#f3efe8] text-[11px] font-bold text-[#a14b30]">{num}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-sm font-semibold tracking-tight">{title}</span>
+          <span className="block truncate text-xs text-muted">{hint}</span>
+        </span>
+        {headerAfter ? <span className="flex items-center gap-0.5" onClick={(event) => event.preventDefault()}>{headerAfter}</span> : null}
+        <Icon name="chevron-right" className="rs-acc-caret h-4 w-4 rotate-90 text-ink/40" />
+      </summary>
+      <div className="border-t border-black/5 px-4 py-4">{children}</div>
+    </details>
   );
 }
 
@@ -460,43 +850,226 @@ export default function ResumeBuilder() {
   const [mounted, setMounted] = useState(false);
   const [toast, setToast] = useState("");
   const [showImport, setShowImport] = useState(false);
-  const [showLinkedIn, setShowLinkedIn] = useState(false);
-  const [showUploadLinkedIn, setShowUploadLinkedIn] = useState(false);
   const [showDesignPanel, setShowDesignPanel] = useState(false);
   const [showPreviewTemplates, setShowPreviewTemplates] = useState(false);
   const previewTemplateStripRef = useRef(null);
   const [importText, setImportText] = useState("");
-  const [importDraft, setImportDraft] = useState(null);
-  const [importReport, setImportReport] = useState(null);
-  const [importSource, setImportSource] = useState("");
+  const [feedbackNudge, setFeedbackNudge] = useState(false);
+  const [feedbackRequired, setFeedbackRequired] = useState(false);
   const [jobDescription, setJobDescription] = useState("");
-  const [keywordDraft, setKeywordDraft] = useState("");
+  const [replaceReview, setReplaceReview] = useState(false);
+  const [optimizeReview, setOptimizeReview] = useState(false);
+  const [optimizeSelected, setOptimizeSelected] = useState(null); // Set<changeId>
+  const [optimizeBackup, setOptimizeBackup] = useState(null); // { id, snapshot }
+  const [optimizeResult, setOptimizeResult] = useState(null); // post-apply report
+  const pendingKwRefresh = useRef(false); // re-analyze once updated text lands
+  const [kwAnalysis, setKwAnalysis] = useState(null);
+  const [kwBusy, setKwBusy] = useState(false);
+  const [dragSrc, setDragSrc] = useState(null); // { list: "formBlocks" | <array field>, index }
+  const [dragDst, setDragDst] = useState(null);
   const [busy, setBusy] = useState(false);
   const fileRef = useRef(null);
   const photoRef = useRef(null);
   const appRef = useRef(null);
+  const kwSeq = useRef(0);
 
   const current = resumes.find((resume) => resume.id === activeId) || resumes[0];
   const profile = current?.profile || {};
   const currentDesign = { ...DEFAULT_RESUME_DESIGN, ...(current?.design || {}) };
   const currentSectionOrder = [...(Array.isArray(current?.sectionOrder) && current.sectionOrder.length ? current.sectionOrder : DEFAULT_SECTION_ORDER)];
-  const suggestedKeywords = useMemo(() => extractKeywords(jobDescription), [jobDescription]);
-  const resumeText = useMemo(() => {
+
+  // Plain-text resume representation — used for local keyword matching and as
+  // the resume payload sent to the keyword-analysis API.
+  const resumePlainText = useMemo(() => {
     if (!current) return "";
-    return JSON.stringify({
-      profile: current.profile,
-      interests: current.interests,
-      experience: current.experience,
-      education: current.education,
-      projects: current.projects,
-      skills: current.skills,
-      languages: current.languages,
-      certificates: current.certificates,
-      achievements: current.achievements,
-    }).toLowerCase();
+    const p = current.profile || {};
+    const flat = (items, keys) => (items || []).map((item) => keys.map((k) => item[k]).filter(Boolean).join(" "));
+    return [
+      p.fullName, p.headline, p.email, p.phone, p.location, p.website, p.linkedin, p.github, p.summary,
+      ...flat(current.experience, ["role", "company", "location", "start", "end", "details"]),
+      ...flat(current.education, ["degree", "school", "location", "start", "end", "details"]),
+      ...flat(current.projects, ["name", "role", "link", "details"]),
+      ...flat(current.certificates, ["name", "issuer", "date", "link"]),
+      ...(current.skills || []), ...(current.languages || []), ...(current.interests || []), ...(current.achievements || []),
+    ].filter(Boolean).join("\n");
   }, [current]);
-  const matchedKeywords = suggestedKeywords.filter((word) => resumeText.includes(word));
-  const missingKeywords = suggestedKeywords.filter((word) => !resumeText.includes(word));
+  const resumePlainRef = useRef("");
+  useEffect(() => { resumePlainRef.current = resumePlainText; }, [resumePlainText]);
+
+  // Instant local analysis — always available, replaced by the API result.
+  // Same engine the API's local fallback uses, so results stay consistent.
+  const localEntries = useMemo(() => analyzeJobDescription(jobDescription), [jobDescription]);
+
+  // Below ~15 words a JD is treated as "not pasted yet": no API call and any
+  // stale analysis from a previous JD is ignored.
+  const jdTooShort = jobDescription.trim().split(/\s+/).filter(Boolean).length < 15;
+  const kwResult = jdTooShort ? null : kwAnalysis;
+  const kwSuggestions = kwResult?.suggestions || [];
+  const kwSource = kwResult ? kwResult.source : "local";
+
+  // Canonical JD entries — ONE term set for the whole panel. API surface
+  // forms resolve onto engine canonicals; without an API result the local
+  // engine entries are the universe. Everything downstream (chips, counts,
+  // replace plan, optimize plan) reads this same set.
+  const jdEntriesResolved = useMemo(() => {
+    const apiTerms = kwResult
+      ? [...(kwResult.jdKeywords || []), ...(kwResult.matchedKeywords || []), ...(kwResult.missingKeywords || [])]
+      : [];
+    return resolveJdEntries(apiTerms.length ? apiTerms : localEntries.map((e) => e.term), kwResult?.keywordDetails || [], localEntries);
+  }, [kwResult, localEntries]);
+
+  // Single source of truth for every displayed number:
+  // total unique JD keywords === matched + missing, matched live against the
+  // CURRENT resume text so post-optimization counts are never stale.
+  const jdStats = useMemo(() => {
+    const { matched, missing } = matchKeywordsToResume(jdEntriesResolved, resumePlainText);
+    return { total: jdEntriesResolved.length, matched: matched.map((e) => e.term), missing: missing.map((e) => e.term) };
+  }, [jdEntriesResolved, resumePlainText]);
+  const matchedKeywords = jdStats.matched;
+  const missingKeywords = jdStats.missing;
+
+  // term → {category, priority} for badges and priority ordering — keyed by
+  // canonical term so API surface forms and engine entries agree.
+  const kwDetails = useMemo(() => {
+    const map = new Map();
+    jdEntriesResolved.forEach((e) => map.set(e.term, e));
+    (kwResult?.keywordDetails || []).forEach((d) => { const c = d?.term && canonicalTerm(d.term); if (c && !map.has(c)) map.set(c, d); });
+    return map;
+  }, [jdEntriesResolved, kwResult]);
+  const PRIORITY_ORDER = { critical: 0, high: 1, medium: 2, nice: 3 };
+  const missingByPriority = useMemo(
+    () => [...missingKeywords].sort((a, b) => (PRIORITY_ORDER[kwDetails.get(a)?.priority] ?? 4) - (PRIORITY_ORDER[kwDetails.get(b)?.priority] ?? 4)),
+    [missingKeywords, kwDetails],
+  );
+
+  // Keywords detected in the live resume — what an ATS scanner would see:
+  // explicit skills + saved keywords + terms the engine extracts from the
+  // full resume text. Sorted with JD-matched terms first.
+  const resumeKeywordsLive = useMemo(() => {
+    const map = new Map(); // canonical → display chip
+    const put = (t, saved, ev, area, sub) => {
+      const display = displayTerm(String(t || "").trim());
+      if (display.length < 2) return;
+      const key = canonicalTerm(display);
+      if (!map.has(key)) map.set(key, { term: display, saved, ev, area, sub: sub || keywordSub(display) });
+    };
+    // Engine extraction over every resume section — each term carries its
+    // evidence line, source area and fine-grained subcategory.
+    extractResumeKeywords(current).entries.forEach((e) => put(e.term, false, e.evidence, (e.areas || [e.area])[0], e.sub));
+    // The user's own skill entries count too — label prefixes ("AI: X") are
+    // stripped and canonical keys collapse duplicates of extracted terms.
+    // The user's own skill entries count too — label prefixes ("AI: X") are
+    // stripped, parentheses dropped ("Firebase (Auth, Firestore)"), and
+    // compound names split ("Git/GitHub"). Fragments that resolve to nothing
+    // ("CI", "CD" inside "CI/CD") are skipped — the extracted canonical chip
+    // already represents them; unknown standalone skills keep their chip.
+    (current?.skills || []).forEach((t) => {
+      const cleaned = stripSkillLabel(t);
+      const compound = /\//.test(cleaned);
+      cleaned.split(/\s+\/\s+|\s*[·,/]\s*/).forEach((part) => {
+        const piece = part.replace(/\s*\([^)]*\)\s*/g, " ").trim();
+        if (piece && (!compound || isLexiconTerm(piece))) put(piece, false);
+      });
+    });
+    (current?.keywords || []).forEach((t) => put(t, true));
+    const items = [...map.values()];
+    // All normalized match-forms of JD terms the resume covers — a chip is
+    // "matched" when it equals or cleanly contains one (REST APIs → apis).
+    const matchForms = new Set();
+    matchedKeywords.forEach((t) => termVariants(t).forEach((v) => matchForms.add(v)));
+    const isMatched = (term) => {
+      const norm = normalizeTermText(term);
+      return [...matchForms].some((v) => norm === v || norm.includes(" " + v) || norm.startsWith(v + " ") || norm.endsWith(" " + v) || v.includes(" " + norm) || v.startsWith(norm + " ") || v.endsWith(" " + norm));
+    };
+    const withMatch = items.map((item) => ({ ...item, matched: matchForms.size ? isMatched(item.term) : false }));
+    withMatch.sort((a, b) => Number(b.matched) - Number(a.matched));
+    const bySub = new Map();
+    for (const item of withMatch) {
+      const sub = SUBCATEGORY_ORDER.includes(item.sub) ? item.sub : "professional";
+      if (!bySub.has(sub)) bySub.set(sub, []);
+      bySub.get(sub).push(item);
+    }
+    return { flat: withMatch, grouped: SUBCATEGORY_ORDER.filter((s) => bySub.has(s)).map((s) => ({ sub: s, label: SUBCATEGORY_LABELS[s], items: bySub.get(s) })) };
+  }, [current, matchedKeywords]);
+
+  // jdKeywords — the JD-side dataset, display-formatted and priority-ordered
+  // (matched first, then missing critical→nice). Never touches resume data
+  // until the user explicitly confirms the replace action.
+  const jdKeywordSet = useMemo(() => {
+    const seen = new Set();
+    const out = [];
+    [...matchedKeywords, ...missingByPriority].forEach((t) => {
+      const disp = displayTerm(t);
+      const key = disp.toLowerCase();
+      if (disp && !seen.has(key)) { seen.add(key); out.push(disp); }
+    });
+    return out;
+  }, [matchedKeywords, missingByPriority]);
+
+  // Review plan for replacing the resume's real Skills list with jdKeywordSet:
+  // what stays (already covered), what gets added, what gets removed.
+  const replacePlan = useMemo(() => {
+    if (!jdKeywordSet.length) return null;
+    const norm = (t) => normalizeTermText(t).replace(/[./-]+/g, " ").replace(/\s+/g, " ").trim();
+    const covers = (a, b) => a === b || (" " + a + " ").includes(" " + b + " ") || (" " + b + " ").includes(" " + a + " ");
+    const jdNorms = jdKeywordSet.map(norm);
+    const skills = (current?.skills || []).map((s) => String(s).trim()).filter(Boolean);
+    const kept = skills.filter((s) => jdNorms.some((j) => covers(j, norm(s))));
+    const removed = skills.filter((s) => !jdNorms.some((j) => covers(j, norm(s))));
+    const added = jdKeywordSet.filter((t) => !skills.some((s) => covers(norm(t), norm(s))));
+    return { kept, removed, added, incoming: jdKeywordSet };
+  }, [jdKeywordSet, current]);
+
+  // (jdEntriesResolved moved up — it's the canonical JD term set for the
+  // whole panel, not just the optimizer.)
+
+  // Whole-resume optimization plan — rebuilt whenever the resume or the JD
+  // analysis changes. Pure derivation: nothing is written to resume state
+  // until the user reviews and confirms.
+  const optimizePlan = useMemo(
+    () => (jdEntriesResolved.length ? buildOptimizationPlan(current, jdEntriesResolved) : null),
+    [current, jdEntriesResolved],
+  );
+
+  const runKeywordAnalysis = useCallback(async () => {
+    const jd = jobDescription.trim();
+    if (jd.split(/\s+/).filter(Boolean).length < 15) { setKwAnalysis(null); return; }
+    const seq = ++kwSeq.current;
+    setKwBusy(true);
+    try {
+      const res = await fetch("/api/resume/keywords", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ jobDescription: jd, resumeText: resumePlainRef.current }),
+      });
+      const data = await res.json().catch(() => null);
+      if (seq !== kwSeq.current) return;
+      if (data && data.ok) {
+        setKwAnalysis(data);
+        if (data.source === "gemini") trackConversion("resume_keyword_analysis");
+      }
+    } catch {
+      // Offline or API unreachable — the instant local analysis keeps working.
+    } finally {
+      if (seq === kwSeq.current) setKwBusy(false);
+    }
+  }, [jobDescription]);
+
+  useEffect(() => {
+    if (jdTooShort) return undefined;
+    const t = setTimeout(runKeywordAnalysis, 1200);
+    return () => clearTimeout(t);
+  }, [jdTooShort, runKeywordAnalysis]);
+
+  // Post-optimization re-analysis — optimization writes a new resume, which
+  // rebuilds resumePlainText; once it lands we re-run the JD match so chips
+  // and counts reflect the updated resume, never the pre-apply snapshot.
+  useEffect(() => {
+    if (!pendingKwRefresh.current) return;
+    pendingKwRefresh.current = false;
+    resumePlainRef.current = resumePlainText;
+    runKeywordAnalysis();
+  }, [resumePlainText, runKeywordAnalysis]);
 
   useEffect(() => {
     if (!showPreviewTemplates || !previewTemplateStripRef.current) return;
@@ -508,14 +1081,6 @@ export default function ResumeBuilder() {
     const left = selectedLeft - (strip.clientWidth - selected.clientWidth) / 2;
     strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
   }, [showPreviewTemplates, current?.template]);
-
-  useEffect(() => {
-    document.body.classList.add("rb-resume-mode");
-    return () => {
-      document.body.classList.remove("rb-resume-mode");
-      document.body.classList.remove("rb-full-resume-editor");
-    };
-  }, []);
 
   useEffect(() => {
     document.body.classList.toggle("rb-full-resume-editor", view === "editor" || view === "templates");
@@ -563,14 +1128,84 @@ export default function ResumeBuilder() {
 
   const updateProfile = (key, value) => updateCurrent((resume) => ({ ...resume, profile: { ...resume.profile, [key]: value } }));
   const updateDesign = (key, value) => updateCurrent((resume) => ({ ...resume, design: { ...DEFAULT_RESUME_DESIGN, ...(resume.design || {}), [key]: value } }));
-  const moveSection = (sectionId, direction) => updateCurrent((resume) => {
-    const order = [...(Array.isArray(resume.sectionOrder) && resume.sectionOrder.length ? resume.sectionOrder : DEFAULT_SECTION_ORDER)];
-    const index = order.indexOf(sectionId);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= order.length) return resume;
-    [order[index], order[target]] = [order[target], order[index]];
-    return { ...resume, sectionOrder: order };
+  // Section blocks: the editor column mirrors the resume's sectionOrder, so
+  // dragging a panel (or its ↑/↓ buttons) reorders the document itself.
+  const formBlocks = formBlockOrder(currentSectionOrder);
+  const moveSectionBlock = (from, to) => updateCurrent((resume) => {
+    const order = Array.isArray(resume.sectionOrder) && resume.sectionOrder.length ? resume.sectionOrder : DEFAULT_SECTION_ORDER;
+    const blocks = formBlockOrder(order);
+    if (from < 0 || to < 0 || from >= blocks.length || to >= blocks.length || from === to) return resume;
+    const newOrder = moveArrayIndex(blocks, from, to).flatMap((block) => FORM_BLOCK_ENTRIES[block] || [block]);
+    order.forEach((id) => { if (!newOrder.includes(id)) newOrder.push(id); });
+    return { ...resume, sectionOrder: newOrder };
   });
+  const blockMoveBtns = (index) => (
+    <span className="flex items-center gap-0.5">
+      <button type="button" disabled={index === 0} onClick={() => moveSectionBlock(index, index - 1)} aria-label="Move section up" className="grid h-6 w-6 place-items-center rounded-md border border-black/10 bg-white text-[11px] disabled:opacity-30">↑</button>
+      <button type="button" disabled={index === formBlocks.length - 1} onClick={() => moveSectionBlock(index, index + 1)} aria-label="Move section down" className="grid h-6 w-6 place-items-center rounded-md border border-black/10 bg-white text-[11px] disabled:opacity-30">↓</button>
+    </span>
+  );
+  const reorderList = (section, from, to) => updateCurrent((resume) => ({
+    ...resume,
+    [section]: moveArrayIndex(resume[section] || [], from, to),
+  }));
+  const moveItemBy = (section, index, direction) => updateCurrent((resume) => {
+    const items = resume[section] || [];
+    const target = index + direction;
+    if (target < 0 || target >= items.length) return resume;
+    return { ...resume, [section]: moveArrayIndex(items, index, target) };
+  });
+
+  // HTML5 drag-and-drop shared by the section-order chips and every item card.
+  // The grip is the drag source and the card is the drop target, so text
+  // selection inside the inputs is unaffected. The payload travels through
+  // dataTransfer — React state only drives the visual highlight.
+  const beginDrag = (list, index) => (event) => {
+    event.dataTransfer.effectAllowed = "move";
+    event.dataTransfer.setData(RB_DND_TYPE, list + ":" + index);
+    setDragSrc({ list, index });
+  };
+  const overDrag = (list, index) => (event) => {
+    if (!event.dataTransfer.types.includes(RB_DND_TYPE)) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    if (dragSrc?.list === list && (dragDst?.list !== list || dragDst?.index !== index)) setDragDst({ list, index });
+  };
+  const dropDrag = (list, index) => (event) => {
+    event.preventDefault();
+    const [srcList, srcIndex] = (event.dataTransfer.getData(RB_DND_TYPE) || "").split(":");
+    const from = Number(srcIndex);
+    if (srcList === list && Number.isInteger(from) && from !== index) {
+      if (list === "formBlocks") moveSectionBlock(from, index);
+      else reorderList(list, from, index);
+    }
+    setDragSrc(null);
+    setDragDst(null);
+  };
+  const endDrag = () => { setDragSrc(null); setDragDst(null); };
+  const dndCls = (list, index) => (
+    (dragSrc?.list === list && dragSrc.index === index ? " opacity-50" : "") +
+    (dragDst?.list === list && dragDst.index === index && dragSrc?.index !== index ? " ring-2 ring-[#c45c3a]" : "")
+  );
+  const dropProps = (list, index) => ({ onDragOver: overDrag(list, index), onDrop: dropDrag(list, index) });
+  const dragGrip = (list, index, label) => (
+    <span
+      role="button"
+      tabIndex={-1}
+      title={"Drag to reorder " + label}
+      aria-label={"Drag to reorder " + label}
+      draggable
+      onDragStart={beginDrag(list, index)}
+      onDragEnd={endDrag}
+      className="cursor-grab select-none px-0.5 text-sm leading-none text-[#b8ada0] transition hover:text-[#c45c3a] active:cursor-grabbing"
+    >⠿</span>
+  );
+  const moveBtns = (section, index, count, label) => (
+    <span className="flex items-center gap-0.5">
+      <button type="button" disabled={index === 0} onClick={() => moveItemBy(section, index, -1)} aria-label={"Move " + label + " up"} className="grid h-6 w-6 place-items-center rounded-md border border-black/10 bg-white text-[11px] disabled:opacity-30">↑</button>
+      <button type="button" disabled={index === count - 1} onClick={() => moveItemBy(section, index, 1)} aria-label={"Move " + label + " down"} className="grid h-6 w-6 place-items-center rounded-md border border-black/10 bg-white text-[11px] disabled:opacity-30">↓</button>
+    </span>
+  );
 
   const applyTemplate = (templateId) => {
     const template = TEMPLATE_OPTIONS.find((item) => item.id === templateId);
@@ -638,6 +1273,7 @@ export default function ResumeBuilder() {
     setActiveId(fresh.id);
     setView("editor");
     setToast("New resume created. Add your details to get started.");
+    trackConversion("resume_created");
     appRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   };
 
@@ -671,14 +1307,28 @@ export default function ResumeBuilder() {
         return;
       }
       const previousTitle = document.title;
-      const restoreTitle = () => {
+      let finished = false;
+      const finishExport = () => {
+        if (finished) return;
+        finished = true;
         document.title = previousTitle || "NovexaHub Resume Studio";
-        window.removeEventListener("afterprint", restoreTitle);
+        window.removeEventListener("afterprint", finishExport);
+        // Print flow completed — the sheet snapshot already happened inside the
+        // print dialog, so redirecting now cannot interrupt the download.
+        if (!localStorage.getItem("nx_feedback_submitted")) setFeedbackRequired(true);
       };
       document.title = resumePrintTitle(profile.fullName);
-      window.addEventListener("afterprint", restoreTitle);
-      window.setTimeout(restoreTitle, 4000); // Fallback for browsers without afterprint.
-      window.print();
+      window.addEventListener("afterprint", finishExport);
+      const finishTimer = window.setTimeout(finishExport, 4000); // Fallback for browsers without afterprint.
+      trackConversion("resume_pdf_export");
+      try {
+        window.print();
+      } catch {
+        window.clearTimeout(finishTimer);
+        window.removeEventListener("afterprint", finishExport);
+        document.title = previousTitle;
+        setToast("Export failed — the browser could not open the print dialog.");
+      }
     };
     if (view === "editor") { runPrint(); return; }
     // The print preview only exists in the editor view — switch to it, then
@@ -695,103 +1345,67 @@ export default function ResumeBuilder() {
   };
 
   const openImport = () => {
-    setImportDraft(null);
-    setImportReport(null);
-    setImportSource("");
     setImportText("");
     setShowImport(true);
   };
 
-  const stageImport = (resume, report, source) => {
-    if (!report?.valid) {
-      throw new Error(report?.message || "The selected file did not contain enough recognizable resume information.");
-    }
-    setImportDraft({ ...resume, id: current.id });
-    setImportReport(report);
-    setImportSource(source);
-    setToast("Import parsed. Review the detected fields before applying.");
-  };
-
-  const applyImportDraft = () => {
-    if (!importDraft || !importReport?.valid) return;
-    const ready = safeResume({ ...importDraft, id: current.id });
+  // Apply a parsed import straight into the active resume — no review screen.
+  const applyImportedResume = (imported, report) => {
+    const ready = safeResume({ ...imported, id: current.id });
     ready.title = ready.profile.fullName ? ready.profile.fullName + " — Resume" : "Imported resume";
     setResumes((all) => all.map((resume) => resume.id === activeId ? ready : resume));
-    setImportDraft(null);
-    setImportReport(null);
-    setImportSource("");
     setImportText("");
     setShowImport(false);
     setView("editor");
-    setToast("Imported resume applied. Review the highlighted details before exporting.");
+    const reviewCount = report?.review?.length || 0;
+    setToast(reviewCount
+      ? `Imported resume applied. ${reviewCount} field${reviewCount > 1 ? "s" : ""} could not be detected — check the empty fields before exporting.`
+      : "Imported resume applied. Review the details before exporting.");
+    trackConversion("resume_import_applied");
+    if (!localStorage.getItem("nx_feedback_submitted")) setFeedbackNudge(true);
   };
 
   const handleImportFiles = async (event) => {
-    const files = Array.from(event.target.files || []);
-    if (!files.length) return;
+    const file = event.target.files?.[0];
+    if (!file) return;
     setBusy(true);
     try {
-      const csvFiles = files.filter((file) => file.name.toLowerCase().endsWith(".csv"));
-      const documentFiles = files.filter((file) => !file.name.toLowerCase().endsWith(".csv"));
-      if (csvFiles.length && documentFiles.length) {
-        throw new Error("Import either one resume document or a group of LinkedIn CSV files at a time. Do not mix both in one selection.");
-      }
       let imported;
       let report;
-      let source = files.map((file) => file.name).join(", ");
-      if (csvFiles.length) {
-        const parsedCsv = [];
-        for (const file of csvFiles) {
-          if (file.size > 10 * 1024 * 1024) throw new Error(file.name + " is larger than 10 MB.");
-          const rows = parseCsv(await file.text());
-          if (!rows.length) throw new Error(file.name + " has no readable CSV rows.");
-          parsedCsv.push({ name: file.name, rows });
+      const extension = file.name.split(".").pop().toLowerCase();
+      if (extension === "json") {
+        if (file.size > 10 * 1024 * 1024) throw new Error("JSON backup is larger than 10 MB. Remove large embedded images and export it again.");
+        let parsed;
+        try {
+          parsed = JSON.parse(await file.text());
+        } catch {
+          throw new Error("This JSON file could not be read. Export a fresh editable backup and try again.");
         }
-        const result = importLinkedInRows(parsedCsv, blankImportResume(current));
+        const result = validateResumeJson(parsed, blankImportResume(current));
         imported = result.resume;
         report = result.report;
+      } else if (["pdf", "docx", "txt"].includes(extension)) {
+        const extracted = await extractDocumentText(file, setToast);
+        if (!extracted.text.trim()) {
+          throw new Error(extracted.ocrAttempted
+            ? "OCR could not read enough text from this PDF. Try a clearer scan, a text-based PDF, DOCX or paste the text instead."
+            : "No readable text was found. Use a text-based PDF, DOCX or paste the text instead.");
+        }
+        const result = parseTextIntoResume(extracted.text, blankImportResume(current), {
+          pageTexts: extracted.pageTexts,
+          ocrAttempted: extracted.ocrAttempted,
+        });
+        imported = result.resume;
+        if (extracted.photoDataUrl) imported.profile.photo = extracted.photoDataUrl;
+        report = result.report;
       } else {
-        if (documentFiles.length !== 1) {
-          throw new Error("Choose one resume file at a time. LinkedIn CSV exports can be selected together.");
-        }
-        const file = documentFiles[0];
-        const extension = file.name.split(".").pop().toLowerCase();
-        if (extension === "json") {
-          if (file.size > 10 * 1024 * 1024) throw new Error("JSON backup is larger than 10 MB. Remove large embedded images and export it again.");
-          let parsed;
-          try {
-            parsed = JSON.parse(await file.text());
-          } catch {
-            throw new Error("This JSON file could not be read. Export a fresh editable backup and try again.");
-          }
-          const result = validateResumeJson(parsed, blankImportResume(current));
-          imported = result.resume;
-          report = result.report;
-        } else if (["pdf", "docx", "txt"].includes(extension)) {
-          const extracted = await extractDocumentText(file);
-          if (!extracted.text.trim()) {
-            throw new Error("No selectable text was found. This PDF may be scanned or image-only. Use a text-based PDF, DOCX or paste the text instead.");
-          }
-          const result = parseTextIntoResume(extracted.text, blankImportResume(current));
-          if (!result.report.valid) throw new Error(result.report.message || "Resume details could not be extracted reliably.");
-          imported = result.resume;
-          if (extracted.photoDataUrl) imported.profile.photo = extracted.photoDataUrl;
-          report = {
-            ...result.report,
-            source: extension.toUpperCase() + " document",
-            importedParts: ["Contact details", "Detected resume sections", ...(extracted.photoDataUrl ? ["Profile photo"] : [])],
-            warnings: [...result.report.warnings, ...(extracted.warnings || []).slice(0, 4)],
-          };
-        } else {
-          throw new Error("Unsupported file type. Use a text-based PDF, DOCX, TXT, NovexaHub JSON backup, or LinkedIn CSV export.");
-        }
+        throw new Error("Unsupported file type. Use a text-based PDF, DOCX, TXT or NovexaHub JSON backup.");
       }
+      if (!report?.valid) throw new Error(report?.message || "Resume details could not be extracted reliably.");
       imported.id = current.id;
-      stageImport(imported, report, source);
+      applyImportedResume(imported, report);
     } catch (error) {
       setToast(error.message || "Import failed. Check the file and try again.");
-      setImportDraft(null);
-      setImportReport(null);
     } finally {
       setBusy(false);
       event.target.value = "";
@@ -803,11 +1417,7 @@ export default function ResumeBuilder() {
     try {
       const result = parseTextIntoResume(importText, blankImportResume(current));
       if (!result.report.valid) throw new Error(result.report.message || "Could not identify enough resume details in the pasted text.");
-      stageImport(result.resume, {
-        ...result.report,
-        source: "Pasted resume text",
-        importedParts: ["Contact details", "Detected resume sections"],
-      }, "Pasted text");
+      applyImportedResume(result.resume, result.report);
     } catch (error) {
       setToast(error.message || "Could not read the pasted resume text.");
     }
@@ -839,323 +1449,1219 @@ export default function ResumeBuilder() {
     const clean = String(word || "").trim().toLowerCase();
     if (!clean) return;
     updateCurrent((resume) => ({ ...resume, keywords: Array.from(new Set([...(resume.keywords || []), clean])) }));
-    setKeywordDraft("");
+  };
+
+  // Replace the saved keyword list with the full JD-aligned set (matched +
+  // missing), so the resume's keyword target mirrors the job description.
+  const alignKeywordsToJob = () => {
+    const aligned = dedupeTerms([...matchedKeywords, ...missingKeywords].map(displayTerm));
+    if (!aligned.length) { setToast("Paste a job description first."); return; }
+    updateCurrent((resume) => ({ ...resume, keywords: aligned }));
+    setToast(aligned.length + " keywords aligned to the job description.");
+  };
+
+  // Copy JD keywords the resume does not cover into the Skills section so they
+  // appear in the document itself. Only adds; never removes existing skills.
+  const addMissingToSkills = () => {
+    if (!missingKeywords.length) { setToast("Nothing missing — the resume already covers these terms."); return; }
+    updateCurrent((resume) => ({
+      ...resume,
+      skills: dedupeTerms([...(resume.skills || []), ...missingKeywords.map(displayTerm)]),
+    }));
+    setToast(missingKeywords.length + " job-description terms added to Skills. Review them — only keep what is true.");
+  };
+
+  // Replaces the resume's real Skills list (what the preview and PDF render)
+  // with the analysed JD keywords — review shows kept/added/removed first.
+  const confirmReplaceKeywords = () => {
+    if (!replacePlan?.incoming.length) return;
+    const { added, removed, incoming } = replacePlan;
+    updateCurrent((resume) => ({ ...resume, skills: dedupeTerms(incoming) }));
+    setReplaceReview(false);
+    setToast(`Skills replaced with ${incoming.length} JD keywords${added.length ? ` · ${added.length} added` : ""}${removed.length ? ` · ${removed.length} removed` : ""}.`);
+  };
+
+  // Whole-resume JD optimization — review first, then write to the real
+  // resume object so live preview and PDF update. A snapshot keeps the
+  // pre-optimization content one click away.
+  const openOptimize = () => {
+    if (!optimizePlan?.changes.length) { setToast("Nothing to optimize — your resume already covers this job description."); return; }
+    setOptimizeSelected(new Set(optimizePlan.changes.map((c) => c.id)));
+    setOptimizeReview(true);
+  };
+
+  const toggleOptimizeChange = (id) => setOptimizeSelected((sel) => {
+    const next = new Set(sel || []);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  // Resume sections an optimization change can target — for the results
+  // report ("Python — Professional Summary").
+  const OPT_SECTION_LABELS = { summary: "Professional Summary", headline: "Headline", experience: "Work Experience", projects: "Projects", skills: "Skills", education: "Education", certificates: "Certifications" };
+
+  const confirmOptimize = (all) => {
+    if (!optimizePlan) return;
+    const ids = all ? optimizePlan.changes.map((c) => c.id) : [...(optimizeSelected || [])];
+    if (!ids.length) { setOptimizeReview(false); return; }
+    setOptimizeBackup({ id: current.id, snapshot: JSON.parse(JSON.stringify(current)) });
+    // Snapshot the report before the write. "Added" means a JD term surfaced
+    // into the Skills list from evidence elsewhere in the resume — the only
+    // place terms may be added. Writing improvements add zero keywords.
+    const appliedMap = new Map(); // term → sections the change wrote it into
+    optimizePlan.changes.filter((ch) => ids.includes(ch.id)).forEach((ch) => {
+      (ch.terms || []).forEach((t) => {
+        if (!appliedMap.has(t.term)) appliedMap.set(t.term, new Set());
+        appliedMap.get(t.term).add(OPT_SECTION_LABELS[ch.section] || ch.section);
+      });
+    });
+    const viaOf = new Map(optimizePlan.incorporable.map((c) => [c.term, c]));
+    const surfacedTerms = new Set(optimizePlan.incorporated.map((c) => c.term));
+    const added = [];
+    for (const [term, sections] of appliedMap) {
+      const c = viaOf.get(term);
+      if (surfacedTerms.has(term)) added.push({ display: c?.display || term, sections: [...sections] });
+    }
+    setOptimizeResult({
+      added,
+      alreadyPresent: optimizePlan.incorporable
+        .filter((c) => !surfacedTerms.has(c.term))
+        .map((c) => ({ display: c.display, sections: [...(appliedMap.get(c.term) || [])] })),
+      stillMissing: optimizePlan.unsupported.map((u) => u.display),
+      changesApplied: ids.length,
+      totalJd: jdEntriesResolved.length,
+    });
+    updateCurrent((resume) => applyOptimizationPlan(resume, optimizePlan, ids));
+    setOptimizeReview(false);
+    // Drop the stale API analysis — local matching against the updated resume
+    // fills in instantly, then the API re-analysis (pendingKwRefresh) lands.
+    setKwAnalysis(null);
+    pendingKwRefresh.current = true;
+    const n = ids.length;
+    setToast(`Resume optimized — ${n} change${n === 1 ? "" : "s"} applied${optimizePlan.unsupported.length ? ` · ${optimizePlan.unsupported.length} JD terms remain skill gaps` : ""}.`);
+  };
+
+  const undoOptimize = () => {
+    if (!optimizeBackup || optimizeBackup.id !== current.id) return;
+    const snapshot = optimizeBackup.snapshot;
+    updateCurrent(() => snapshot);
+    setOptimizeBackup(null);
+    setOptimizeResult(null);
+    setKwAnalysis(null);
+    pendingKwRefresh.current = true;
+    setToast("Original resume content restored.");
   };
 
   const copyKeywords = async () => {
-    const text = Array.from(new Set([...matchedKeywords, ...missingKeywords, ...(current.keywords || [])])).join(", ");
+    const text = Array.from(new Set([...matchedKeywords.map(displayTerm), ...missingKeywords.map(displayTerm), ...(current.keywords || [])])).join(", ");
     try { await navigator.clipboard.writeText(text); setToast("Keywords copied."); }
     catch { setToast("Select and copy the keyword list manually."); }
   };
 
-  const sidebarItems = [
-    { id: "dashboard", label: "Overview", icon: "◫" },
-    { id: "resumes", label: "My resumes", icon: "▤" },
-    { id: "templates", label: "Templates", icon: "▦" },
-    { id: "keywords", label: "Keyword lab", icon: "⌕" },
-  ];
+  const fullMode = view === "editor" || view === "templates";
+  const viewTitle = view === "dashboard" ? "Overview" : view === "resumes" ? "My resumes" : view === "templates" ? "Templates" : view === "feedback" ? "Feedback" : "Editor";
 
   return (
-    <div className={"rb-page" + (view === "editor" || view === "templates" ? " rb-full-editor" : "")}>
-      <header className="rb-site-header">
-        <Link className="rb-brand" href="/" aria-label="NovexaHub home">
-          <span className="rb-brand-mark">N</span>
-          <span>novexa<span>hub</span><small>RESUME STUDIO</small></span>
-        </Link>
-        <nav className="rb-public-nav" aria-label="Main navigation">
-          <a href="#how-it-works">How it works</a>
-          <a href="#templates-overview">Templates</a>
-          <a href="#resume-faq">FAQ</a>
-        </nav>
-        <button className="rb-button rb-button-dark rb-header-cta" onClick={() => goToApp("dashboard")}>Open studio <span>↗</span></button>
-      </header>
+    <div className={"rb-page" + (fullMode ? " rb-full-editor" : "")}>
 
-      <section className="rb-hero">
-        <div className="rb-hero-noise" />
-        <div className="rb-hero-copy">
-          <div className="rb-eyebrow"><span className="rb-pulse" /> FREE RESUME BUILDER · NO ACCOUNT NEEDED</div>
-          <h1>Make your next move<br /><em>look as good as it feels.</em></h1>
-          <p>Build a clear, confident resume with beautifully crafted templates. Edit every detail, match your language to the role and keep your files in your own browser.</p>
-          <div className="rb-hero-actions">
-            <button className="rb-button rb-button-accent" onClick={createResume}>Build my resume <span>→</span></button>
-            <button className="rb-button rb-button-ghost" onClick={() => goToApp("templates")}>Explore templates</button>
+      {/* ─────────────── Hero ─────────────── */}
+      <section className="rs-mkt relative overflow-hidden">
+        <div aria-hidden className="pointer-events-none absolute -right-40 -top-40 h-[480px] w-[480px] rounded-full bg-[#c45c3a]/10 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -left-48 top-40 h-[380px] w-[380px] rounded-full bg-[#16110e]/[0.06] blur-3xl" />
+        <div className="mx-auto grid grid-cols-1 max-w-7xl items-center gap-12 px-4 pb-16 pt-12 sm:px-6 lg:grid-cols-[1.02fr_.98fr] lg:px-8 lg:pb-24 lg:pt-16">
+          <div>
+            <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">Free resume builder · no sign-up</Badge>
+            <h1 className="display mt-5 max-w-2xl text-4xl leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
+              A resume that gets <em className="not-italic text-[#c45c3a]">read</em>, not skipped.
+            </h1>
+            <p className="mt-5 max-w-xl text-base leading-relaxed text-[#6d655d] sm:text-lg">
+              NovexaHub Resume Studio is a free, private resume builder with 16 professional templates.
+              Import your existing CV, tailor it for every job description, and export a crisp,
+              ATS-friendly PDF — all inside your browser.
+            </p>
+            <div className="mt-8 flex flex-wrap items-center gap-3">
+              <button type="button" className={btnAccent + " px-6 py-3 text-base"} onClick={createResume}>
+                Build my resume <Icon name="arrow" className="h-4 w-4" />
+              </button>
+              <button type="button" className={btnGhost + " px-6 py-3 text-base"} onClick={openImport}>
+                Import existing resume
+              </button>
+            </div>
+            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2 text-sm text-[#6d655d]">
+              {["Free forever", "Live preview", "PDF & DOCX import", "Local-first privacy"].map((item) => (
+                <li key={item} className="flex items-center gap-2">
+                  <Icon name="check" className="h-4 w-4 text-[#a14b30]" /> {item}
+                </li>
+              ))}
+            </ul>
           </div>
-          <div className="rb-trust-row"><span>✓ Free to use</span><span>✓ Live preview</span><span>✓ PDF export</span><span>✓ Local-first privacy</span></div>
-        </div>
-        <div className="rb-hero-art" aria-hidden="true">
-          <div className="rb-orbit rb-orbit-one" /><div className="rb-orbit rb-orbit-two" />
-          <div className="rb-hero-card rb-card-back"><div className="rb-mock-line rb-mock-short" /><div className="rb-mock-title" /><div className="rb-mock-line" /><div className="rb-mock-line rb-mock-mid" /><div className="rb-mock-block" /><div className="rb-mock-line" /><div className="rb-mock-line rb-mock-short" /></div>
-          <div className="rb-hero-card rb-card-front"><div className="rb-mock-header"><div><b>YOUR NAME</b><span>PRODUCT DESIGNER</span></div><i /></div><div className="rb-mock-rule" /><div className="rb-mock-section">PROFILE</div><div className="rb-mock-line" /><div className="rb-mock-line rb-mock-mid" /><div className="rb-mock-section">EXPERIENCE</div><div className="rb-mock-bold-line" /><div className="rb-mock-line" /><div className="rb-mock-line rb-mock-short" /><div className="rb-mock-bold-line" /><div className="rb-mock-line" /><div className="rb-mock-section">EDUCATION</div><div className="rb-mock-line rb-mock-mid" /></div>
-          <div className="rb-float-pill rb-pill-a">✦ Editable templates</div><div className="rb-float-pill rb-pill-b">100% in your browser</div>
-        </div>
-        <div className="rb-hero-bottom"><span>DESIGNED FOR THE NEXT CHAPTER</span><span>01 — 04</span></div>
-      </section>
 
-      <section className="rb-value-strip" id="how-it-works">
-        <div><b>01</b><span><strong>Start anywhere</strong><small>Blank canvas or import an existing CV</small></span></div>
-        <div><b>02</b><span><strong>Make it yours</strong><small>Every section updates in a live preview</small></span></div>
-        <div><b>03</b><span><strong>Move with intent</strong><small>Compare role keywords and export a PDF</small></span></div>
-      </section>
-
-      <section className="rb-workspace-section" ref={appRef} id="resume-studio">
-        <div className="rb-section-heading">
-          <div><div className="rb-eyebrow rb-eyebrow-dark">YOUR CAREER WORKSPACE</div><h2>A better resume, <em>one good edit at a time.</em></h2></div>
-          <div className="rb-local-note"><span>●</span> Changes save automatically on this device</div>
-        </div>
-        <div className="rb-app-shell">
-          <aside className="rb-sidebar">
-            <a href="#resume-studio" className="rb-sidebar-brand"><span className="rb-brand-mark">N</span><span>Resume Studio<small>BY NOVEXAHUB</small></span></a>
-            <div className="rb-workspace-label">WORKSPACE</div>
-            <nav className="rb-side-nav" aria-label="Resume workspace">
-              {sidebarItems.map((item) => <button key={item.id} className={view === item.id || (view === "editor" && item.id === "resumes") ? "active" : ""} onClick={() => setView(item.id)}><span>{item.icon}</span>{item.label}</button>)}
-            </nav>
-            <div className="rb-sidebar-bottom">
-              <div className="rb-side-tip"><span>✳</span><b>Small details matter.</b><p>Keep your strongest results near the top and use clear, specific language.</p></div>
-              <div className="rb-privacy-label"><span>◉</span> Saved on this device</div>
+          <div className="relative hidden select-none sm:block" aria-hidden="true">
+            <div className="absolute inset-6 rounded-[2rem] border border-black/[0.06] bg-[#ece7dc]" />
+            <div className="rs-hero-sheet absolute -left-2 top-2 flex w-[240px] rotate-[-7deg] justify-center overflow-hidden rounded-lg opacity-75 shadow-lg ring-1 ring-black/10">
+              <ResumePreview resume={{ ...TEMPLATE_PREVIEW, template: "modern", accent: "#98402f" }} compact />
             </div>
-          </aside>
+            <div className="rs-hero-sheet absolute -right-1 bottom-0 flex w-[240px] rotate-[6deg] justify-center overflow-hidden rounded-lg opacity-80 shadow-lg ring-1 ring-black/10">
+              <ResumePreview resume={{ ...TEMPLATE_PREVIEW, template: "swiss", accent: "#d04b32" }} compact />
+            </div>
+            <div className="rs-hero-sheet relative z-10 mx-auto flex w-[280px] justify-center overflow-hidden rounded-xl shadow-2xl ring-1 ring-black/10">
+              <ResumePreview resume={{ ...TEMPLATE_PREVIEW, template: "atelier", accent: "#a84f36" }} compact />
+            </div>
+            <div className="absolute -left-4 bottom-16 z-20 rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-semibold shadow-lg backdrop-blur">16 templates</div>
+            <div className="absolute -right-3 top-16 z-20 rounded-full border border-black/10 bg-white/90 px-4 py-2 text-xs font-semibold shadow-lg backdrop-blur">ATS-friendly PDF</div>
+          </div>
+        </div>
+      </section>
 
-          <section className="rb-main-panel">
-            <div className="rb-app-topbar">
-              <div><span className="rb-top-eyebrow">NOVEXAHUB / RESUME STUDIO</span><h2>{view === "dashboard" ? "Your workspace" : view === "resumes" ? "My resumes" : view === "templates" ? "Choose your look" : view === "keywords" ? "Keyword lab" : "Resume editor"}</h2></div>
-              <div className="rb-top-actions">
-                <button className="rb-button rb-button-light" onClick={openImport}><Icon>↑</Icon> Import</button>
-                <button className="rb-button rb-button-dark" onClick={printResume}><Icon>↓</Icon> Export PDF</button>
+      {/* ─────────────── How it works ─────────────── */}
+      <section className="rs-mkt border-y border-black/[0.07] bg-[#faf7f1]" id="how-it-works">
+        <div className="mx-auto grid grid-cols-1 max-w-7xl gap-4 px-4 py-12 sm:grid-cols-3 sm:px-6 lg:px-8">
+          {HOW_IT_WORKS.map((item) => (
+            <article key={item.step} className="flex gap-4 rounded-2xl p-2 sm:flex-col sm:gap-3 sm:p-4">
+              <span className="font-display text-3xl font-extrabold text-[#c45c3a]">{item.step}</span>
+              <div>
+                <h2 className="text-base font-semibold tracking-tight">{item.title}</h2>
+                <p className="mt-1.5 text-sm leading-relaxed text-[#6d655d]">{item.text}</p>
               </div>
-            </div>
+            </article>
+          ))}
+        </div>
+      </section>
 
-            {view === "dashboard" || view === "resumes" ? (
-              <div className="rb-dashboard-view">
-                <div className="rb-welcome-card">
-                  <div><div className="rb-eyebrow rb-eyebrow-light">YOUR NEXT OPPORTUNITY STARTS HERE</div><h3>Ready when <em>you are.</em></h3><p>Create a tailored version for every role, or refine the resume you already have.</p></div>
-                  <button className="rb-button rb-button-accent" onClick={createResume}>＋ New resume</button>
-                  <div className="rb-welcome-watermark">N</div>
-                </div>
-                <div className="rb-dashboard-meta"><div><h3>{view === "resumes" ? "All resumes" : "Recently edited"}</h3><p>{resumes.length} {resumes.length === 1 ? "resume" : "resumes"} saved in this browser</p></div><button className="rb-text-button" onClick={() => setView("templates")}>Browse templates ↗</button></div>
-                <div className="rb-resume-grid">
-                  {resumes.map((resume) => <article className="rb-resume-card" key={resume.id}>
-                    <button className="rb-resume-card-preview" onClick={() => { setActiveId(resume.id); setView("editor"); }} aria-label={"Edit " + resume.title}>
-                      <ResumePreview resume={resume} compact />
+      {/* ─────────────── Studio workspace ─────────────── */}
+      <section ref={appRef} id="resume-studio" className="rb-workspace-section mx-auto w-full max-w-7xl scroll-mt-6 px-4 py-16 sm:px-6 lg:px-8">
+        <div className="rs-mkt mb-8 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">The studio</Badge>
+            <h2 className="display mt-3 text-3xl tracking-tight sm:text-4xl">Your career workspace</h2>
+            <p className="mt-2 max-w-xl text-sm text-[#6d655d]">
+              Drafts save automatically in this browser — pick up where you left off or start a tailored version for your next application.
+            </p>
+          </div>
+        </div>
+
+        <div className="rb-app-shell overflow-hidden rounded-3xl border border-black/10 bg-card shadow-[0_24px_70px_rgba(22,17,14,0.08)]">
+          <div className="rb-shell-chrome flex items-center gap-3 border-b border-black/[0.07] bg-[#fbf8f2] px-4 py-2.5">
+            <span className="flex gap-1.5" aria-hidden>
+              <i className="h-2.5 w-2.5 rounded-full bg-[#e4a192] not-italic" />
+              <i className="h-2.5 w-2.5 rounded-full bg-[#e8cf8f] not-italic" />
+              <i className="h-2.5 w-2.5 rounded-full bg-[#a8cdb3] not-italic" />
+            </span>
+            <span className="mx-auto hidden rounded-full border border-black/10 bg-white px-4 py-1 text-[11px] font-medium text-[#6d655d] sm:block">
+              studio.novexahub.live/resume-builder
+            </span>
+            <span className="ml-auto text-[11px] font-semibold text-[#a14b30] sm:ml-0">FREE</span>
+          </div>
+
+          <div className="rb-shell-body grid grid-cols-1 lg:grid-cols-[216px_minmax(0,1fr)]">
+            <aside className="rb-sidebar border-b border-black/[0.07] bg-[#f7f3ea] lg:border-b-0 lg:border-r">
+              <div className="hidden items-center gap-2.5 px-5 pb-4 pt-5 lg:flex">
+                <span className="grid h-8 w-8 place-items-center rounded-xl bg-[#16110e] text-sm font-extrabold text-white">N</span>
+                <span className="leading-tight">
+                  <span className="block text-sm font-bold tracking-tight">Resume Studio</span>
+                  <span className="block text-[10px] font-semibold uppercase tracking-[0.16em] text-[#6d655d]">by NovexaHub</span>
+                </span>
+              </div>
+              <nav className="rs-xscroll flex gap-1 overflow-x-auto px-3 py-3 lg:flex-col lg:px-4" aria-label="Resume workspace">
+                {NAV_ITEMS.map((item) => {
+                  const active = view === item.id || (view === "editor" && item.id === "resumes");
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setView(item.id)}
+                      aria-current={active ? "page" : undefined}
+                      className={
+                        "flex shrink-0 items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-sm font-semibold transition " +
+                        (active ? "bg-[#16110e] text-white shadow-sm" : "text-[#6d655d] hover:bg-black/[0.05] hover:text-ink")
+                      }
+                    >
+                      <Icon name={item.icon} className="h-4 w-4" />
+                      {item.label}
                     </button>
-                    <div className="rb-resume-card-info"><div><strong>{resume.title || "Untitled resume"}</strong><small>{resume.profile?.fullName || "Add your name"} · {TEMPLATE_OPTIONS.find((item) => item.id === resume.template)?.name || "Modern"}</small></div><button className="rb-more-button" onClick={() => { setActiveId(resume.id); setView("editor"); }} aria-label="Edit resume">↗</button></div>
-                    <div className="rb-card-actions"><button onClick={() => { setActiveId(resume.id); setView("editor"); }}>Edit resume</button><button onClick={() => { setActiveId(resume.id); deleteResume(resume.id); }}>Delete</button></div>
-                  </article>)}
-                  <button className="rb-create-card" onClick={createResume}><span>＋</span><strong>Create a new resume</strong><small>Start with a clean page</small></button>
-                </div>
-                <div className="rb-quick-row">
-                  <button onClick={() => setShowImport(true)}><span>↥</span><div><strong>Import an existing resume</strong><small>PDF, Word, text, JSON or LinkedIn CSV</small></div><b>→</b></button>
-                  <button onClick={() => setShowLinkedIn(true)}><span>in</span><div><strong>Bring in your LinkedIn details</strong><small>Use your LinkedIn data export</small></div><b>→</b></button>
-                  <button onClick={() => setView("keywords")}><span>⌕</span><div><strong>Match a job description</strong><small>Find useful keywords for your next application</small></div><b>→</b></button>
+                  );
+                })}
+              </nav>
+              <div className="mt-auto hidden p-4 lg:block">
+                <div className="rounded-2xl border border-black/[0.07] bg-white p-4">
+                  <p className="flex items-center gap-2 text-xs font-bold"><Icon name="shield" className="h-4 w-4 text-[#a14b30]" /> Local-first</p>
+                  <p className="mt-1.5 text-xs leading-relaxed text-[#6d655d]">Your drafts and photos stay on this device. Nothing is uploaded.</p>
                 </div>
               </div>
-            ) : null}
+            </aside>
 
-            {view === "templates" ? (
-              <div className="rb-templates-view">
-                <div className="rb-view-intro"><div><span className="rb-eyebrow rb-eyebrow-dark">THE RIGHT FIRST IMPRESSION</span><h3>Find a format that <em>fits your story.</em></h3><p>Each original design uses editable text sections and a consistent document structure. Choose one, then make it yours.</p></div><div className="rb-view-actions"><button className="rb-button rb-button-light" onClick={() => setView("editor")}>← Back to editor</button><button className="rb-button rb-button-accent" onClick={createResume}>＋ Start from scratch</button></div></div>
-                <div className="rb-template-gallery-grid">
-                  {TEMPLATE_OPTIONS.map((template) => <button key={template.id} className={"rb-template-card" + (current.template === template.id ? " selected" : "")} onClick={() => { applyTemplate(template.id); setShowDesignPanel(true); setView("editor"); }}>
-                    <div className={"rb-template-thumb rb-thumb-" + template.id} style={{ "--thumb-accent": template.color }}><ResumePreview resume={{ ...TEMPLATE_PREVIEW, template: template.id, accent: template.color }} compact /></div>
-                    <div className="rb-template-card-copy"><span className="rb-template-tag">{template.tag}</span><strong>{template.name}</strong><small>{template.note}</small><span className="rb-template-use">{current.template === template.id ? "Selected ✓" : "Use template →"}</span></div>
-                  </button>)}
+            <section className="rb-main-panel min-w-0">
+              <div className="rb-app-topbar flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.07] px-4 py-4 sm:px-6">
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a39a8d]">NovexaHub · Resume Studio</p>
+                  <h3 className="mt-0.5 truncate text-lg font-bold tracking-tight">{viewTitle}</h3>
+                </div>
+                <div className="flex shrink-0 items-center gap-2">
+                  <button type="button" className={btnSmall} onClick={openImport}>
+                    <Icon name="download" className="h-3.5 w-3.5" /> Import
+                  </button>
+                  <button type="button" className={btnPrimary + " !px-4 !py-1.5 text-xs"} onClick={printResume}>
+                    <Icon name="upload" className="h-3.5 w-3.5" /> Export PDF
+                  </button>
                 </div>
               </div>
-            ) : null}
 
-            {view === "editor" ? (
-              <div className="rb-editor-view">
-                <div className="rb-editor-toolbar"><div className="rb-editor-titlebar"><button className="rb-back-workspace" onClick={() => setView("dashboard")}>← <span>All resumes</span></button><div className="rb-editor-titlegroup"><input className="rb-title-input" aria-label="Resume title" value={current.title || ""} onChange={(event) => updateCurrent((resume) => ({ ...resume, title: event.target.value }))} /><span className="rb-saved-status"><i /> Saved on this device</span></div></div><div className="rb-editor-toolbar-actions"><button className="rb-button rb-button-light" onClick={openImport}>↑ Import</button><button className="rb-button rb-button-light" onClick={() => setView("templates")}>Templates</button><button className={"rb-button " + (showDesignPanel ? "rb-button-accent" : "rb-button-light")} onClick={() => setShowDesignPanel((open) => !open)}>✦ Customize</button><button className="rb-button rb-button-light" onClick={() => setView("keywords")}>Keywords</button><button className="rb-button rb-button-dark" onClick={printResume}>↓ Export PDF</button></div></div>
-                {showDesignPanel ? (
-                  <section className="rb-design-panel">
-                    <div className="rb-design-panel-head">
-                      <div><span className="rb-eyebrow rb-eyebrow-dark">LIVE DESIGN CONTROLS</span><h3>Make this template yours.</h3><p>Every change updates the preview instantly and is saved with this resume.</p></div>
-                      <button className="rb-design-close" onClick={() => setShowDesignPanel(false)} aria-label="Close design controls">×</button>
-                    </div>
-                    <div className="rb-design-controls">
-                      <div className="rb-design-control rb-design-colors">
-                        <label>Color palette</label>
-                        <div className="rb-design-swatches">
-                          {["#920b36", "#303846", "#315eaa", "#85b9b4", "#98402f", "#b9a39a", "#454545", "#71a98b", "#2e6fa5", "#a84f36", "#263f49", "#675044"].map((color) => (
-                            <button key={color} type="button" style={{ background: color }} className={current.accent === color ? "active" : ""} onClick={() => updateCurrent((resume) => ({ ...resume, accent: color }))} aria-label={"Use " + color} />
-                          ))}
-                          <label className="rb-custom-color" title="Choose a custom color"><input type="color" value={current.accent || "#920b36"} onChange={(event) => updateCurrent((resume) => ({ ...resume, accent: event.target.value }))} /><span>＋</span></label>
+              <div className="rb-panel-body p-4 sm:p-6">
+                {view === "dashboard" || view === "resumes" ? (
+                  <div className="rb-dashboard-view">
+                    <div className="relative overflow-hidden rounded-2xl bg-[#16110e] p-6 text-white sm:p-8">
+                      <div aria-hidden className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-[#c45c3a]/30 blur-3xl" />
+                      <div className="relative flex flex-wrap items-center justify-between gap-5">
+                        <div className="max-w-md">
+                          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#e4a192]">Your next move starts here</p>
+                          <h4 className="display mt-2 text-2xl tracking-tight sm:text-3xl">Ready when you are.</h4>
+                          <p className="mt-2 text-sm leading-relaxed text-white/70">Create a tailored resume for every role, or refine the one you already have.</p>
                         </div>
-                      </div>
-                      <label className="rb-design-control"><span>Typography</span><select value={currentDesign.font} onChange={(event) => updateDesign("font", event.target.value)}><option value="sans">Modern sans</option><option value="humanist">Friendly sans</option><option value="serif">Editorial serif</option></select></label>
-                      <label className="rb-design-control"><span>Text size</span><select value={currentDesign.textSize} onChange={(event) => updateDesign("textSize", event.target.value)}><option value="small">Compact</option><option value="normal">Regular</option><option value="large">Large</option></select></label>
-                      <label className="rb-design-control"><span>Section spacing</span><select value={currentDesign.spacing} onChange={(event) => updateDesign("spacing", event.target.value)}><option value="compact">Compact</option><option value="comfortable">Comfortable</option><option value="spacious">Spacious</option></select></label>
-                      <label className="rb-design-control"><span>Photo shape</span><select value={currentDesign.photoShape} onChange={(event) => updateDesign("photoShape", event.target.value)}><option value="circle">Circle</option><option value="rounded">Rounded</option><option value="square">Square</option></select></label>
-                      <label className="rb-design-control"><span>Photo placement</span><select value={currentDesign.photoPosition} onChange={(event) => updateDesign("photoPosition", event.target.value)}><option value="header">Header</option><option value="sidebar" disabled={!["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(current.template)}>Sidebar</option></select></label>
-                      <label className="rb-design-control"><span>Sidebar width</span><select value={currentDesign.sidebarWidth} onChange={(event) => updateDesign("sidebarWidth", event.target.value)}><option value="28">Narrow · 28%</option><option value="32">Balanced · 32%</option><option value="34">Standard · 34%</option><option value="38">Wide · 38%</option></select></label>
-                      <label className="rb-design-control"><span>Section heading style</span><select value={currentDesign.sectionStyle} onChange={(event) => updateDesign("sectionStyle", event.target.value)}><option value="line">Underline</option><option value="block">Color blocks</option><option value="minimal">Minimal</option></select></label>
-                      <label className="rb-design-toggle"><input type="checkbox" checked={currentDesign.showPhoto} onChange={(event) => updateDesign("showPhoto", event.target.checked)} /><span>Show profile photo</span></label>
-                    </div>
-                    <div className="rb-design-order">
-                      <div><b>Section order</b><small>Move sections up or down in the resume preview.</small></div>
-                      <div className="rb-design-order-list">
-                        {currentSectionOrder.map((sectionId, index) => {
-                          const section = SECTION_ORDER_OPTIONS.find((item) => item.id === sectionId);
-                          return section ? <div className="rb-design-order-item" key={sectionId}><span>{String(index + 1).padStart(2, "0")}</span><b>{section.label}</b><div><button type="button" disabled={index === 0} onClick={() => moveSection(sectionId, -1)} aria-label={"Move " + section.label + " up"}>↑</button><button type="button" disabled={index === currentSectionOrder.length - 1} onClick={() => moveSection(sectionId, 1)} aria-label={"Move " + section.label + " down"}>↓</button></div></div> : null;
-                        })}
-                      </div>
-                    </div>
-                  </section>
-                ) : null}
-                <div className="rb-editor-layout">
-                  <div className="rb-fields-panel">
-                    <div className="rb-editor-progress"><div><b>Resume content</b><span>{[profile.fullName, profile.email, profile.summary].filter(Boolean).length}/3 essentials</span></div><div className="rb-progress-track"><i style={{ width: (Math.max(1, [profile.fullName, profile.email, profile.summary].filter(Boolean).length) / 3 * 100) + "%" }} /></div></div>
-                    <details className="rb-form-section" open><summary><span className="rb-form-icon">01</span><span><b>Personal details</b><small>Name, contact and profile</small></span><i>⌄</i></summary><div className="rb-form-grid">
-                      <Field label="Full name" value={profile.fullName} onChange={(value) => updateProfile("fullName", value)} />
-                      <Field label="Professional headline" value={profile.headline} onChange={(value) => updateProfile("headline", value)} placeholder="e.g. Product Designer" />
-                      <Field label="Email" value={profile.email} onChange={(value) => updateProfile("email", value)} type="email" />
-                      <Field label="Phone" value={profile.phone} onChange={(value) => updateProfile("phone", value)} />
-                      <Field label="City / location" value={profile.location} onChange={(value) => updateProfile("location", value)} />
-                      <Field label="Website / portfolio" value={profile.website} onChange={(value) => updateProfile("website", value)} />
-                      <Field label="LinkedIn URL" value={profile.linkedin} onChange={(value) => updateProfile("linkedin", value)} />
-                      <Field label="GitHub profile URL" value={profile.github || ""} onChange={(value) => updateProfile("github", value)} placeholder="https://github.com/your-username" />
-                      <Field label="Professional summary" value={profile.summary} onChange={(value) => updateProfile("summary", value)} multiline placeholder="A focused 2–4 line introduction about your experience and strengths." />
-                      <div className="rb-photo-control"><span>Profile photo</span><div>{profile.photo ? <img src={profile.photo} alt="Resume profile" /> : <span className="rb-photo-empty">＋</span>}<button onClick={() => photoRef.current?.click()}>{profile.photo ? "Change photo" : "Add photo"}</button>{profile.photo ? <button className="rb-remove-photo" onClick={() => updateProfile("photo", "")}>Remove</button> : null}</div><input ref={photoRef} type="file" accept="image/*" hidden onChange={handlePhoto} /></div>
-                    </div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">02</span><span><b>Work experience</b><small>Roles, impact and achievements</small></span><i>⌄</i></summary><div className="rb-repeat-list">{current.experience.map((item, index) => <div className="rb-repeat-card" key={"experience-" + index}><div className="rb-repeat-card-head"><b>Position {index + 1}</b><button onClick={() => removeItem("experience", index)}>Remove</button></div><div className="rb-form-grid"><Field label="Job title" value={item.role} onChange={(value) => updateListItem("experience", index, "role", value)} /><Field label="Company" value={item.company} onChange={(value) => updateListItem("experience", index, "company", value)} /><Field label="Location" value={item.location} onChange={(value) => updateListItem("experience", index, "location", value)} /><div className="rb-date-grid"><Field label="Start date" value={item.start} onChange={(value) => updateListItem("experience", index, "start", value)} /><Field label="End date" value={item.end} onChange={(value) => updateListItem("experience", index, "end", value)} /></div><Field label="Achievements and responsibilities" value={item.details} onChange={(value) => updateListItem("experience", index, "details", value)} multiline /></div></div>)}<button className="rb-add-row" onClick={() => addItem("experience")}>＋ Add experience</button></div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">03</span><span><b>Education</b><small>Degrees and academic history</small></span><i>⌄</i></summary><div className="rb-repeat-list">{current.education.map((item, index) => <div className="rb-repeat-card" key={"education-" + index}><div className="rb-repeat-card-head"><b>Education {index + 1}</b><button onClick={() => removeItem("education", index)}>Remove</button></div><div className="rb-form-grid"><Field label="Degree / qualification" value={item.degree} onChange={(value) => updateListItem("education", index, "degree", value)} /><Field label="Institution" value={item.school} onChange={(value) => updateListItem("education", index, "school", value)} /><Field label="Location" value={item.location} onChange={(value) => updateListItem("education", index, "location", value)} /><div className="rb-date-grid"><Field label="Start" value={item.start} onChange={(value) => updateListItem("education", index, "start", value)} /><Field label="End" value={item.end} onChange={(value) => updateListItem("education", index, "end", value)} /></div><Field label="Additional details" value={item.details} onChange={(value) => updateListItem("education", index, "details", value)} multiline /></div></div>)}<button className="rb-add-row" onClick={() => addItem("education")}>＋ Add education</button></div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">04</span><span><b>Projects</b><small>Selected work and portfolio links</small></span><i>⌄</i></summary><div className="rb-repeat-list">{current.projects.map((item, index) => <div className="rb-repeat-card" key={"projects-" + index}><div className="rb-repeat-card-head"><b>Project {index + 1}</b><button onClick={() => removeItem("projects", index)}>Remove</button></div><div className="rb-form-grid"><Field label="Project name" value={item.name} onChange={(value) => updateListItem("projects", index, "name", value)} /><Field label="Your role" value={item.role} onChange={(value) => updateListItem("projects", index, "role", value)} /><Field label="Project link" value={item.link} onChange={(value) => updateListItem("projects", index, "link", value)} /><Field label="What you built / achieved" value={item.details} onChange={(value) => updateListItem("projects", index, "details", value)} multiline /></div></div>)}<button className="rb-add-row" onClick={() => addItem("projects")}>＋ Add project</button></div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">05</span><span><b>Skills and languages</b><small>Tools, strengths and spoken languages</small></span><i>⌄</i></summary><div className="rb-form-grid"><Field label="Skills (separate with commas)" value={current.skills.join(", ")} onChange={(value) => updateCurrent((resume) => ({ ...resume, skills: value.split(",").map((item) => item.trim()).filter(Boolean) }))} multiline placeholder="React, JavaScript, communication..." /><Field label="Languages (separate with commas)" value={current.languages.join(", ")} onChange={(value) => updateCurrent((resume) => ({ ...resume, languages: value.split(",").map((item) => item.trim()).filter(Boolean) }))} /></div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">06</span><span><b>Certifications</b><small>Credentials and courses</small></span><i>⌄</i></summary><div className="rb-repeat-list">{current.certificates.map((item, index) => <div className="rb-repeat-card" key={"certificate-" + index}><div className="rb-repeat-card-head"><b>Certificate {index + 1}</b><button onClick={() => removeItem("certificates", index)}>Remove</button></div><div className="rb-form-grid"><Field label="Certificate" value={item.name} onChange={(value) => updateListItem("certificates", index, "name", value)} /><Field label="Issuer" value={item.issuer} onChange={(value) => updateListItem("certificates", index, "issuer", value)} /><Field label="Date" value={item.date} onChange={(value) => updateListItem("certificates", index, "date", value)} /><Field label="Credential link" value={item.link} onChange={(value) => updateListItem("certificates", index, "link", value)} /></div></div>)}<button className="rb-add-row" onClick={() => addItem("certificates")}>＋ Add certification</button></div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">07</span><span><b>Hobbies and interests</b><small>Optional personal interests</small></span><i>⌄</i></summary><div className="rb-repeat-list rb-simple-list">{(current.interests || []).map((item, index) => <div className="rb-repeat-card rb-simple-list-row" key={"interest-" + index}><div className="rb-repeat-card-head"><b>Interest {index + 1}</b><button type="button" onClick={() => removeSimpleItem("interests", index)}>Remove</button></div><Field label="Hobby / interest" value={item} onChange={(value) => updateSimpleItem("interests", index, value)} placeholder="e.g. Open-source development" /></div>)}<button type="button" className="rb-add-row" onClick={() => addSimpleItem("interests")}>＋ Add interest</button><small className="rb-field-hint">Each interest is saved as a separate line in the preview and PDF.</small></div></details>
-                    <details className="rb-form-section"><summary><span className="rb-form-icon">08</span><span><b>Achievements</b><small>Measurable results and recognition</small></span><i>⌄</i></summary><div className="rb-repeat-list rb-simple-list">{(current.achievements || []).map((item, index) => <div className="rb-repeat-card rb-simple-list-row" key={"achievement-" + index}><div className="rb-repeat-card-head"><b>Achievement {index + 1}</b><button type="button" onClick={() => removeSimpleItem("achievements", index)}>Remove</button></div><Field label="Achievement details" value={item} onChange={(value) => updateSimpleItem("achievements", index, value)} multiline placeholder="Describe a measurable result or recognition..." /></div>)}<button type="button" className="rb-add-row" onClick={() => addSimpleItem("achievements")}>＋ Add achievement</button><small className="rb-field-hint">Add each achievement separately. Long entries wrap naturally in the document.</small></div></details>
-                    <div className="rb-editor-bottom-actions"><button className="rb-button rb-button-light" onClick={exportBackup}>Export editable backup</button><button className="rb-button rb-button-accent" onClick={printResume}>Download PDF →</button></div>
-                  </div>
-                  <div className="rb-live-preview">
-                    <div className="rb-preview-head">
-                      <div><span className="rb-live-dot" /> LIVE PREVIEW</div>
-                      <div className="rb-preview-head-actions">
-                        <button
-                          type="button"
-                          className={"rb-preview-template-trigger" + (showPreviewTemplates ? " active" : "")}
-                          onClick={() => setShowPreviewTemplates((open) => !open)}
-                          aria-expanded={showPreviewTemplates}
-                          aria-label="Change resume template in live preview"
-                        >
-                          <span aria-hidden="true">▤</span> Templates <b>{TEMPLATE_OPTIONS.find((item) => item.id === current.template)?.name || "Selected"}</b>
-                          <span className="rb-preview-template-chevron">{showPreviewTemplates ? "⌄" : "⌃"}</span>
+                        <button type="button" className={btnAccent + " shrink-0"} onClick={createResume}>
+                          ＋ New resume
                         </button>
-                        <div className="rb-color-picker"><span>Accent</span>{["#b85c3d", "#1f4f4a", "#3857a6", "#7553a3", "#263342"].map((color) => <button key={color} style={{ background: color }} className={current.accent === color ? "active" : ""} aria-label={"Use " + color} onClick={() => updateCurrent((resume) => ({ ...resume, accent: color }))} />)}</div>
                       </div>
                     </div>
-                    <div className={"rb-preview-canvas" + (showPreviewTemplates ? " has-template-dock" : "")}>
-                      <ResumePreview resume={current} />
+
+                    <div className="mt-7 flex items-center justify-between gap-3">
+                      <div>
+                        <h4 className="text-base font-bold tracking-tight">{view === "resumes" ? "All resumes" : "Recently edited"}</h4>
+                        <p className="mt-0.5 text-xs text-muted">{resumes.length} {resumes.length === 1 ? "resume" : "resumes"} saved in this browser</p>
+                      </div>
+                      <button type="button" className="text-xs font-bold text-[#a14b30] hover:underline" onClick={() => setView("templates")}>Browse templates →</button>
                     </div>
-                    {showPreviewTemplates ? (
-                      <section className="rb-preview-template-dock" aria-label="Choose a resume template">
-                        <div className="rb-preview-template-dock-head">
-                          <div><span>DESIGN LIBRARY</span><strong>{TEMPLATE_OPTIONS.length} templates · Select to apply instantly</strong></div>
-                          <button type="button" onClick={() => setShowPreviewTemplates(false)} aria-label="Close template selector">×</button>
-                        </div>
-                        <div className="rb-preview-template-strip" ref={previewTemplateStripRef}>
-                          {TEMPLATE_OPTIONS.map((template) => {
-                            const sideTemplate = ["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(template.id);
-                            const previewResume = {
-                              ...current,
-                              template: template.id,
-                              accent: template.color,
-                              design: {
-                                ...DEFAULT_RESUME_DESIGN,
-                                ...(current.design || {}),
-                                photoPosition: sideTemplate ? "sidebar" : "header",
-                              },
-                              sectionOrder: template.id === "vertical"
-                                ? ["education", "experience", "projects", "profile", "skills", "certificates", "interests", "languages"]
-                                : current.sectionOrder,
-                            };
-                            const selected = current.template === template.id;
-                            return (
+
+                    <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+                      {resumes.map((resume) => (
+                        <article key={resume.id} className="card-lift overflow-hidden rounded-2xl border border-black/10 bg-white">
+                          <button
+                            type="button"
+                            className="rb-resume-card-preview flex h-48 w-full items-start justify-center overflow-hidden bg-[#ece8df] pt-3"
+                            onClick={() => { setActiveId(resume.id); setView("editor"); }}
+                            aria-label={"Edit " + (resume.title || "resume")}
+                          >
+                            <ResumePreview resume={resume} compact />
+                          </button>
+                          <div className="flex items-center justify-between gap-2 px-4 py-3">
+                            <div className="min-w-0">
+                              <p className="truncate text-sm font-bold tracking-tight">{resume.title || "Untitled resume"}</p>
+                              <p className="mt-0.5 truncate text-xs text-muted">
+                                {resume.profile?.fullName || "Add your name"} · {TEMPLATE_OPTIONS.find((item) => item.id === resume.template)?.name || "Modern"}
+                              </p>
+                            </div>
+                            <div className="flex shrink-0 gap-1">
+                              <button type="button" className={btnSmall} onClick={() => { setActiveId(resume.id); setView("editor"); }}>Edit</button>
                               <button
                                 type="button"
-                                key={template.id}
-                                data-template-id={template.id}
-                                className={"rb-preview-template-card" + (selected ? " selected" : "")}
-                                onClick={() => applyTemplate(template.id)}
-                                aria-pressed={selected}
-                                title={"Apply " + template.name + " template"}
-                              >
-                                <div className="rb-preview-template-thumb"><ResumePreview resume={previewResume} compact /></div>
-                                <span className="rb-preview-template-card-name">{template.name}</span>
-                                <small>{selected ? "✓ Applied" : template.tag}</small>
-                              </button>
-                            );
-                          })}
+                                className="grid h-7 w-7 place-items-center rounded-full text-sm text-ink/40 transition hover:bg-red-50 hover:text-red-600"
+                                onClick={() => { setActiveId(resume.id); deleteResume(resume.id); }}
+                                aria-label={"Delete " + (resume.title || "resume")}
+                              >×</button>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                      <button
+                        type="button"
+                        onClick={createResume}
+                        className="grid min-h-[236px] place-items-center gap-1 rounded-2xl border-2 border-dashed border-black/15 bg-transparent p-6 text-center transition hover:border-[#c45c3a]/50 hover:bg-[#c45c3a]/[0.04]"
+                      >
+                        <span className="grid h-11 w-11 place-items-center rounded-full bg-[#16110e] text-xl text-white">＋</span>
+                        <span className="mt-2 block text-sm font-bold">Create a new resume</span>
+                        <span className="block text-xs text-muted">Start from a clean page</span>
+                      </button>
+                    </div>
+
+                    <div className="mt-6 grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      {[
+                        { icon: "download", title: "Import an existing resume", sub: "PDF, DOCX, TXT or JSON backup", onClick: () => setShowImport(true) },
+                      ].map((action) => (
+                        <button
+                          key={action.title}
+                          type="button"
+                          onClick={action.onClick}
+                          className="group flex items-center gap-3.5 rounded-2xl border border-black/10 bg-white p-4 text-left transition hover:border-[#c45c3a]/40 hover:shadow-[0_10px_28px_rgba(22,17,14,0.07)]"
+                        >
+                          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#f3efe8] text-[#a14b30] transition group-hover:bg-[#c45c3a] group-hover:text-white">
+                            <Icon name={action.icon} className="h-5 w-5" />
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold tracking-tight">{action.title}</span>
+                            <span className="mt-0.5 block truncate text-xs text-muted">{action.sub}</span>
+                          </span>
+                          <Icon name="chevron-right" className="h-4 w-4 shrink-0 text-ink/30 transition group-hover:translate-x-0.5 group-hover:text-[#a14b30]" />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {view === "templates" ? (
+                  <div className="rb-templates-view flex min-h-0 flex-1 flex-col overflow-y-auto">
+                    <div className="flex flex-wrap items-end justify-between gap-4 px-1 pt-1">
+                      <div className="max-w-lg">
+                        <h4 className="display text-2xl tracking-tight">Find a format that fits your story.</h4>
+                        <p className="mt-1.5 text-sm text-[#6d655d]">Each design uses editable sections and a consistent document structure. Pick one — make it yours.</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <button type="button" className={btnSmall} onClick={() => setView("editor")}>← Back to editor</button>
+                        <button type="button" className={btnAccent + " !px-4 !py-1.5 text-xs"} onClick={createResume}>＋ Start from scratch</button>
+                      </div>
+                    </div>
+                    <div className="mt-5 grid flex-1 grid-cols-1 gap-4 overflow-y-auto pb-6 pr-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                      {TEMPLATE_OPTIONS.map((template) => (
+                        <button
+                          key={template.id}
+                          type="button"
+                          className={
+                            "card-lift group overflow-hidden rounded-2xl border bg-white text-left " +
+                            (current.template === template.id ? "border-[#c45c3a] ring-2 ring-[#c45c3a]/20" : "border-black/10")
+                          }
+                          onClick={() => { applyTemplate(template.id); setShowDesignPanel(true); setView("editor"); }}
+                        >
+                          <div className="rb-template-thumb flex h-52 items-start justify-center overflow-hidden bg-[#ece8df] pt-3">
+                            <ResumePreview resume={{ ...TEMPLATE_PREVIEW, template: template.id, accent: template.color }} compact />
+                          </div>
+                          <div className="px-4 py-3.5">
+                            <span className="inline-block rounded-full bg-[#f3efe8] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-[#a14b30]">{template.tag}</span>
+                            <p className="mt-2 text-sm font-bold tracking-tight">{template.name}</p>
+                            <p className="mt-1 text-xs leading-relaxed text-muted">{template.note}</p>
+                            <p className="mt-2.5 text-xs font-bold text-[#a14b30]">{current.template === template.id ? "Selected ✓" : "Use template →"}</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                ) : null}
+
+                {view === "feedback" ? (
+                  <div className="mx-auto max-w-2xl">
+                    <div className="mb-5">
+                      <h4 className="display text-2xl tracking-tight">Tell us how it went.</h4>
+                      <p className="mt-1.5 text-sm text-[#6d655d]">Two minutes — what worked, what broke, what you want next.</p>
+                    </div>
+                    <FeedbackPanel onDone={() => setFeedbackNudge(false)} />
+                  </div>
+                ) : null}
+
+                {view === "editor" ? (
+                  <div className="rb-editor-view">
+                    <div className="rb-editor-toolbar sticky top-0 z-20 -mx-[clamp(10px,1.8vw,26px)] flex flex-wrap items-center justify-between gap-3 border-b border-black/[0.08] bg-[#fbf8f2]/95 px-3 py-2.5 backdrop-blur sm:px-5">
+                      <div className="flex min-w-0 items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => setView("dashboard")}
+                          className={btnSmall + " shrink-0"}
+                        >
+                          <Icon name="chevron-left" className="h-3.5 w-3.5" /> <span className="hidden sm:inline">All resumes</span><span className="sm:hidden">Back</span>
+                        </button>
+                        <input
+                          className="w-[min(300px,38vw)] rounded-lg border border-transparent bg-transparent px-2 py-1.5 text-sm font-bold tracking-tight outline-none transition hover:border-black/10 focus:border-[#c45c3a]/50 focus:bg-white"
+                          aria-label="Resume title"
+                          value={current.title || ""}
+                          onChange={(event) => updateCurrent((resume) => ({ ...resume, title: event.target.value }))}
+                        />
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                        <button type="button" className={btnSmall} onClick={openImport}><Icon name="download" className="h-3.5 w-3.5" /> Import</button>
+                        <button type="button" className={btnSmall} onClick={() => setView("templates")}><Icon name="spark" className="h-3.5 w-3.5" /> Templates</button>
+                        <button type="button" className={showDesignPanel ? btnAccent + " !px-3 !py-1.5 text-xs" : btnSmall} onClick={() => setShowDesignPanel((open) => !open)}><Icon name="filter" className="h-3.5 w-3.5" /> Customize</button>
+                        <button type="button" className={btnPrimary + " !px-4 !py-1.5 text-xs"} onClick={printResume}><Icon name="upload" className="h-3.5 w-3.5" /> Export PDF</button>
+                      </div>
+                    </div>
+
+                    {feedbackNudge ? (
+                      <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-[#c45c3a]/25 bg-[#fdf6ef] px-4 py-3">
+                        <Icon name="chat" className="h-4 w-4 shrink-0 text-[#a14b30]" />
+                        <p className="min-w-0 flex-1 text-sm text-[#6d4a33]">How did your resume turn out? Two minutes of feedback helps us improve the tool.</p>
+                        <button type="button" className={btnAccent + " !px-3.5 !py-1.5 text-xs"} onClick={() => setView("feedback")}>Share feedback</button>
+                        <button type="button" aria-label="Dismiss feedback prompt" className="text-ink/40 hover:text-ink" onClick={() => setFeedbackNudge(false)}><Icon name="close" className="h-4 w-4" /></button>
+                      </div>
+                    ) : null}
+
+                    {showDesignPanel ? (
+                      <section className="rb-design-panel mt-4 rounded-2xl border border-black/10 bg-white p-5">
+                        <div className="flex items-start justify-between gap-4">
+                          <div>
+                            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[#a14b30]">Live design controls</p>
+                            <h4 className="mt-1 text-lg font-bold tracking-tight">Make this template yours.</h4>
+                            <p className="mt-0.5 text-xs text-muted">Every change updates the preview instantly and is saved with this resume.</p>
+                          </div>
+                          <button type="button" onClick={() => setShowDesignPanel(false)} aria-label="Close design controls" className="grid h-8 w-8 place-items-center rounded-full border border-black/10 bg-white text-lg leading-none text-ink/60 hover:border-[#c45c3a]/40">×</button>
+                        </div>
+                        <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                          <div className="sm:col-span-2">
+                            <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">Color palette</p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              {["#920b36", "#303846", "#315eaa", "#85b9b4", "#98402f", "#b9a39a", "#454545", "#71a98b", "#2e6fa5", "#a84f36", "#263f49", "#675044", "#c45c3a", "#16110e"].map((color) => (
+                                <button
+                                  key={color}
+                                  type="button"
+                                  style={{ background: color }}
+                                  className={"h-7 w-7 rounded-full transition pressable " + (current.accent === color ? "ring-2 ring-[#c45c3a] ring-offset-2 ring-offset-white" : "ring-1 ring-black/10")}
+                                  onClick={() => updateCurrent((resume) => ({ ...resume, accent: color }))}
+                                  aria-label={"Use " + color}
+                                />
+                              ))}
+                              <label className="grid h-7 w-7 cursor-pointer place-items-center rounded-full border border-dashed border-black/25 text-sm text-ink/50" title="Choose a custom color">
+                                <input type="color" className="sr-only" value={current.accent || "#920b36"} onChange={(event) => updateCurrent((resume) => ({ ...resume, accent: event.target.value }))} />
+                                ＋
+                              </label>
+                            </div>
+                          </div>
+                          {[
+                            ["Typography", "font", [["sans", "Modern sans"], ["humanist", "Friendly sans"], ["serif", "Editorial serif"]]],
+                            ["Text size", "textSize", [["small", "Compact"], ["normal", "Regular"], ["large", "Large"]]],
+                            ["Section spacing", "spacing", [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]],
+                            ["Photo shape", "photoShape", [["circle", "Circle"], ["rounded", "Rounded"], ["square", "Square"]]],
+                            ["Photo placement", "photoPosition", [["header", "Header"], ["sidebar", "Sidebar", !["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(current.template)]]],
+                            ["Sidebar width", "sidebarWidth", [["28", "Narrow · 28%"], ["32", "Balanced · 32%"], ["34", "Standard · 34%"], ["38", "Wide · 38%"]]],
+                            ["Section style", "sectionStyle", [["line", "Underline"], ["block", "Color blocks"], ["minimal", "Minimal"]]],
+                          ].map(([label, key, options]) => (
+                            <label key={key} className="block">
+                              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">{label}</span>
+                              <select className={selectCls} value={currentDesign[key]} onChange={(event) => updateDesign(key, event.target.value)}>
+                                {options.map(([value, name, disabled]) => <option key={value} value={value} disabled={Boolean(disabled)}>{name}</option>)}
+                              </select>
+                            </label>
+                          ))}
+                          <label className="flex items-center gap-2.5 self-end pb-1">
+                            <input type="checkbox" className="h-4 w-4 accent-[#c45c3a]" checked={currentDesign.showPhoto} onChange={(event) => updateDesign("showPhoto", event.target.checked)} />
+                            <span className="text-sm font-semibold">Show profile photo</span>
+                          </label>
                         </div>
                       </section>
                     ) : null}
-                    <div className="rb-preview-foot"><span>Text remains selectable in the exported document.</span><button onClick={() => setView("keywords")}>Optimize keywords ↗</button></div>
-                  </div>
-                </div>
-              </div>
-            ) : null}
 
-            {view === "keywords" ? (
-              <div className="rb-keyword-view">
-                <div className="rb-view-intro"><div><span className="rb-eyebrow rb-eyebrow-dark">ROLE-ALIGNED LANGUAGE</span><h3>Make your experience <em>easier to find.</em></h3><p>Paste a job description. We will identify recurring terms and compare them with your current resume, right in your browser.</p></div><button className="rb-button rb-button-light" onClick={() => setView("editor")}>Back to editor ↗</button></div>
-                <div className="rb-keyword-layout">
-                  <div className="rb-job-input-card"><label htmlFor="rb-job-description">JOB DESCRIPTION</label><textarea id="rb-job-description" value={jobDescription} onChange={(event) => setJobDescription(event.target.value)} placeholder="Paste the job description here. Include responsibilities, required skills and qualifications for a more useful comparison..." /><div className="rb-job-input-foot"><span>{jobDescription.trim().split(/\s+/).filter(Boolean).length} words scanned locally</span><button onClick={() => setJobDescription("")}>Clear</button></div><div className="rb-keyword-privacy">◉ Your text is analyzed on this device and is not sent to a server.</div></div>
-                  <div className="rb-keyword-results"><div className="rb-results-summary"><div><b>{matchedKeywords.length}</b><span>Found in resume</span></div><div><b>{missingKeywords.length}</b><span>Worth reviewing</span></div><div><b>{suggestedKeywords.length}</b><span>Terms identified</span></div></div>
-                    <div className="rb-keyword-group"><div className="rb-keyword-group-head"><h4>Already in your resume</h4><span className="rb-match-label">MATCHED</span></div><div className="rb-chip-list">{matchedKeywords.length ? matchedKeywords.map((word) => <span className="rb-keyword-chip matched" key={word}>{word} <i>✓</i></span>) : <p className="rb-empty-copy">Matched terms will appear here.</p>}</div></div>
-                    <div className="rb-keyword-group"><div className="rb-keyword-group-head"><h4>Consider adding</h4><span className="rb-missing-label">REVIEW</span></div><div className="rb-chip-list">{missingKeywords.length ? missingKeywords.map((word) => <button className="rb-keyword-chip missing" key={word} onClick={() => addKeyword(word)}>＋ {word}</button>) : <p className="rb-empty-copy">Paste a job description to find useful terms.</p>}</div><p className="rb-keyword-note">Only add a term when it accurately describes your skills or experience. Keywords are not a substitute for evidence.</p></div>
-                    <div className="rb-keyword-group"><div className="rb-keyword-group-head"><h4>Your saved keywords</h4><button className="rb-text-button" onClick={copyKeywords}>Copy list ↗</button></div><div className="rb-chip-list">{(current.keywords || []).map((word) => <button className="rb-keyword-chip saved" key={word} onClick={() => updateCurrent((resume) => ({ ...resume, keywords: resume.keywords.filter((item) => item !== word) }))}>{word} <i>×</i></button>)}{!(current.keywords || []).length ? <p className="rb-empty-copy">Terms you add will be saved here.</p> : null}</div><div className="rb-add-keyword"><input value={keywordDraft} onChange={(event) => setKeywordDraft(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") addKeyword(keywordDraft); }} placeholder="Add your own keyword" /><button onClick={() => addKeyword(keywordDraft)}>Add keyword</button></div></div>
+                    <div className="rb-editor-layout mt-4 grid grid-cols-1 gap-5 lg:grid-cols-[minmax(340px,.85fr)_minmax(0,1.15fr)]">
+                      <div className="rb-fields-panel space-y-3">
+                        <div className="rounded-2xl border border-black/10 bg-white p-4">
+                          <div className="flex items-center justify-between gap-3">
+                            <p className="text-sm font-bold">Resume content</p>
+                            <p className="text-xs font-semibold text-muted">{[profile.fullName, profile.email, profile.summary].filter(Boolean).length}/3 essentials</p>
+                          </div>
+                          <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-black/[0.07]">
+                            <div className="h-full rounded-full bg-[#c45c3a] transition-all" style={{ width: (Math.max(1, [profile.fullName, profile.email, profile.summary].filter(Boolean).length) / 3 * 100) + "%" }} />
+                          </div>
+                          <p className="mt-2.5 text-[11px] leading-relaxed text-muted">Drag a section by its ⠿ handle (or use ↑ ↓) to change the document order — the preview and PDF update instantly.</p>
+                        </div>
+
+                        {formBlocks.map((blockId, index) => {
+                          const shell = {
+                            num: String(index + 1).padStart(2, "0"),
+                            className: dndCls("formBlocks", index),
+                            ...dropProps("formBlocks", index),
+                            headerBefore: dragGrip("formBlocks", index, FORM_BLOCK_TITLES[blockId] || "section"),
+                            headerAfter: blockMoveBtns(index),
+                          };
+                          const sections = {
+                            profile: (
+                              <FormSection {...shell} title="Personal details" hint="Name, contact and profile" open>
+                          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                            <Field label="Full name" value={profile.fullName} onChange={(value) => updateProfile("fullName", value)} />
+                            <Field label="Professional headline" value={profile.headline} onChange={(value) => updateProfile("headline", value)} placeholder="e.g. Product Designer" />
+                            <Field label="Email" value={profile.email} onChange={(value) => updateProfile("email", value)} type="email" />
+                            <Field label="Phone" value={profile.phone} onChange={(value) => updateProfile("phone", value)} />
+                            <Field label="City / location" value={profile.location} onChange={(value) => updateProfile("location", value)} />
+                            <Field label="Website / portfolio" value={profile.website} onChange={(value) => updateProfile("website", value)} />
+                            <Field label="LinkedIn URL" value={profile.linkedin} onChange={(value) => updateProfile("linkedin", value)} />
+                            <Field label="GitHub profile URL" value={profile.github || ""} onChange={(value) => updateProfile("github", value)} placeholder="https://github.com/your-username" />
+                            <Field label="Professional summary" value={profile.summary} onChange={(value) => updateProfile("summary", value)} multiline placeholder="A focused 2–4 line introduction about your experience and strengths." />
+                            <div className="sm:col-span-2 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-black/[0.08] bg-[#faf8f3] px-3.5 py-3">
+                              <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">Profile photo</span>
+                              <div className="flex items-center gap-2.5">
+                                {profile.photo
+                                  ? <img src={profile.photo} alt="Resume profile" className="h-9 w-9 rounded-full object-cover ring-1 ring-black/10" />
+                                  : <span className="grid h-9 w-9 place-items-center rounded-full bg-[#efe8dd] text-base text-[#a14b30]">＋</span>}
+                                <button type="button" className={btnSmall} onClick={() => photoRef.current?.click()}>{profile.photo ? "Change photo" : "Add photo"}</button>
+                                {profile.photo ? <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => updateProfile("photo", "")}>Remove</button> : null}
+                              </div>
+                              <input ref={photoRef} type="file" accept="image/*" hidden onChange={handlePhoto} />
+                            </div>
+                          </div>
+                              </FormSection>
+                            ),
+                            experience: (
+                              <FormSection {...shell} title="Work experience" hint="Roles, impact and achievements">
+                          <div className="space-y-3">
+                            {current.experience.map((item, index) => (
+                              <div key={"experience-" + index} {...dropProps("experience", index)} className={"rounded-xl border border-black/[0.08] bg-[#faf8f3] p-3.5" + dndCls("experience", index)}>
+                                <div className="mb-3 flex items-center justify-between">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold">{dragGrip("experience", index, "experience " + (index + 1))}Position {index + 1}</p>
+                                  <div className="flex items-center gap-2">
+                                    {moveBtns("experience", index, current.experience.length, "experience " + (index + 1))}
+                                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => removeItem("experience", index)}>Remove</button>
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <Field label="Job title" value={item.role} onChange={(value) => updateListItem("experience", index, "role", value)} />
+                                  <Field label="Company" value={item.company} onChange={(value) => updateListItem("experience", index, "company", value)} />
+                                  <Field label="Location" value={item.location} onChange={(value) => updateListItem("experience", index, "location", value)} />
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <Field label="Start date" value={item.start} onChange={(value) => updateListItem("experience", index, "start", value)} />
+                                    <Field label="End date" value={item.end} onChange={(value) => updateListItem("experience", index, "end", value)} />
+                                  </div>
+                                  <Field label="Achievements and responsibilities" value={item.details} onChange={(value) => updateListItem("experience", index, "details", value)} multiline />
+                                </div>
+                              </div>
+                            ))}
+                            <button type="button" className="w-full rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-[#a14b30] transition hover:border-[#c45c3a]/60 hover:bg-[#c45c3a]/[0.05]" onClick={() => addItem("experience")}>＋ Add experience</button>
+                          </div>
+                              </FormSection>
+                            ),
+                            education: (
+                              <FormSection {...shell} title="Education" hint="Degrees and academic history">
+                          <div className="space-y-3">
+                            {current.education.map((item, index) => (
+                              <div key={"education-" + index} {...dropProps("education", index)} className={"rounded-xl border border-black/[0.08] bg-[#faf8f3] p-3.5" + dndCls("education", index)}>
+                                <div className="mb-3 flex items-center justify-between">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold">{dragGrip("education", index, "education " + (index + 1))}Education {index + 1}</p>
+                                  <div className="flex items-center gap-2">
+                                    {moveBtns("education", index, current.education.length, "education " + (index + 1))}
+                                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => removeItem("education", index)}>Remove</button>
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <Field label="Degree / qualification" value={item.degree} onChange={(value) => updateListItem("education", index, "degree", value)} />
+                                  <Field label="Institution" value={item.school} onChange={(value) => updateListItem("education", index, "school", value)} />
+                                  <Field label="Location" value={item.location} onChange={(value) => updateListItem("education", index, "location", value)} />
+                                  <div className="grid grid-cols-2 gap-3">
+                                    <Field label="Start" value={item.start} onChange={(value) => updateListItem("education", index, "start", value)} />
+                                    <Field label="End" value={item.end} onChange={(value) => updateListItem("education", index, "end", value)} />
+                                  </div>
+                                  <Field label="Additional details" value={item.details} onChange={(value) => updateListItem("education", index, "details", value)} multiline />
+                                </div>
+                              </div>
+                            ))}
+                            <button type="button" className="w-full rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-[#a14b30] transition hover:border-[#c45c3a]/60 hover:bg-[#c45c3a]/[0.05]" onClick={() => addItem("education")}>＋ Add education</button>
+                          </div>
+                              </FormSection>
+                            ),
+                            projects: (
+                              <FormSection {...shell} title="Projects" hint="Selected work and portfolio links">
+                          <div className="space-y-3">
+                            {current.projects.map((item, index) => (
+                              <div key={"projects-" + index} {...dropProps("projects", index)} className={"rounded-xl border border-black/[0.08] bg-[#faf8f3] p-3.5" + dndCls("projects", index)}>
+                                <div className="mb-3 flex items-center justify-between">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold">{dragGrip("projects", index, "project " + (index + 1))}Project {index + 1}</p>
+                                  <div className="flex items-center gap-2">
+                                    {moveBtns("projects", index, current.projects.length, "project " + (index + 1))}
+                                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => removeItem("projects", index)}>Remove</button>
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <Field label="Project name" value={item.name} onChange={(value) => updateListItem("projects", index, "name", value)} />
+                                  <Field label="Your role" value={item.role} onChange={(value) => updateListItem("projects", index, "role", value)} />
+                                  <Field label="Project link" value={item.link} onChange={(value) => updateListItem("projects", index, "link", value)} />
+                                  <Field label="What you built / achieved" value={item.details} onChange={(value) => updateListItem("projects", index, "details", value)} multiline />
+                                </div>
+                              </div>
+                            ))}
+                            <button type="button" className="w-full rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-[#a14b30] transition hover:border-[#c45c3a]/60 hover:bg-[#c45c3a]/[0.05]" onClick={() => addItem("projects")}>＋ Add project</button>
+                          </div>
+                              </FormSection>
+                            ),
+                            skillsLang: (
+                              <FormSection {...shell} title="Skills and languages" hint="Tools, strengths and spoken languages">
+                          <div className="grid gap-3.5">
+                            <Field label="Skills (separate with commas)" value={current.skills.join(", ")} onChange={(value) => updateCurrent((resume) => ({ ...resume, skills: value.split(",").map((item) => item.trim()).filter(Boolean) }))} multiline placeholder="React, JavaScript, communication..." />
+                            <Field label="Languages (separate with commas)" value={current.languages.join(", ")} onChange={(value) => updateCurrent((resume) => ({ ...resume, languages: value.split(",").map((item) => item.trim()).filter(Boolean) }))} />
+                          </div>
+                              </FormSection>
+                            ),
+                            certificates: (
+                              <FormSection {...shell} title="Certifications" hint="Credentials and courses">
+                          <div className="space-y-3">
+                            {current.certificates.map((item, index) => (
+                              <div key={"certificate-" + index} {...dropProps("certificates", index)} className={"rounded-xl border border-black/[0.08] bg-[#faf8f3] p-3.5" + dndCls("certificates", index)}>
+                                <div className="mb-3 flex items-center justify-between">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold">{dragGrip("certificates", index, "certificate " + (index + 1))}Certificate {index + 1}</p>
+                                  <div className="flex items-center gap-2">
+                                    {moveBtns("certificates", index, current.certificates.length, "certificate " + (index + 1))}
+                                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => removeItem("certificates", index)}>Remove</button>
+                                  </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                  <Field label="Certificate" value={item.name} onChange={(value) => updateListItem("certificates", index, "name", value)} />
+                                  <Field label="Issuer" value={item.issuer} onChange={(value) => updateListItem("certificates", index, "issuer", value)} />
+                                  <Field label="Date" value={item.date} onChange={(value) => updateListItem("certificates", index, "date", value)} />
+                                  <Field label="Credential link" value={item.link} onChange={(value) => updateListItem("certificates", index, "link", value)} />
+                                </div>
+                              </div>
+                            ))}
+                            <button type="button" className="w-full rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-[#a14b30] transition hover:border-[#c45c3a]/60 hover:bg-[#c45c3a]/[0.05]" onClick={() => addItem("certificates")}>＋ Add certification</button>
+                          </div>
+                              </FormSection>
+                            ),
+                            interests: (
+                              <FormSection {...shell} title="Hobbies and interests" hint="Optional personal interests">
+                          <div className="space-y-3">
+                            {(current.interests || []).map((item, index) => (
+                              <div key={"interest-" + index} {...dropProps("interests", index)} className={"rounded-xl border border-black/[0.08] bg-[#faf8f3] p-3.5" + dndCls("interests", index)}>
+                                <div className="mb-3 flex items-center justify-between">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold">{dragGrip("interests", index, "interest " + (index + 1))}Interest {index + 1}</p>
+                                  <div className="flex items-center gap-2">
+                                    {moveBtns("interests", index, (current.interests || []).length, "interest " + (index + 1))}
+                                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => removeSimpleItem("interests", index)}>Remove</button>
+                                  </div>
+                                </div>
+                                <Field label="Hobby / interest" value={item} onChange={(value) => updateSimpleItem("interests", index, value)} placeholder="e.g. Open-source development" />
+                              </div>
+                            ))}
+                            <button type="button" className="w-full rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-[#a14b30] transition hover:border-[#c45c3a]/60 hover:bg-[#c45c3a]/[0.05]" onClick={() => addSimpleItem("interests")}>＋ Add interest</button>
+                            <p className="text-xs leading-relaxed text-muted">Each interest is saved as a separate line in the preview and PDF.</p>
+                          </div>
+                              </FormSection>
+                            ),
+                            achievements: (
+                              <FormSection {...shell} title="Achievements" hint="Measurable results and recognition">
+                          <div className="space-y-3">
+                            {(current.achievements || []).map((item, index) => (
+                              <div key={"achievement-" + index} {...dropProps("achievements", index)} className={"rounded-xl border border-black/[0.08] bg-[#faf8f3] p-3.5" + dndCls("achievements", index)}>
+                                <div className="mb-3 flex items-center justify-between">
+                                  <p className="flex items-center gap-1.5 text-xs font-bold">{dragGrip("achievements", index, "achievement " + (index + 1))}Achievement {index + 1}</p>
+                                  <div className="flex items-center gap-2">
+                                    {moveBtns("achievements", index, (current.achievements || []).length, "achievement " + (index + 1))}
+                                    <button type="button" className="text-xs font-semibold text-red-600 hover:underline" onClick={() => removeSimpleItem("achievements", index)}>Remove</button>
+                                  </div>
+                                </div>
+                                <Field label="Achievement details" value={item} onChange={(value) => updateSimpleItem("achievements", index, value)} multiline placeholder="Describe a measurable result or recognition..." />
+                              </div>
+                            ))}
+                            <button type="button" className="w-full rounded-xl border border-dashed border-black/20 py-2.5 text-sm font-semibold text-[#a14b30] transition hover:border-[#c45c3a]/60 hover:bg-[#c45c3a]/[0.05]" onClick={() => addSimpleItem("achievements")}>＋ Add achievement</button>
+                            <p className="text-xs leading-relaxed text-muted">Add each achievement separately. Long entries wrap naturally in the document.</p>
+                          </div>
+                              </FormSection>
+                            ),
+                          };
+                          return <Fragment key={blockId}>{sections[blockId] || null}</Fragment>;
+                        })}
+
+                        <FormSection num="09" title="Keywords" hint="Match a job description against your resume" open>
+                          <div>
+                            <div className="mb-2 flex items-center justify-between">
+                              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6d655d]">Keywords in your resume · {resumeKeywordsLive.flat.length}</span>
+                              {resumeKeywordsLive.flat.length ? <button type="button" className="text-[11px] font-bold text-[#a14b30] hover:underline" onClick={copyKeywords}>Copy ↗</button> : null}
+                            </div>
+                            {resumeKeywordsLive.grouped.map(({ sub, label, items }) => (
+                              <div key={sub} className="mb-2.5 last:mb-0">
+                                <div className="mb-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#6d655d]/80">{label} · {items.length}</div>
+                                <div className="flex flex-wrap gap-1.5">
+                                  {items.map(({ term, saved, matched, ev, area }) => saved ? (
+                                    <button key={"s-" + term} type="button" title="Saved keyword — click to remove" className={"rounded-full border px-2 py-0.5 text-[10px] font-semibold " + (matched ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-black/10 bg-[#f3efe8] text-ink/80")} onClick={() => updateCurrent((resume) => ({ ...resume, keywords: resume.keywords.filter((item) => item !== term) }))}>{term}{matched ? " ✓" : ""} ×</button>
+                                  ) : (
+                                    <span key={"r-" + term} title={(ev ? `Found: “${ev}”` : "Detected in your resume") + (area && area !== "top" ? ` · ${area}` : "") + (matched ? " · covers this JD term" : "")} className={"rounded-full border px-2 py-0.5 text-[10px] font-semibold " + (matched ? "border-emerald-200 bg-emerald-50 text-emerald-800" : "border-black/[0.08] bg-white text-ink/70")}>{term}{matched ? " ✓" : ""}</span>
+                                  ))}
+                                </div>
+                              </div>
+                            ))}
+                            {!resumeKeywordsLive.flat.length ? <p className="text-xs text-muted">Add skills and experience above — the terms detected in your resume will appear here and update live.</p> : null}
+                          </div>
+                          <div className="mt-4 border-t border-black/[0.06] pt-3.5">
+                            <label htmlFor="rb-job-description" className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6d655d]">Job description</label>
+                            <textarea
+                              id="rb-job-description"
+                              className={inputCls + " mt-2 min-h-[120px] resize-y text-xs leading-relaxed"}
+                              value={jobDescription}
+                              onChange={(event) => { setJobDescription(event.target.value); setReplaceReview(false); setOptimizeReview(false); setOptimizeResult(null); }}
+                              placeholder="Paste the job description here — include responsibilities, required skills and qualifications..."
+                            />
+                            <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted">
+                              <span>{jobDescription.trim().split(/\s+/).filter(Boolean).length} words{kwResult?.note === "gemini_unavailable" ? " · AI unavailable, using local analysis" : kwResult?.note === "gemini_key_not_configured" ? " · AI not configured, using local analysis" : ""}</span>
+                              <button type="button" className="font-bold text-[#a14b30] hover:underline" onClick={() => setJobDescription("")}>Clear</button>
+                            </div>
+                            <div className="mt-2.5 flex items-center justify-between gap-2">
+                              <span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] " + (kwSource === "gemini" ? "bg-[#16110e] text-white" : "bg-black/[0.06] text-[#6d655d]")}>
+                                {kwBusy ? <span className="h-2.5 w-2.5 animate-spin rounded-full border border-current border-t-transparent" /> : null}
+                                {kwSource === "gemini" ? "Gemini AI" + (kwResult?.model ? " · " + kwResult.model.replace(/^gemini-/, "") : "") : "Local analysis"}
+                              </span>
+                              <button type="button" className={btnSmall} onClick={runKeywordAnalysis} disabled={kwBusy}>{kwBusy ? "Analysing…" : "Analyse ↻"}</button>
+                            </div>
+                          </div>
+                          {kwResult || kwBusy || localEntries.length ? (
+                            <div className="mt-4 border-t border-black/[0.06] pt-3.5">
+                              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-[#6d655d]">{jdStats.total} terms identified · {matchedKeywords.length} matched · {missingKeywords.length} to review</span>
+                              {matchedKeywords.length ? (
+                                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                  {matchedKeywords.map((word) => (
+                                    <span key={"m-" + word} title={(kwDetails.get(word)?.category || "") + (kwDetails.get(word)?.priority ? " · " + kwDetails.get(word).priority : "")} className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">{displayTerm(word)} ✓</span>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {[["critical", "Must have"], ["high", "Recommended"], ["medium", "Consider"], ["nice", "Nice to have"]].map(([prio, label]) => {
+                                const group = missingByPriority.filter((w) => (kwDetails.get(w)?.priority || "medium") === prio);
+                                if (!group.length) return null;
+                                return (
+                                  <div key={prio} className="mt-2.5">
+                                    <p className={"mb-1 text-[9px] font-bold uppercase tracking-[0.12em] " + (prio === "critical" ? "text-[#a14b30]" : "text-[#6d655d]")}>{label}</p>
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {group.map((word) => {
+                                        const d = kwDetails.get(word);
+                                        return <button key={"x-" + word} type="button" title={(kwSuggestions.find((s) => canonicalTerm(s.term) === word)?.reason || "Add to saved keywords") + (d?.category ? " · " + d.category : "")} className={"rounded-full border px-2 py-0.5 text-[10px] font-semibold transition hover:bg-[#c45c3a] hover:text-white " + (prio === "critical" ? "border-[#c45c3a] bg-[#c45c3a]/10 text-[#a14b30]" : "border-[#e8cbbd] bg-[#faf0ea] text-[#a14b30]")} onClick={() => addKeyword(displayTerm(word))}>＋ {displayTerm(word)}</button>;
+                                      })}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              {missingByPriority.filter((w) => !kwDetails.get(w)?.priority).length ? (
+                                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                                  {missingByPriority.filter((w) => !kwDetails.get(w)?.priority).map((word) => (
+                                    <button key={"x-" + word} type="button" title={(kwSuggestions.find((s) => canonicalTerm(s.term) === word)?.reason) || "Add to saved keywords"} className="rounded-full border border-[#e8cbbd] bg-[#faf0ea] px-2 py-0.5 text-[10px] font-semibold text-[#a14b30] transition hover:bg-[#c45c3a] hover:text-white" onClick={() => addKeyword(displayTerm(word))}>＋ {displayTerm(word)}</button>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {!matchedKeywords.length && !missingKeywords.length && !kwBusy ? <p className="mt-2 text-xs text-muted">No terms identified yet.</p> : null}
+                              {kwBusy && !kwResult ? <p className="mt-2 text-xs text-muted">Analysing job description…</p> : null}
+                              {optimizeResult ? (
+                                <div className="mt-3 rounded-xl border border-emerald-300/60 bg-[#f2faf5] p-3">
+                                  <div className="flex items-start justify-between gap-2">
+                                    <p className="text-xs font-bold text-emerald-800">✓ Resume Optimization Complete</p>
+                                    <button type="button" className="-mt-0.5 text-xs font-bold text-[#6d655d] hover:text-ink" onClick={() => setOptimizeResult(null)} title="Dismiss">×</button>
+                                  </div>
+                                  <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                    {optimizeResult.changesApplied} change{optimizeResult.changesApplied === 1 ? "" : "s"} applied · <span className="font-semibold text-emerald-700">{optimizeResult.added.length} keywords added</span> · {optimizeResult.alreadyPresent.length} already present{optimizeResult.stillMissing.length ? <> · <span className="font-semibold text-[#a14b30]">{optimizeResult.stillMissing.length} still missing</span></> : ""} · <span className="font-semibold text-ink">{jdStats.matched.length}/{jdStats.total} JD terms matched</span>
+                                  </p>
+                                  {optimizeResult.added.length ? (
+                                    <div className="mt-2.5">
+                                      <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.12em] text-emerald-800">Successfully added</p>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {optimizeResult.added.map((a) => (
+                                          <span key={"oa-" + a.display} title={"Listed in " + a.sections.join(" + ")} className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">＋ {a.display} <span className="font-normal text-emerald-700/80">· {a.sections.join(" + ")}</span></span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                  {optimizeResult.alreadyPresent.length ? (
+                                    <div className="mt-2">
+                                      <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#6d655d]">Already present</p>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {optimizeResult.alreadyPresent.map((p) => (
+                                          <span key={"op-" + p.display} className="rounded-full border border-black/10 bg-white px-2 py-0.5 text-[10px] font-semibold text-ink/70">{p.display}</span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                  {optimizeResult.stillMissing.length ? (
+                                    <div className="mt-2">
+                                      <p className="mb-1 text-[9px] font-bold uppercase tracking-[0.12em] text-[#a14b30]">Still missing — no resume evidence</p>
+                                      <div className="flex flex-wrap gap-1.5">
+                                        {optimizeResult.stillMissing.map((t) => <span key={"om-" + t} className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-[10px] font-semibold text-muted">{t}</span>)}
+                                      </div>
+                                      <p className="mt-1.5 text-[10px] leading-relaxed text-muted">Not claimed — gain the experience first, then add it.</p>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              {optimizePlan?.changes.length ? (
+                                <div className="mt-3 rounded-xl border border-[#c45c3a]/30 bg-[#fdf6f2] p-3">
+                                  <p className="text-xs font-bold text-ink">Improve the writing across summary, experience, projects and skills.</p>
+                                  <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                    {optimizePlan.changes.length} improvement{optimizePlan.changes.length === 1 ? "" : "s"} proposed{optimizePlan.stats.surfaced ? ` · ${optimizePlan.stats.surfaced} evidenced JD term${optimizePlan.stats.surfaced === 1 ? "" : "s"} to list in Skills` : ""}{optimizePlan.stats.unsupported ? ` · ${optimizePlan.stats.unsupported} JD term${optimizePlan.stats.unsupported === 1 ? "" : "s"} unsupported — left as skill gap${optimizePlan.stats.unsupported === 1 ? "" : "s"}` : ""}
+                                  </p>
+                                  <div className="mt-2.5 flex flex-wrap items-center gap-2">
+                                    <button type="button" className={btnAccent + " !px-3.5 !py-2 text-xs"} onClick={openOptimize} disabled={!optimizePlan.changes.length} title="Review evidence-backed rewrites for every section, then apply">
+                                      Optimize Entire Resume for This JD ⚡
+                                    </button>
+                                    {optimizeBackup?.id === current.id ? (
+                                      <button type="button" className={btnGhost + " !px-3.5 !py-1.5 text-xs"} onClick={undoOptimize} title="Restore the resume as it was before the last optimization">Undo optimization ↩</button>
+                                    ) : null}
+                                  </div>
+                                </div>
+                              ) : optimizePlan ? (
+                                <div className="mt-3 rounded-xl border border-emerald-200 bg-[#f2faf5] p-3">
+                                  <p className="text-xs font-bold text-emerald-800">✓ Optimization applied — no further improvements to propose.</p>
+                                  <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                    {jdStats.matched.length} of {jdStats.total} JD terms matched{jdStats.missing.length ? ` · ${jdStats.missing.length} still missing — no resume evidence, stays unclaimed` : " — full coverage"}
+                                  </p>
+                                  {optimizeBackup?.id === current.id ? (
+                                    <button type="button" className={btnGhost + " mt-2 !px-3.5 !py-1.5 text-xs"} onClick={undoOptimize} title="Restore the resume as it was before the last optimization">Undo optimization ↩</button>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              {missingKeywords.length ? (
+                                <div className="mt-3 flex flex-wrap gap-2">
+                                  <button type="button" className={btnSmall} onClick={addMissingToSkills} title="Copy these terms into the resume Skills section">Add all to Skills →</button>
+                                  <button type="button" className={btnSmall} onClick={alignKeywordsToJob} title="Replace saved keywords with the full JD-aligned set">Align saved keywords to JD</button>
+                                </div>
+                              ) : null}
+                              {jdKeywordSet.length ? (
+                                <div className="mt-3">
+                                  {!replaceReview ? (
+                                    <button type="button" className={btnAccent + " !px-3.5 !py-2 text-xs"} onClick={() => setReplaceReview(true)} title="Replace the Skills list shown on your resume with the extracted JD keywords">
+                                      Replace current keywords with JD keywords ↻
+                                    </button>
+                                  ) : replacePlan ? (
+                                    <div className="rounded-xl border border-[#c45c3a]/30 bg-[#fdf6f2] p-3">
+                                      <p className="text-xs font-bold text-ink">Replace your Skills section with {replacePlan.incoming.length} JD keywords?</p>
+                                      <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                        {replacePlan.kept.length} already present · <span className="font-semibold text-emerald-700">{replacePlan.added.length} will be added</span> · <span className="font-semibold text-[#a14b30]">{replacePlan.removed.length} will be removed</span>
+                                      </p>
+                                      {replacePlan.added.length ? (
+                                        <div className="mt-2 flex flex-wrap gap-1">
+                                          {replacePlan.added.slice(0, 14).map((t) => <span key={"a-" + t} className="rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">＋ {t}</span>)}
+                                          {replacePlan.added.length > 14 ? <span className="px-1 text-[10px] text-muted">+{replacePlan.added.length - 14} more</span> : null}
+                                        </div>
+                                      ) : null}
+                                      {replacePlan.removed.length ? (
+                                        <div className="mt-2 flex flex-wrap gap-1">
+                                          {replacePlan.removed.slice(0, 10).map((t) => <span key={"r-" + t} className="rounded-full border border-black/10 bg-white px-2 py-0.5 text-[10px] font-medium text-muted line-through decoration-[#c45c3a]/60">{t}</span>)}
+                                          {replacePlan.removed.length > 10 ? <span className="px-1 text-[10px] text-muted">+{replacePlan.removed.length - 10} more</span> : null}
+                                        </div>
+                                      ) : null}
+                                      <p className="mt-2 text-[10px] leading-relaxed text-muted">This updates the Skills list on your resume — the live preview and exported PDF change immediately. You can still edit skills afterwards.</p>
+                                      <div className="mt-2.5 flex gap-2">
+                                        <button type="button" className={btnAccent + " !px-3.5 !py-1.5 text-xs"} onClick={confirmReplaceKeywords}>Replace now</button>
+                                        <button type="button" className={btnGhost + " !px-3.5 !py-1.5 text-xs"} onClick={() => setReplaceReview(false)}>Cancel</button>
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                </div>
+                              ) : null}
+                              {kwSuggestions.some((s) => s.reason && missingKeywords.includes(canonicalTerm(s.term))) ? (
+                                <ul className="mt-3 space-y-1 border-t border-black/[0.06] pt-2.5">
+                                  {kwSuggestions.filter((s) => s.reason && missingKeywords.includes(canonicalTerm(s.term))).slice(0, 6).map((s) => (
+                                    <li key={s.term} className="text-[11px] leading-relaxed text-muted"><span className="font-semibold text-ink">{s.term}</span> — {s.reason}</li>
+                                  ))}
+                                </ul>
+                              ) : null}
+                              <p className="mt-3 text-[11px] leading-relaxed text-muted">Only add a term when it accurately describes your skills or experience.</p>
+                            </div>
+                          ) : null}
+                          <p className="mt-3 flex items-center gap-1.5 border-t border-black/[0.06] pt-3 text-[11px] leading-relaxed text-[#6d655d]"><Icon name="shield" className="h-3.5 w-3.5 shrink-0 text-emerald-700" /> AI mode sends the job description and resume text to Google Gemini via our server — your key is never exposed. Local analysis stays on this device.</p>
+                          {optimizeReview && optimizePlan ? (
+                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => setOptimizeReview(false)}>
+                              <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+                                <div className="border-b border-black/[0.06] px-5 py-4">
+                                  <h3 className="text-base font-bold tracking-tight">Resume optimization — review before applying</h3>
+                                  <p className="mt-1 text-[11px] leading-relaxed text-muted">
+                                    {optimizePlan.stats.matched} JD terms already in your resume{optimizePlan.incorporated.length ? <> · <span className="font-semibold text-emerald-700">{optimizePlan.incorporated.length} evidenced term{optimizePlan.incorporated.length === 1 ? "" : "s"} to list in Skills</span></> : ""}{optimizePlan.unsupported.length ? <> · <span className="font-semibold text-[#a14b30]">{optimizePlan.unsupported.length} have no resume evidence and will not be claimed</span></> : ""}
+                                  </p>
+                                </div>
+                                <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+                                  {optimizePlan.changes.map((ch) => {
+                                    const checked = !optimizeSelected || optimizeSelected.has(ch.id);
+                                    return (
+                                      <label key={ch.id} className={"block cursor-pointer rounded-xl border p-3.5 transition " + (checked ? "border-[#c45c3a]/40 bg-[#fdf9f6]" : "border-black/10 bg-white opacity-60")}>
+                                        <span className="flex items-start gap-2.5">
+                                          <input type="checkbox" className="mt-0.5 h-4 w-4 accent-[#c45c3a]" checked={checked} onChange={() => toggleOptimizeChange(ch.id)} />
+                                          <span className="min-w-0 flex-1">
+                                            <span className="flex items-center gap-2">
+                                              <span className="text-xs font-bold text-ink">{ch.label}</span>
+                                              <span className="rounded-full bg-[#f3efe8] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[#6d655d]">{ch.section}</span>
+                                            </span>
+                                            {(ch.original ?? ch.before) ? (
+                                              <span className="mt-1.5 block">
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Original</span>
+                                                <span className="mt-0.5 block whitespace-pre-line text-[11px] leading-relaxed text-muted">{ch.original ?? ch.before}</span>
+                                              </span>
+                                            ) : null}
+                                            <span className="mt-1.5 block">
+                                              <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-700">Suggested</span>
+                                              <span className="mt-0.5 block whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink">{ch.suggested ?? ch.after}</span>
+                                            </span>
+                                            {ch.why?.length ? (
+                                              <span className="mt-1.5 block">
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Why</span>
+                                                <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">{ch.why.map((w, i) => <span key={i} className="mr-1.5 inline-block rounded bg-[#f3efe8] px-1.5 py-0.5">{w}</span>)}</span>
+                                              </span>
+                                            ) : null}
+                                            {ch.jdRelevance?.length ? (
+                                              <span className="mt-1.5 block">
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">JD relevance</span>
+                                                <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">{ch.jdRelevance.join(" · ")}</span>
+                                              </span>
+                                            ) : null}
+                                            {ch.evidence ? (
+                                              <span className="mt-1.5 block">
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Evidence</span>
+                                                <span className="mt-0.5 block whitespace-pre-line text-[10px] italic leading-relaxed text-muted">{ch.evidence}</span>
+                                              </span>
+                                            ) : null}
+                                          </span>
+                                        </span>
+                                      </label>
+                                    );
+                                  })}
+                                  {optimizePlan.unsupported.length ? (
+                                    <div className="rounded-xl border border-black/10 bg-[#faf8f5] p-3.5">
+                                      <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#a14b30]">Skill gaps — not claimed</p>
+                                      <p className="mt-1 text-[11px] leading-relaxed text-muted">The JD asks for these, but your resume shows no evidence. They are <span className="font-semibold">not</span> added — decide whether you have relevant experience not yet documented.</p>
+                                      <div className="mt-2 flex flex-wrap gap-1.5">
+                                        {optimizePlan.unsupported.map((u) => (
+                                          <span key={"u-" + u.term} title={keywordPriorityReason(u.priority)} className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-[10px] font-semibold text-muted">{u.display}</span>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  ) : null}
+                                  <p className="text-[10px] leading-relaxed text-muted">Changes improve the writing of your actual experience — no keywords are injected into sentences and nothing is claimed without evidence. Nothing is written until you confirm, and the original stays recoverable via Undo optimization.</p>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] px-5 py-3.5">
+                                  <button type="button" className={btnAccent + " !px-4 !py-2 text-xs"} onClick={() => confirmOptimize(true)}>Apply all changes</button>
+                                  <button type="button" className={btnGhost + " !px-4 !py-2 text-xs"} onClick={() => confirmOptimize(false)} disabled={!optimizeSelected || !optimizeSelected.size}>Apply selected ({optimizeSelected?.size || 0})</button>
+                                  <button type="button" className={btnGhost + " !px-4 !py-2 text-xs"} onClick={() => setOptimizeReview(false)}>Cancel</button>
+                                </div>
+                              </div>
+                            </div>
+                          ) : null}
+                        </FormSection>
+
+                        <div className="flex flex-wrap gap-2.5 pb-2 pt-1">
+                          <button type="button" className={btnGhost} onClick={exportBackup}>Export editable backup</button>
+                          <button type="button" className={btnAccent} onClick={printResume}>Download PDF →</button>
+                        </div>
+                      </div>
+
+                      <div className="rb-live-preview flex flex-col overflow-hidden rounded-2xl border border-black/10 bg-[#e7e3da]">
+                        <div className="rb-preview-head flex flex-wrap items-center justify-between gap-2 border-b border-black/[0.07] bg-[#fdfbf7] px-4 py-2.5">
+                          <p className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6d655d]">
+                            <span className="h-2 w-2 rounded-full bg-[#c45c3a]" aria-hidden /> Live preview
+                          </p>
+                          <div className="flex items-center gap-3">
+                            <button
+                              type="button"
+                              onClick={() => setShowPreviewTemplates((open) => !open)}
+                              aria-expanded={showPreviewTemplates}
+                              aria-label="Change resume template in live preview"
+                              className={
+                                "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition " +
+                                (showPreviewTemplates ? "border-[#c45c3a] bg-[#c45c3a]/10 text-[#a14b30]" : "border-black/10 bg-white text-ink/70 hover:border-[#c45c3a]/40")
+                              }
+                            >
+                              <Icon name="spark" className="h-3.5 w-3.5" /> Templates · <span className="text-[#a14b30]">{TEMPLATE_OPTIONS.find((item) => item.id === current.template)?.name || "Selected"}</span>
+                              <Icon name={showPreviewTemplates ? "chevron-left" : "chevron-right"} className={"h-3 w-3 " + (showPreviewTemplates ? "-rotate-90" : "rotate-90")} />
+                            </button>
+                            <div className="hidden items-center gap-1.5 sm:flex" role="group" aria-label="Accent color">
+                              <span className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#6d655d]">Accent</span>
+                              {["#b85c3d", "#1f4f4a", "#3857a6", "#7553a3", "#263342"].map((color) => (
+                                <button
+                                  key={color}
+                                  type="button"
+                                  style={{ background: color }}
+                                  className={"h-5 w-5 rounded-full transition pressable " + (current.accent === color ? "ring-2 ring-[#c45c3a] ring-offset-1 ring-offset-white" : "ring-1 ring-black/15")}
+                                  aria-label={"Use " + color}
+                                  onClick={() => updateCurrent((resume) => ({ ...resume, accent: color }))}
+                                />
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                        <div className={"rb-preview-canvas min-h-[420px] flex-1 overflow-auto p-4 sm:p-5" + (showPreviewTemplates ? " has-template-dock" : "")}>
+                          <ResumePreview resume={current} />
+                        </div>
+                        {showPreviewTemplates ? (
+                          <section className="rb-preview-template-dock absolute inset-x-2 bottom-12 z-20 overflow-hidden rounded-t-2xl border border-black/10 bg-white/95 shadow-[0_-8px_30px_rgba(22,17,14,0.14)] backdrop-blur" aria-label="Choose a resume template">
+                            <div className="flex items-center justify-between gap-3 px-4 pb-1.5 pt-3">
+                              <div className="min-w-0">
+                                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a39a8d]">Design library</p>
+                                <p className="truncate text-xs font-semibold text-[#6d655d]">{TEMPLATE_OPTIONS.length} templates · select to apply instantly</p>
+                              </div>
+                              <button type="button" onClick={() => setShowPreviewTemplates(false)} aria-label="Close template selector" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-black/10 bg-white text-base leading-none text-ink/60 hover:border-[#c45c3a]/40">×</button>
+                            </div>
+                            <div className="rb-preview-template-strip rs-xscroll flex snap-x gap-2.5 overflow-x-auto px-4 pb-3.5 pt-1" ref={previewTemplateStripRef}>
+                              {TEMPLATE_OPTIONS.map((template) => {
+                                const sideTemplate = ["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(template.id);
+                                const previewResume = {
+                                  ...current,
+                                  template: template.id,
+                                  accent: template.color,
+                                  design: {
+                                    ...DEFAULT_RESUME_DESIGN,
+                                    ...(current.design || {}),
+                                    photoPosition: sideTemplate ? "sidebar" : "header",
+                                  },
+                                  sectionOrder: template.id === "vertical"
+                                    ? ["education", "experience", "projects", "profile", "skills", "certificates", "interests", "languages"]
+                                    : current.sectionOrder,
+                                };
+                                const selected = current.template === template.id;
+                                return (
+                                  <button
+                                    type="button"
+                                    key={template.id}
+                                    data-template-id={template.id}
+                                    className={
+                                      "rb-preview-template-card w-[118px] shrink-0 snap-center overflow-hidden rounded-xl border-2 bg-white p-1.5 text-center transition " +
+                                      (selected ? "selected border-[#c45c3a] shadow-[0_4px_16px_rgba(196,92,58,0.18)]" : "border-transparent hover:border-[#c45c3a]/40")
+                                    }
+                                    onClick={() => applyTemplate(template.id)}
+                                    aria-pressed={selected}
+                                    title={"Apply " + template.name + " template"}
+                                  >
+                                    <div className="rb-preview-template-thumb flex h-[104px] items-start justify-center overflow-hidden rounded-lg bg-[#ece8df] pt-1.5">
+                                      <ResumePreview resume={previewResume} compact />
+                                    </div>
+                                    <span className="mt-1.5 block truncate px-1 text-[11px] font-bold">{template.name}</span>
+                                    <span className={"block truncate px-1 pb-0.5 text-[10px] " + (selected ? "font-bold text-[#a14b30]" : "text-muted")}>{selected ? "✓ Applied" : template.tag}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </section>
+                        ) : null}
+                        <div className="rb-preview-foot flex items-center justify-between gap-3 border-t border-black/[0.07] bg-[#fdfbf7] px-4 py-2.5">
+                          <p className="text-[11px] text-[#6d655d]">Text stays selectable in the exported document.</p>
+                        </div>
+                      </div>
+                    </div>
                   </div>
-                </div>
-                <div className="rb-ats-coming"><div className="rb-ats-icon">✳</div><div><span>IN THE NEXT RELEASE</span><h4>ATS readiness analysis</h4><p>A structured review of formatting, section completeness, keyword coverage and document readability is planned for a future release. This keyword comparison is not an official ATS score.</p></div><span className="rb-coming-pill">COMING SOON</span></div>
+                ) : null}
               </div>
-            ) : null}
+            </section>
+          </div>
+        </div>
+      </section>
+
+      {/* ─────────────── Template showcase marquee ─────────────── */}
+      <section className="rs-mkt border-t border-black/[0.07] bg-[#faf7f1] py-16" id="templates">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">Template library</Badge>
+              <h2 className="display mt-3 text-3xl tracking-tight sm:text-4xl">16 layouts. One clear story.</h2>
+              <p className="mt-2 max-w-xl text-sm text-[#6d655d]">From first roles to senior positions — pick the structure that makes your strongest work easy to read.</p>
+            </div>
+            <button type="button" className={btnGhost} onClick={() => goToApp("templates")}>Browse all templates ↗</button>
+          </div>
+        </div>
+        <div className="rs-marquee mt-9">
+          <div className="rs-marquee-track">
+            {[...TEMPLATE_OPTIONS, ...TEMPLATE_OPTIONS].map((template, index) => (
+              <button
+                key={template.id + "-" + index}
+                type="button"
+                onClick={() => goToApp("templates")}
+                className="rs-showcase-thumb w-[168px] shrink-0 overflow-hidden rounded-xl border border-black/10 bg-white text-left shadow-sm transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,17,14,0.12)]"
+                aria-label={"Preview the " + template.name + " template"}
+                tabIndex={index >= TEMPLATE_OPTIONS.length ? -1 : 0}
+              >
+                <div className="flex h-[208px] items-start justify-center overflow-hidden bg-[#ece8df] pt-2.5">
+                  <ResumePreview resume={{ ...TEMPLATE_PREVIEW, template: template.id, accent: template.color }} compact />
+                </div>
+                <div className="px-3 py-2.5">
+                  <p className="truncate text-xs font-bold tracking-tight">{template.name}</p>
+                  <p className="truncate text-[10px] font-medium text-[#a14b30]">{template.tag}</p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─────────────── Features ─────────────── */}
+      <section className="rs-mkt mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8" id="features">
+        <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">Why it works</Badge>
+        <h2 className="display mt-3 max-w-2xl text-3xl tracking-tight sm:text-4xl">Everything a serious resume needs — nothing it doesn&rsquo;t.</h2>
+        <div className="mt-9 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {FEATURES.map((feature) => (
+            <article key={feature.title} className="card-lift rounded-3xl border border-black/10 bg-card p-6">
+              <span className="grid h-11 w-11 place-items-center rounded-2xl bg-[#16110e] text-white">
+                <Icon name={feature.icon} className="h-5 w-5" />
+              </span>
+              <h3 className="mt-4 text-base font-bold tracking-tight">{feature.title}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-[#6d655d]">{feature.text}</p>
+            </article>
+          ))}
+        </div>
+        <p className="mt-8 max-w-3xl text-sm leading-relaxed text-[#6d655d]">
+          Resume Studio is built and maintained by <Link href="/" className="font-semibold text-[#a14b30] underline-offset-4 hover:underline">NovexaHub</Link>, a software
+          development studio. Need a custom tool, a portfolio site or a product built for your own business?{" "}
+          <Link href="/contact" className="font-semibold text-[#a14b30] underline-offset-4 hover:underline">Talk to the studio</Link> or explore{" "}
+          <Link href="/services" className="font-semibold text-[#a14b30] underline-offset-4 hover:underline">our services</Link>.
+        </p>
+      </section>
+
+      {/* ─────────────── FAQ ─────────────── */}
+      <section className="rs-mkt border-t border-black/[0.07] bg-[#faf7f1] py-16" id="resume-faq">
+        <div className="mx-auto grid grid-cols-1 max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[.8fr_1.2fr] lg:px-8">
+          <div>
+            <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">Good to know</Badge>
+            <h2 className="display mt-3 text-3xl tracking-tight sm:text-4xl">Questions, answered.</h2>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-[#6d655d]">Everything you need to know about building, importing and exporting your resume with Resume Studio.</p>
+          </div>
+          <div className="space-y-3">
+            {FAQ_ITEMS.map((item) => (
+              <details key={item.q} className="rs-acc group rounded-2xl border border-black/10 bg-card px-5 py-4">
+                <summary className="flex items-center justify-between gap-4 text-sm font-semibold tracking-tight">
+                  {item.q}
+                  <span className="rs-acc-caret grid h-6 w-6 shrink-0 place-items-center rounded-full border border-black/10 text-xs text-[#a14b30]">⌄</span>
+                </summary>
+                <p className="mt-3 text-sm leading-relaxed text-[#6d655d]">{item.a}</p>
+              </details>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ─────────────── Final CTA ─────────────── */}
+      <section className="rs-mkt mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
+        <div className="relative overflow-hidden rounded-[2rem] bg-[#16110e] px-6 py-14 text-center text-white sm:px-12">
+          <div aria-hidden className="pointer-events-none absolute -left-24 -top-24 h-72 w-72 rounded-full bg-[#c45c3a]/25 blur-3xl" />
+          <div aria-hidden className="pointer-events-none absolute -bottom-28 -right-16 h-72 w-72 rounded-full bg-[#c45c3a]/20 blur-3xl" />
+          <div className="relative">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#e4a192]">Free · Private · No sign-up</p>
+            <h2 className="display mx-auto mt-4 max-w-2xl text-3xl tracking-tight sm:text-4xl">Your next chapter deserves a sharper first page.</h2>
+            <p className="mx-auto mt-3 max-w-xl text-sm leading-relaxed text-white/70 sm:text-base">Build a resume you are proud to send — in minutes, not hours. Your data stays in your browser.</p>
+            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+              <button type="button" className={btnAccent + " px-7 py-3 text-base"} onClick={createResume}>Start building free <Icon name="arrow" className="h-4 w-4" /></button>
+              <Link href="/services" className="inline-flex items-center justify-center gap-2 rounded-full border border-white/25 px-6 py-3 text-sm font-semibold text-white transition hover:bg-white/10">Explore NovexaHub services</Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ─────────────── Import modal ─────────────── */}
+      {showImport ? (
+        <div className="rb-modal-backdrop fixed inset-0 z-[1000] grid place-items-center bg-[#16110e]/60 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowImport(false); }}>
+          <section className="rb-modal relative max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-black/10 bg-[#fdfbf7] p-6 shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="rb-import-title">
+            <button type="button" onClick={() => setShowImport(false)} aria-label="Close" className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-black/10 bg-white text-lg leading-none text-ink/60 hover:border-[#c45c3a]/40">×</button>
+            <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">Instant document import</Badge>
+            <h3 id="rb-import-title" className="display mt-3 text-2xl tracking-tight">Import a resume</h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">Choose a resume document — it is parsed locally and loads straight into the editor.</p>
+            <label className="mt-5 grid cursor-pointer place-items-center gap-1.5 rounded-2xl border-2 border-dashed border-black/15 bg-white px-6 py-9 text-center transition hover:border-[#c45c3a]/50 hover:bg-[#c45c3a]/[0.03]">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-[#f3efe8] text-[#a14b30]"><Icon name="download" className="h-5 w-5" /></span>
+              <span className="text-sm font-bold">{busy ? "Reading and validating your file…" : "Choose a resume file"}</span>
+              <span className="text-xs font-semibold text-[#a14b30]">PDF · DOCX · TXT · JSON</span>
+              <span className="max-w-sm text-[11px] leading-relaxed text-muted">One file per import — the parsed resume opens in the editor immediately.</span>
+              <input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.json" onChange={handleImportFiles} disabled={busy} className="sr-only" />
+            </label>
+            <div className="mt-4 rounded-xl border border-black/[0.07] bg-[#f7f3ea] px-4 py-3 text-[11px] leading-relaxed text-[#6d655d]">
+              <strong className="text-ink">Import checks:</strong> text layer or OCR required · unreadable scans rejected · unsupported files rejected
+            </div>
+            <div className="my-5 flex items-center gap-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#a39a8d]">
+              <span className="h-px flex-1 bg-black/10" /> or paste resume text <span className="h-px flex-1 bg-black/10" />
+            </div>
+            <textarea className={inputCls + " min-h-[120px] resize-y leading-relaxed"} value={importText} onChange={(event) => setImportText(event.target.value)} placeholder="Paste the selectable text from your resume. Keep section headings such as Experience, Education and Skills for better results..." />
+            <button type="button" className={btnAccent + " mt-3 w-full"} onClick={importPastedText}>Import pasted resume →</button>
+            <p className="mt-4 text-center text-[11px] leading-relaxed text-muted">Files are processed locally in your browser — never uploaded to NovexaHub. The imported resume opens in the editor right away.</p>
           </section>
         </div>
-      </section>
+      ) : null}
 
-      <section className="rb-template-teaser" id="templates-overview">
-        <div className="rb-teaser-copy"><div className="rb-eyebrow rb-eyebrow-dark">A FORMAT THAT FEELS LIKE YOU</div><h2>Six original layouts.<br /><em>One clear story.</em></h2><p>From first roles to experienced professionals, pick a structure that makes your strongest work easy to understand.</p><button className="rb-button rb-button-dark" onClick={() => goToApp("templates")}>See all templates ↗</button></div>
-        <div className="rb-teaser-cards"><div className="rb-teaser-sheet rb-teaser-one"><b>YOUR NAME</b><i /><span /><span /><label>EXPERIENCE</label><span /><span /><span /></div><div className="rb-teaser-sheet rb-teaser-two"><b>YOUR NAME</b><label>PROFILE</label><span /><span /><label>SELECTED WORK</label><span /><span /><span /></div><div className="rb-teaser-sheet rb-teaser-three"><b>YOUR NAME</b><i /><label>EXPERIENCE</label><span /><span /><label>EDUCATION</label><span /><span /></div></div>
-      </section>
+      {toast ? (
+        <div className="rb-toast fixed bottom-6 right-6 z-[1100] max-w-sm rounded-2xl border border-white/10 bg-[#16110e] px-5 py-3.5 text-sm font-medium text-white shadow-2xl" role="status">{toast}</div>
+      ) : null}
 
-      <section className="rb-faq-section" id="resume-faq"><div><div className="rb-eyebrow rb-eyebrow-dark">GOOD TO KNOW</div><h2>Questions, <em>answered.</em></h2><p>Everything you need to get started with Resume Studio.</p></div><div className="rb-faq-list">
-        <details><summary>Is the resume builder really free? <i>＋</i></summary><p>Yes. You can create resumes, switch between the available layouts, edit your content and use the browser print dialog to save a PDF. No account is required.</p></details>
-        <details><summary>Where is my resume data saved? <i>＋</i></summary><p>Your drafts are saved in local browser storage on this device. They are not uploaded to a NovexaHub server. Export an editable JSON backup before clearing browser data or switching devices.</p></details>
-        <details><summary>Can I import a PDF, Word document or LinkedIn profile? <i>＋</i></summary><p>PDF and DOCX text can be imported in your browser. LinkedIn CSV exports can be added through the import panel. Direct LinkedIn profile access depends on LinkedIn API approval, so the data-export route is provided as the reliable alternative.</p></details>
-        <details><summary>Does the keyword tool calculate an ATS score? <i>＋</i></summary><p>It compares words in a job description with the text in your resume and highlights possible gaps. It does not simulate every employer&apos;s applicant tracking system or guarantee a score, interview or job offer.</p></details>
-      </div></section>
-
-      <footer className="rb-footer"><Link className="rb-brand" href="/"><span className="rb-brand-mark">N</span><span>novexa<span>hub</span><small>RESUME STUDIO</small></span></Link><p>Thoughtful tools for your next chapter.</p><div><Link href="/">NovexaHub</Link><Link href="/privacy-policy">Privacy</Link><Link href="/terms">Terms</Link></div><small>© {new Date().getFullYear()} NovexaHub. Built to help good work get noticed.</small></footer>
-
-      {showImport ? <div className="rb-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) { setShowImport(false); setImportDraft(null); setImportReport(null); } }}><section className="rb-modal rb-import-modal" role="dialog" aria-modal="true" aria-labelledby="rb-import-title"><button className="rb-modal-close" onClick={() => { setShowImport(false); setImportDraft(null); setImportReport(null); }} aria-label="Close">×</button><span className="rb-eyebrow rb-eyebrow-dark">CONTROLLED DOCUMENT IMPORT</span><h3 id="rb-import-title">{importDraft ? "Review before applying" : "Import a resume"}</h3>{importDraft && importReport ? <>
-        <p className="rb-import-source">Source: <strong>{importSource}</strong></p>
-        <div className="rb-import-review">
-          <div className="rb-import-review-head"><div><span className="rb-import-ready-dot" /> PARSE COMPLETE</div><small>{importReport.characters ? importReport.characters.toLocaleString() + " readable characters" : "Structured data detected"}</small></div>
-          <div className="rb-import-detected"><div><b>{importReport.detected.name ? "✓" : "—"}</b><span>Name</span></div><div><b>{importReport.detected.email ? "✓" : "—"}</b><span>Email</span></div><div><b>{importReport.detected.phone ? "✓" : "—"}</b><span>Phone</span></div><div><b>{importReport.detected.github ? "✓" : "—"}</b><span>GitHub</span></div><div><b>{importReport.detected.experience || 0}</b><span>Experience</span></div><div><b>{importReport.detected.education || 0}</b><span>Education</span></div><div><b>{importReport.detected.skills || 0}</b><span>Skills</span></div><div><b>{importReport.detected.projects || 0}</b><span>Projects</span></div><div><b>{importReport.detected.interests || 0}</b><span>Interests</span></div></div>
-          <div className="rb-import-preview"><strong>{importDraft.profile.fullName || "Name not detected"}</strong><span>{importDraft.profile.headline || "Professional headline not detected"}</span><p>{importDraft.profile.summary || "No summary was detected. You can add one after import."}</p><div className="rb-import-contact-preview">{[importDraft.profile.email, importDraft.profile.phone, importDraft.profile.location, importDraft.profile.website, importDraft.profile.linkedin, importDraft.profile.github ? "GitHub: " + importDraft.profile.github : ""].filter(Boolean).map((value, index) => <span key={index}>{value}</span>)}</div></div>
-          {importDraft.profile.photo ? <div className="rb-import-photo-review"><img src={importDraft.profile.photo} alt="Detected profile portrait" /><span>Embedded profile photo detected</span></div> : null}
-          {importDraft.experience?.length ? <div className="rb-import-records"><b>Experience extracted</b>{importDraft.experience.slice(0, 5).map((item, index) => <div key={index}><strong>{item.role || "Role not detected"}</strong><span>{[item.company, item.start, item.end].filter(Boolean).join(" · ")}</span>{item.details ? <p>{item.details.slice(0, 190)}{item.details.length > 190 ? "…" : ""}</p> : null}</div>)}</div> : null}
-          {importDraft.education?.length ? <div className="rb-import-records"><b>Education extracted</b>{importDraft.education.slice(0, 5).map((item, index) => <div key={index}><strong>{item.degree || "Qualification not detected"}</strong><span>{[item.school, item.start, item.end].filter(Boolean).join(" · ")}</span></div>)}</div> : null}
-          {importDraft.skills?.length ? <div className="rb-import-records"><b>Skills extracted</b><div className="rb-import-skill-list">{importDraft.skills.slice(0, 28).map((skill, index) => <span key={index}>{skill}</span>)}</div></div> : null}
-          {importDraft.projects?.length ? <div className="rb-import-records"><b>Projects extracted</b>{importDraft.projects.slice(0, 16).map((item, index) => <div key={index}><strong>{item.name || "Project name not detected"}</strong>{item.role ? <span>{item.role}</span> : null}{item.link ? <span>{item.link}</span> : null}{item.details ? <p>{item.details.slice(0, 260)}{item.details.length > 260 ? "…" : ""}</p> : null}</div>)}</div> : null}
-          {importDraft.interests?.length ? <div className="rb-import-records"><b>Hobbies & interests extracted</b>{importDraft.interests.slice(0, 12).map((item, index) => <div key={index}><p>{item}</p></div>)}</div> : null}
-          {importDraft.achievements?.length ? <div className="rb-import-records"><b>Achievements extracted</b>{importDraft.achievements.slice(0, 12).map((item, index) => <div key={index}><p>{item}</p></div>)}</div> : null}
-          {importReport.importedParts?.length ? <div className="rb-import-parts"><b>Sections read</b><span>{importReport.importedParts.join(" · ")}</span></div> : null}
-          {importReport.warnings?.length ? <div className="rb-import-warnings"><b>Review these items</b><ul>{importReport.warnings.map((warning, index) => <li key={index}>{warning}</li>)}</ul></div> : null}
-          {importReport.rawPreview ? <details className="rb-import-raw"><summary>Inspect extracted text</summary><pre>{importReport.rawPreview}</pre></details> : null}
-          <p className="rb-import-privacy-note">Nothing has replaced your current resume yet. Confirm below to apply these extracted details, then review every section in the editor.</p>
-          <div className="rb-import-review-actions"><button className="rb-button rb-button-light" onClick={() => { setImportDraft(null); setImportReport(null); setImportSource(""); }}>Discard import</button><button className="rb-button rb-button-accent" onClick={applyImportDraft}>Use this imported resume →</button></div>
+      {/* ─────── Required feedback — shown once after a successful export ─────── */}
+      {feedbackRequired ? (
+        <div className="fixed inset-0 z-[1200] overflow-y-auto bg-[#fbf8f2]" role="dialog" aria-modal="true" aria-label="Required feedback">
+          <div className="mx-auto max-w-2xl px-4 py-10 sm:py-14">
+            <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#a14b30]">One last step</p>
+            <h4 className="display mt-2 text-3xl tracking-tight">How was your resume?</h4>
+            <p className="mt-2 text-sm leading-relaxed text-[#6d655d]">A quick required check before you go — a rating and one tap is all it takes.</p>
+            <div className="mt-7">
+              <FeedbackPanel
+                onDone={() => {
+                  window.setTimeout(() => {
+                    setFeedbackRequired(false);
+                    setFeedbackNudge(false);
+                    setView("editor");
+                  }, 1600);
+                }}
+              />
+            </div>
+          </div>
         </div>
-      </> : <>
-        <p>Import one existing resume document, or select multiple LinkedIn CSV exports together. We will show the fields detected before changing your current resume.</p>
-        <label className="rb-dropzone"><span>↑</span><b>{busy ? "Reading and validating your file…" : "Choose resume files"}</b><small>PDF · DOCX · TXT · JSON · LinkedIn CSV</small><small className="rb-dropzone-hint">PDF/DOCX/TXT/JSON: one file per import · LinkedIn: select Profile, Positions, Education and Skills CSVs together</small><input ref={fileRef} type="file" accept=".pdf,.docx,.txt,.json,.csv" multiple onChange={handleImportFiles} disabled={busy} /></label>
-        <div className="rb-import-rules"><b>Import checks</b><span>Readable text required · scanned PDFs rejected · unsupported files rejected · empty sections flagged · original resume kept until you confirm</span></div>
-        <div className="rb-modal-divider"><span>OR PASTE RESUME TEXT</span></div><textarea className="rb-paste-area" value={importText} onChange={(event) => setImportText(event.target.value)} placeholder="Paste the selectable text from your resume. Keep section headings such as Experience, Education and Skills for better results..." /><button className="rb-button rb-button-accent rb-modal-submit" onClick={importPastedText}>Parse pasted resume →</button>
-        <small className="rb-modal-privacy">Files are processed locally in your browser. They are not uploaded to NovexaHub. Imported data is staged for review before it replaces anything.</small>
-      </>}</section></div> : null}
-
-      {showLinkedIn ? <div className="rb-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowLinkedIn(false); }}><section className="rb-modal rb-linkedin-modal" role="dialog" aria-modal="true" aria-labelledby="rb-linkedin-title"><button className="rb-modal-close" onClick={() => setShowLinkedIn(false)} aria-label="Close">×</button><div className="rb-linkedin-mark">in</div><span className="rb-eyebrow rb-eyebrow-dark">LINKEDIN PROFILE IMPORT</span><h3 id="rb-linkedin-title">Bring your profile over.</h3><p>LinkedIn limits which profile fields third-party apps can read. The dependable route today is to request your data archive and import the relevant CSV files here.</p><ol className="rb-linkedin-steps"><li><b>Request your LinkedIn data</b><span>Open LinkedIn Settings and Privacy, then find Get a copy of your data.</span></li><li><b>Choose profile information</b><span>Include Profile, Positions, Education and Skills; include Email Addresses or Phone Numbers if available.</span></li><li><b>Import the CSV files</b><span>Return here and select the downloaded CSV files together.</span></li></ol><button className="rb-button rb-button-accent rb-modal-submit" onClick={() => { setShowLinkedIn(false); openImport(); }}>Choose LinkedIn CSV files →</button><a className="rb-external-link" href="https://www.linkedin.com/" target="_blank" rel="noreferrer">Open LinkedIn ↗</a><small className="rb-modal-privacy">Your LinkedIn password is never requested or stored here.</small></section></div> : null}
-
-      {showUploadLinkedIn ? <div className="rb-modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowUploadLinkedIn(false); }}><section className="rb-modal" role="dialog" aria-modal="true" aria-labelledby="rb-linkedin-upload-title"><button className="rb-modal-close" onClick={() => setShowUploadLinkedIn(false)} aria-label="Close">×</button><div className="rb-linkedin-mark">in</div><span className="rb-eyebrow rb-eyebrow-dark">SHARE YOUR RESUME</span><h3 id="rb-linkedin-upload-title">Ready for LinkedIn.</h3><p>LinkedIn does not provide a general-purpose API for third-party apps to upload a member resume to every profile or job application area. Export your PDF, then attach it in LinkedIn where you apply or manage your profile.</p><ol className="rb-linkedin-steps"><li><b>Save your PDF</b><span>Use Download PDF and choose Save as PDF in the browser print window.</span></li><li><b>Open LinkedIn</b><span>Go to Jobs and attach your saved resume when applying, or update the relevant profile section.</span></li><li><b>Keep a tailored version</b><span>Use a separate resume for each role so the content stays relevant.</span></li></ol><button className="rb-button rb-button-accent rb-modal-submit" onClick={() => { setShowUploadLinkedIn(false); printResume(); }}>Download PDF first →</button><a className="rb-external-link" href="https://www.linkedin.com/jobs/" target="_blank" rel="noreferrer">Open LinkedIn Jobs ↗</a><small className="rb-modal-privacy">Your resume is not sent to LinkedIn by this tool. You remain in control of the upload.</small></section></div> : null}
-      {toast ? <div className="rb-toast" role="status">{toast}</div> : null}
+      ) : null}
     </div>
   );
 }

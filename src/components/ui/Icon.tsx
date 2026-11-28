@@ -28,6 +28,8 @@ export function Icon({
     | "chevron-left"
     | "chevron-right"
     | "arrow-ne"
+    | "download"
+    | "upload"
     | "monitor"
     | "phone"
     | "mail"
@@ -182,6 +184,20 @@ export function Icon({
       return (
         <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden>
           <path d="M7 17 17 7M9 7h8v8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "download":
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path d="M12 4v11M7.5 10.5 12 15l4.5-4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4.5 20h15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+      );
+    case "upload":
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path d="M12 20V9M7.5 13.5 12 9l4.5 4.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M4.5 4h15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
         </svg>
       );
     case "monitor":

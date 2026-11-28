@@ -1,0 +1,32 @@
+import WebSocket from "ws";
+const list = await (await fetch("http://localhost:9222/json/list")).json();
+const page = list.find((t) => t.url.includes("resume-builder"));
+const ws = new WebSocket(page.webSocketDebuggerUrl, { maxPayload: 64 * 1024 * 1024 });
+await new Promise((r) => ws.once("open", r));
+let id = 0; const pend = new Map();
+ws.on("message", (m) => { const d = JSON.parse(m); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } });
+const send = (method, params = {}) => new Promise((res) => { const i = ++id; pend.set(i, res); ws.send(JSON.stringify({ id: i, method, params })); });
+const ev = async (expr) => (await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true })).result?.result?.value;
+const JD = "We are hiring a Full Stack Software Engineer. Required: Python, JavaScript, React, Docker, Kubernetes, AWS, CI/CD. You will build REST APIs and backend services. Nice to have: WebRTC, OpenTelemetry, GCP. Experience with system design and real-time streaming is a plus.";
+const skillsQ = `(() => [...document.querySelectorAll('.rb-sidebar-skills li, .rb-resume-skills span')].map(x=>x.textContent).join(' | '))()`;
+console.log("skills BEFORE:", await ev(skillsQ));
+await ev(`(() => {
+  const ta = document.querySelector('#rb-job-description');
+  const setter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set;
+  setter.call(ta, ${JSON.stringify(JD)});
+  ta.dispatchEvent(new Event('input', { bubbles: true }));
+  return 'ok';
+})()`);
+await new Promise((r) => setTimeout(r, 14000));
+console.log("opened review:", await ev(`(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.includes("Replace current keywords")); if(b) b.click(); return !!b; })()`));
+await new Promise((r) => setTimeout(r, 800));
+console.log("REVIEW:", await ev(`(() => {
+  const d = [...document.querySelectorAll("details.rs-acc")].find((x) => x.querySelector("summary")?.textContent.includes("09"));
+  const card = [...(d?.querySelectorAll("div")||[])].find((x) => x.textContent.includes("Replace your Skills section"));
+  return card ? card.textContent.slice(0, 700) : "no card";
+})()`));
+console.log("confirmed:", await ev(`(() => { const b=[...document.querySelectorAll("button")].find(x=>x.textContent.trim()==="Replace now"); if(b) b.click(); return !!b; })()`));
+await new Promise((r) => setTimeout(r, 1200));
+console.log("skills AFTER:", await ev(skillsQ));
+console.log("toast:", await ev(`(() => { const m = document.body.textContent; const i = m.indexOf("Skills replaced"); return i>=0 ? m.slice(i, i+90) : "none"; })()`));
+ws.close();

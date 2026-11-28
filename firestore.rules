@@ -83,18 +83,20 @@ service cloud.firestore {
     }
 
     match /blogSubmissions/{id} {
+      // Emails are compared case-insensitively — the app stores them lowercase
+      // while auth tokens may carry mixed case (e.g. some Google accounts).
       allow read: if isAdmin()
-        || (signedIn() && resource.data.email == request.auth.token.email);
+        || (signedIn() && resource.data.email.lower() == request.auth.token.email.lower());
       allow create: if signedIn()
-        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.email.lower() == request.auth.token.email.lower()
         && request.resource.data.status == "pending";
       allow update: if isAdmin()
         || (signedIn()
-          && resource.data.email == request.auth.token.email
+          && resource.data.email.lower() == request.auth.token.email.lower()
           && request.resource.data.email == resource.data.email
           && request.resource.data.status == "pending");
       allow delete: if isAdmin()
-        || (signedIn() && resource.data.email == request.auth.token.email);
+        || (signedIn() && resource.data.email.lower() == request.auth.token.email.lower());
     }
 
     match /orders/{id} {
@@ -112,6 +114,42 @@ service cloud.firestore {
         && !("password" in request.resource.data);
       allow read, delete: if isAdmin();
       allow update: if false;
+    }
+
+    // Product feedback (Resume Studio). The /api/feedback route writes via the
+    // Firestore REST endpoint — this schema is the hard boundary: only the
+    // declared fields, sane sizes, and a "new" status are accepted. uid is set
+    // by the server from a verified ID token, so anyone may create; only admins
+    // may read, update or delete.
+    match /feedback/{id} {
+      allow read, update, delete: if isAdmin();
+      allow create: if true
+        && request.resource.data.keys().hasOnly(["rating","importExperience","workedWell","problems","suggestions","recommend","email","uid","accountEmail","userType","vid","status","source","country","ipHash","createdAt"])
+        && request.resource.data.keys().hasAll(["userType","status","source","createdAt"])
+        && request.resource.data.userType in ["authenticated","guest"]
+        && request.resource.data.status == "new"
+        && request.resource.data.source == "resume-builder"
+        && request.resource.data.createdAt is string
+        && (!("rating" in request.resource.data) || (request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5))
+        && (!("importExperience" in request.resource.data) || request.resource.data.importExperience in ["excellent","good","average","poor"])
+        && (!("recommend" in request.resource.data) || request.resource.data.recommend in ["yes","no"])
+        && (!("workedWell" in request.resource.data) || (request.resource.data.workedWell is string && request.resource.data.workedWell.size() <= 2000))
+        && (!("problems" in request.resource.data) || (request.resource.data.problems is string && request.resource.data.problems.size() <= 2000))
+        && (!("suggestions" in request.resource.data) || (request.resource.data.suggestions is string && request.resource.data.suggestions.size() <= 2000))
+        && (!("email" in request.resource.data) || (request.resource.data.email is string && request.resource.data.email.size() <= 320))
+        && (!("uid" in request.resource.data) || (request.resource.data.uid is string && request.resource.data.uid.size() <= 128))
+        && (!("accountEmail" in request.resource.data) || (request.resource.data.accountEmail is string && request.resource.data.accountEmail.size() <= 320))
+        && (!("vid" in request.resource.data) || (request.resource.data.vid is string && request.resource.data.vid.size() <= 64))
+        && (!("country" in request.resource.data) || (request.resource.data.country is string && request.resource.data.country.size() <= 8))
+        && (!("ipHash" in request.resource.data) || (request.resource.data.ipHash is string && request.resource.data.ipHash.size() <= 64));
+    }
+
+    // Dedupe markers for feedback double-submit protection. Content-addressed:
+    // existence is the only fact, created atomically by the API route.
+    match /feedbackDupes/{id} {
+      allow read, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(["createdAt"])
+        && request.resource.data.createdAt is string;
     }
   }
 }

@@ -1,0 +1,127 @@
+/* NovexaHub Resume Studio — page & workspace UI.
+   Resume document templates and the print pipeline live in resume-document.css. */
+
+.rb-page { position:relative; }
+.rb-page *, .rb-page *::before, .rb-page *::after { box-sizing:border-box; }
+.rb-page button, .rb-page input, .rb-page textarea, .rb-page select { font:inherit; }
+.rb-page button { cursor:pointer; }
+.rb-page button:disabled { cursor:not-allowed; }
+.rb-page :focus-visible { outline:3px solid rgba(196,92,58,.4); outline-offset:2px; border-radius:4px; }
+
+/* ── Full-window editor / template mode ─────────────────────────
+   The studio takes over the viewport; global site chrome is hidden. */
+body.rb-full-resume-editor { overflow:hidden; }
+body.rb-full-resume-editor > header.sticky,
+body.rb-full-resume-editor > footer,
+body.rb-full-resume-editor a[href*="wa.me"] { display:none !important; }
+
+.rb-page.rb-full-editor { position:fixed; inset:0; z-index:200; width:100vw; height:100dvh; overflow:hidden; background:#efece4; }
+.rb-full-editor .rs-mkt { display:none !important; }
+.rb-full-editor .rb-workspace-section { height:100dvh; margin:0; padding:0; max-width:none; overflow:hidden; scroll-margin:0; }
+.rb-full-editor .rb-app-shell { display:block; width:100%; height:100%; min-height:0; border:0; border-radius:0; box-shadow:none; background:#f4f1ea; }
+.rb-full-editor .rb-shell-chrome { display:none !important; }
+.rb-full-editor .rb-shell-body { display:block; height:100%; min-height:0; }
+.rb-full-editor .rb-sidebar { display:none !important; }
+.rb-full-editor .rb-main-panel { display:flex; flex-direction:column; width:100%; height:100%; min-height:0; padding:0 clamp(10px,1.8vw,26px) 14px; overflow:hidden; }
+.rb-full-editor .rb-app-topbar { display:none !important; }
+.rb-full-editor .rb-panel-body { display:flex; flex:1; flex-direction:column; min-height:0; overflow:hidden; padding:0 !important; }
+.rb-full-editor .rb-editor-view { display:flex; flex:1; flex-direction:column; min-height:0; overflow:hidden; }
+.rb-full-editor .rb-templates-view { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+.rb-full-editor .rb-editor-layout { display:grid; flex:1; grid-template-columns:minmax(360px,.8fr) minmax(0,1.2fr); gap:18px; min-height:0; padding-top:16px; overflow:hidden; }
+.rb-full-editor .rb-fields-panel { height:100%; max-height:none; overflow-y:auto; overscroll-behavior:contain; padding:0 8px 32px 0; scrollbar-width:thin; }
+.rb-full-editor .rb-preview-canvas { display:flex; flex:1; align-items:flex-start; justify-content:center; min-height:0; max-height:none; overflow:auto; padding:22px; overscroll-behavior:contain; }
+
+@media (max-width:1050px) and (min-width:901px) {
+  .rb-full-editor .rb-editor-layout { grid-template-columns:minmax(320px,.9fr) minmax(0,1.1fr); gap:12px; }
+}
+@media (max-width:900px) {
+  .rb-full-editor .rb-main-panel { height:100dvh; padding:0 10px 12px; overflow-y:auto; }
+  .rb-full-editor .rb-editor-view { height:auto; min-height:100%; overflow:visible; }
+  .rb-full-editor .rb-editor-layout { display:flex; flex-direction:column; gap:14px; overflow:visible; }
+  .rb-full-editor .rb-fields-panel { height:auto; max-height:none; overflow:visible; padding:0 0 12px; }
+  .rb-full-editor .rb-live-preview { height:auto; min-height:540px; }
+  .rb-full-editor .rb-preview-canvas { max-height:74vh; min-height:500px; }
+}
+
+/* ── Scaled document thumbnails ──────────────────────────────── */
+.rb-resume-card-preview .rb-resume-sheet,
+.rb-template-thumb .rb-resume-sheet,
+.rs-hero-sheet .rb-resume-sheet,
+.rs-showcase-thumb .rb-resume-sheet {
+  flex:none;
+  transform-origin:top center;
+}
+.rb-resume-card-preview .rb-resume-sheet,
+.rb-template-thumb .rb-resume-sheet { transform:scale(.33); margin-bottom:-752px; }
+.rs-hero-sheet .rb-resume-sheet { transform:scale(.3); margin-bottom:-785px; }
+.rs-showcase-thumb .rb-resume-sheet { transform:scale(.19); margin-bottom:-908px; }
+
+@media (max-width:640px) {
+  .rs-hero-sheet .rb-resume-sheet { transform:scale(.26); margin-bottom:-830px; }
+  .rs-showcase-thumb .rb-resume-sheet { transform:scale(.16); margin-bottom:-942px; }
+}
+
+/* Extra bottom room on the preview canvas while the template dock is open. */
+.rb-preview-canvas.has-template-dock { padding-bottom:200px; }
+@media (max-width:800px) { .rb-preview-canvas.has-template-dock { padding-bottom:182px; } }
+
+/* ── Template marquee ────────────────────────────────────────── */
+.rs-marquee { overflow:hidden; -webkit-mask-image:linear-gradient(to right,transparent,black 6%,black 94%,transparent); mask-image:linear-gradient(to right,transparent,black 6%,black 94%,transparent); }
+.rs-marquee-track { display:flex; gap:14px; width:max-content; animation:marquee 70s linear infinite; }
+.rs-marquee:hover .rs-marquee-track { animation-play-state:paused; }
+
+/* ── Accordions (editor sections + FAQ) ──────────────────────── */
+details.rs-acc > summary { list-style:none; cursor:pointer; }
+details.rs-acc > summary::-webkit-details-marker { display:none; }
+details.rs-acc .rs-acc-caret { transition:transform .22s ease; }
+details.rs-acc[open] .rs-acc-caret { transform:rotate(180deg); }
+
+/* ── Toast ───────────────────────────────────────────────────── */
+@keyframes rs-toast-in { from { opacity:0; transform:translateY(10px) scale(.98); } to { opacity:1; transform:none; } }
+.rb-toast { animation:rs-toast-in .25s ease both; }
+
+/* ── Thin scrollbars for horizontal strips & panels ──────────── */
+.rs-xscroll { scrollbar-width:thin; scrollbar-color:#c6beb0 transparent; }
+.rs-xscroll::-webkit-scrollbar { height:8px; width:8px; }
+.rs-xscroll::-webkit-scrollbar-track { background:transparent; }
+.rs-xscroll::-webkit-scrollbar-thumb { border-radius:8px; background:#c6beb0; }
+.rb-fields-panel { scrollbar-width:thin; scrollbar-color:#c6beb0 transparent; }
+.rb-fields-panel::-webkit-scrollbar, .rb-preview-canvas::-webkit-scrollbar, .rb-modal::-webkit-scrollbar { width:8px; height:8px; }
+.rb-fields-panel::-webkit-scrollbar-thumb, .rb-preview-canvas::-webkit-scrollbar-thumb, .rb-modal::-webkit-scrollbar-thumb { border-radius:8px; background:#c6beb0; }
+.rb-preview-canvas { scrollbar-width:thin; scrollbar-color:#c6beb0 transparent; }
+.rb-modal { scrollbar-width:thin; }
+
+/* ── Print: fallback hiding for engines without :has() ─────────
+   Modern browsers use the generic :has() rules in resume-document.css.
+   Keep this list aligned with the studio's structural class names. */
+@media print {
+  html, body {
+    width:210mm !important;
+    height:auto !important;
+    min-height:0 !important;
+    overflow:visible !important;
+    background:#fff !important;
+  }
+  body:has(.rb-live-preview) .rs-mkt,
+  body:has(.rb-live-preview) .rb-sidebar,
+  body:has(.rb-live-preview) .rb-shell-chrome,
+  body:has(.rb-live-preview) .rb-app-topbar,
+  body:has(.rb-live-preview) .rb-dashboard-view,
+  body:has(.rb-live-preview) .rb-templates-view,
+  body:has(.rb-live-preview) .rb-editor-toolbar,
+  body:has(.rb-live-preview) .rb-design-panel,
+  body:has(.rb-live-preview) .rb-fields-panel,
+  body:has(.rb-live-preview) .rb-modal-backdrop,
+  body:has(.rb-live-preview) .rb-toast,
+  .rb-live-preview .rb-preview-head,
+  .rb-live-preview .rb-preview-foot,
+  .rb-live-preview .rb-preview-template-dock,
+  .rb-resume-card-preview,
+  .rb-template-thumb,
+  .rb-preview-template-thumb { display:none !important; }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .rb-page *, .rb-page *::before, .rb-page *::after { scroll-behavior:auto !important; animation:none !important; transition:none !important; }
+  .rs-marquee-track { animation:none !important; transform:none; }
+}

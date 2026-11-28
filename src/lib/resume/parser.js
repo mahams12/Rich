@@ -1,6 +1,9 @@
 // Resume Studio — pure parsing, model and import helpers.
 // This module has no DOM or React dependencies so it can be unit-tested in Node
 // and reused by the browser importer (PDF.js, Mammoth, CSV, JSON).
+import { STOP_WORDS, analyzeJobDescription } from "./keywords.js";
+
+export { STOP_WORDS };
 
 export const DEFAULT_RESUME_DESIGN = {
   font: "sans",
@@ -110,6 +113,9 @@ const EMPTY_PROFILE = { fullName: "", headline: "", email: "", phone: "", locati
 export function safeResume(value) {
   if (!value || typeof value !== "object") return null;
   const base = starterResume(value.id || makeId());
+  // Strip generic words that slipped into lists via keyword extraction —
+  // matches are whole-item only, so "Systems design" or "CI/CD" stay.
+  const cleanTerms = (list) => (Array.isArray(list) ? list.filter((item) => !STOP_WORDS.has(String(item).trim().toLowerCase())) : []);
   return {
     ...base,
     ...value,
@@ -122,29 +128,20 @@ export function safeResume(value) {
     experience: Array.isArray(value.experience) ? value.experience : [],
     education: Array.isArray(value.education) ? value.education : [],
     projects: Array.isArray(value.projects) ? value.projects : [],
-    skills: Array.isArray(value.skills) ? value.skills : [],
+    skills: cleanTerms(value.skills),
     languages: Array.isArray(value.languages) ? value.languages : [],
     certificates: Array.isArray(value.certificates) ? value.certificates : [],
     interests: Array.isArray(value.interests) ? value.interests : [],
     achievements: Array.isArray(value.achievements) ? value.achievements : [],
-    keywords: Array.isArray(value.keywords) ? value.keywords : [],
+    keywords: cleanTerms(value.keywords),
   };
 }
 
-const STOP_WORDS = new Set(("about above after again against all also am an and any are as at be because been before being below between both but by can could did do does doing down during each few for from further had has have having he her here hers herself him himself his how i if in into is it its itself just me more most my myself no nor not of off on once only or other our ours ourselves out over own same she should so some such than that the their theirs them themselves then there these they this those through to too under until up very was we were what when where which while who whom why will with would you your yours job role team company work years experience skills required preferred candidate responsibilities requirements ability strong excellent knowledge including using across support build develop").split(" "));
-
+// Term list for a document — powered by the JD keyword engine (lexicon +
+// phrase extraction), ordered by priority then relevance. Returns plain
+// strings for backward compatibility.
 export function extractKeywords(text) {
-  const words = String(text || "").toLowerCase().match(/[a-z][a-z0-9+#.-]{2,}/g) || [];
-  const counts = new Map();
-  words.forEach((word) => {
-    const clean = word.replace(/^[.-]+|[.-]+$/g, "");
-    if (!clean || STOP_WORDS.has(clean) || /^\d+$/.test(clean)) return;
-    counts.set(clean, (counts.get(clean) || 0) + 1);
-  });
-  return Array.from(counts.entries())
-    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-    .slice(0, 28)
-    .map(([word]) => word);
+  return analyzeJobDescription(text).slice(0, 28).map((entry) => entry.term);
 }
 
 export function parseCsv(source) {
@@ -189,26 +186,132 @@ function getValue(record, candidates) {
 }
 
 const SECTION_PATTERNS = [
-  ["summary", /^(professional summary|career summary|summary|profile|career profile|objective|career objective|about me|professional profile)$/i],
-  ["experience", /^(professional experience|work experience|employment history|work history|experience|employment|career history|work experience and internships)$/i],
-  ["education", /^(education|academic background|education and training|qualifications|academic qualifications)$/i],
-  ["skills", /^(software\s*(?:&|and)\s*skills|technical skills|core skills|key skills|skills|competencies|core competencies|expertise|technical expertise|skill set|areas of expertise|technical skills and tools)$/i],
-  ["projects", /^(selected projects|personal projects|academic projects|projects|portfolio|key projects|extracurricular activities|extracurricular|selected work|project experience)$/i],
-  ["achievements", /^(achievements|key achievements|selected achievements|accomplishments|honors and achievements|awards and achievements|awards & achievements|awards)$/i],
-  ["certificates", /^(certifications|certificates|licenses and certifications|licenses|courses|professional development)$/i],
-  ["languages", /^(languages|language skills)$/i],
-  ["interests", /^(hobbies|interests|hobbies (?:and|&) interests|activities|personal interests)$/i],
-  ["contact", /^(contact|contact details|contact information|personal details|personal information)$/i],
+  ["summary", /^(professional summary|career summary|summary|profile|career profile|objective|career objective|about me|professional profile|personal profile|profile summary|personal summary|executive summary|professional objective|career overview|overview|professional synopsis)$/i],
+  ["experience", /^(professional experience|work experience|employment history|work history|job history|experience|employment|career history|[a-z]{3,15} experience|work experience and internships|employment experience|organisational experience|organizational experience|professional background|career experience|relevant experience|internship experience|employment record|work experience & internships|professional employment|volunteer experience|volunteer work|community service|volunteer history|career experience(?:\s*[/&]\s*job history)?|experience and internships?|experience \/ internships?)$/i],
+  ["education", /^(education|academic background|education and training|qualifications|academic qualifications|education & credentials|education and credentials|education & training|academic credentials|educational background|educational qualifications|academic history|educational history|education history|scholastic record|education & professional training|education and technical proficienc(?:y|ies)|education (?:&|and) technical skills|education (?:&|and) professional development)$/i],
+  ["skills", /^(software\s*(?:&|and)\s*skills|technical skills|core skills|key skills|skills|competencies|core competencies|expertise|technical expertise|skill set|areas of expertise|technical skills and tools|soft skills|hard skills|technical proficiencies?|proficiencies|additional skills|other skills|skills (?:&|and) expertise|areas of knowledge|key competencies|professional skills|technology skills|skills summary|capabilities|computer skills|programming skills|tools? (?:&|and) technologies|special skills|highlights|professional highlights|career highlights|key highlights|summary of qualifications?|qualifications summary|strengths|key strengths|professional strengths|personal strengths|core strengths)$/i],
+  // Domain-prefixed skills headings ("HR SKILLS", "IT Skills") — case-sensitive
+  // so a lowercase "communication skills" bullet never starts a section.
+  ["skills", /^(?!Language )[A-Z][A-Za-z]{1,14} (?:SKILLS|Skills)$/],
+  ["projects", /^(selected projects|personal projects|academic projects|projects?|portfolio|key projects|extracurricular activities|extracurricular|selected work|project experience|notable projects|major projects|projects (?:&|and) portfolio|personal (?:&|and) school projects|course projects|university projects)$/i],
+  ["achievements", /^(achievements|key achievements|selected achievements|accomplishments|honors and achievements|awards and achievements|awards & achievements|awards|honou?rs|awards and honou?rs|awards & honou?rs|conferences|publications|selected publications|presentations|talks|seminars|workshops|memberships|affiliations|patents|awards and recognition|recognition|awards received|awards & received|key accomplishments|flight time and ratings|additional information|other information|miscellaneous)$/i],
+  ["certificates", /^(certifications?|certificates|licenses and certifications|licenses & certifications|licenses|courses|professional development|professional certifications|certifications and licenses|courses and certifications|courses & certifications|certificates & courses|training|training & certifications|certifications? (?:&|and) training)$/i],
+  ["languages", /^(languages|language skills|spoken languages|language proficiency|language|languages? (?:&|and) proficiency|foreign languages?|linguistic skills|known languages?|languages? known|language competencies|language abilities|additional languages?|other languages?)$/i],
+  ["interests", /^(hobbies|interests|hobbies (?:and|&) interests|activities|personal interests|hobbies & interests)$/i],
+  ["contact", /^(contact|contact me|contact me at|contact details|contact information|personal details|personal information|personal info|get in touch|reach me|how to reach me|links|websites|online profiles|web presence|social links|links (?:and|&) profiles|websites(?:,| (?:and|&)) portfolios?)$/i],
+  ["references", /^(references|references available upon request|referees|declaration|signature)$/i],
 ];
 
-const MONTH_RE = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
-const DATE_POINT_RE = "(?:" + MONTH_RE + "\\s+(?:19|20)\\d{2}|(?:0?[1-9]|1[0-2])[/.](?:19|20)?\\d{2}|(?:19|20)\\d{2}|present|current|now)";
-export const DATE_RANGE_RE = new RegExp("(" + DATE_POINT_RE + ")\\s*(?:-|–|—|to|until|through)\\s*(" + DATE_POINT_RE + ")", "i");
+// Canonical headings per section for recovering OCR-mangled headings that
+// the exact patterns miss ("PERSONAL ROFILE" → personal profile, "WORK
+// TSTORY" → work history, "ACCOMPTISEMENTS" → accomplishments).
+const SECTION_CANONICAL = {
+  summary: ["summary", "profile", "objective", "professional summary", "personal profile", "career summary", "professional profile"],
+  experience: ["experience", "work experience", "professional experience", "employment", "work history", "job history", "employment history", "career history"],
+  education: ["education", "academic background", "qualifications", "educational history"],
+  skills: ["skills", "technical skills", "core skills", "key skills", "competencies", "expertise", "highlights", "summary of qualifications"],
+  projects: ["projects", "personal projects", "portfolio", "selected projects"],
+  achievements: ["achievements", "accomplishments", "awards", "honors", "key achievements", "awards received"],
+  certificates: ["certifications", "certificates", "licenses", "training", "courses"],
+  languages: ["languages", "language", "language skills", "foreign languages", "languages & proficiency"],
+  interests: ["hobbies", "interests", "activities"],
+  contact: ["contact", "contact me", "contact me at", "personal details", "personal information", "links", "websites"],
+  references: ["references"],
+};
 
-const ROLE_WORD_RE = /\b(engineer|developer|programmer|designer|manager|analyst|consultant|intern|specialist|coordinator|director|lead|architect|officer|teacher|accountant|technician|administrator|founder|owner|associate|executive|researcher|scientist|product|sales|marketing|support|nurse|doctor|lawyer|editor|operator|supervisor|strategist|representative|assistant|producer|writer|recruiter|trainer|auditor|planner|advisor|adviser)\b/i;
-const ACTION_START_RE = /^(built|developed|created|designed|led|managed|worked|responsible|using|used|improved|increased|reduced|delivered|collaborated|implemented|supported|coordinated|maintained|launched|achieved|conducted|provided|performed|assisted|analyzed|analysed|contributed|automated|deployed|integrated|optimized|optimised|organized|organised|executed|streamlined|oversaw|spearheaded|successfully|results-driven|detail-oriented)\b/i;
-const DEGREE_RE = /\b(b\.?\s?sc|bachelor|master|m\.?\s?sc|mba|ph\.?\s?d|doctorate|diploma|associate|matric|intermediate|fsc|a-level|o-level|bs\b|ms\b|bba\b|m\.?phil|certification)\b/i;
-const INSTITUTION_RE = /\b(university|college|school|institute|academy|polytechnic)\b/i;
+// Bounded Levenshtein — returns maxD+1 early when the strings can't match.
+function editDistance(a, b, maxD = 2) {
+  if (a === b) return 0;
+  if (Math.abs(a.length - b.length) > maxD) return maxD + 1;
+  let previous = Array.from({ length: b.length + 1 }, (_, index) => index);
+  for (let i = 1; i <= a.length; i += 1) {
+    let current = [i];
+    let rowMin = i;
+    for (let j = 1; j <= b.length; j += 1) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      current[j] = Math.min(previous[j] + 1, current[j - 1] + 1, previous[j - 1] + cost);
+      rowMin = Math.min(rowMin, current[j]);
+    }
+    if (rowMin > maxD) return maxD + 1;
+    previous = current;
+  }
+  return previous[b.length];
+}
+
+// Fuzzy-recover a mangled heading, but only for lines that genuinely look
+// like headings: short, few words, capitalized, no sentence punctuation.
+function fuzzySectionKey(normalized) {
+  const raw = String(normalized || "").trim();
+  if (!raw || raw.length > 36 || /[.!;:,]$/.test(raw)) return null;
+  const words = raw.split(/\s+/);
+  if (words.length > 4) return null;
+  if (!words.every((word) => /^[A-Z][A-Za-z'&-]+$/.test(word))) return null;
+  const lower = raw.toLowerCase();
+  let best = null;
+  let bestDistance = 99;
+  for (const [key, candidates] of Object.entries(SECTION_CANONICAL)) {
+    for (const candidate of candidates) {
+      // A third tier (distance ≤3) catches transposed/substituted OCR garbage
+      // like "EpucarioNn" → education, but only for longer candidates that
+      // share the first letter — short headings at that distance false-match
+      // ordinary capitalized words.
+      const maxD = candidate.length >= 9 ? (lower[0] === candidate[0] ? 3 : 2) : 1;
+      const distance = editDistance(lower, candidate, maxD);
+      // A canonical word followed by a short OCR-junk tail ("SKILLS QO",
+      // "EDUCATION AND O") still identifies the section — the heading word
+      // itself survived intact. A longer tail is allowed only when it is a
+      // connector plus a short stray word ("and o", "& x"), not real text.
+      const tail = lower.startsWith(candidate + " ") ? lower.slice(candidate.length + 1) : null;
+      const tailWords = tail ? tail.split(/\s+/) : [];
+      const prefixed = tail !== null && tail.length <= 9 && tailWords.length <= 2
+        && (tailWords.length === 1 ? tailWords[0].length <= 3 : /^(?:and|or|&|of|for|the|to)\b/.test(tailWords[0]) && tailWords[1].length <= 3);
+      if ((distance <= maxD || prefixed) && (distance < bestDistance || (prefixed && !best))) {
+        bestDistance = Math.min(distance, bestDistance);
+        best = key;
+      }
+    }
+  }
+  return best;
+}
+
+const MONTH_RE = "(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)";
+// Date points cover the common resume spellings: "Apr 2016", "Apr. 2016",
+// "Apr'16", "04/2016", "2016-04", "2016", "20xx" (placeholder years),
+// "present/current/now".
+const DATE_POINT_RE = "(?:" + MONTH_RE + "\\.?\\s*(?:19|20)?[\\dx]{2}|" + MONTH_RE + "\\s*'\\d{2}|(?:0?[1-9]|1[0-2])[/.](?:19|20)?[\\dx]{2}|(?:19|20)\\d{2}-(?:0?[1-9]|1[0-2])|(?:19|20)[\\dx]{2}|present|current|now)";
+export const DATE_RANGE_RE = new RegExp("(" + DATE_POINT_RE + ")\\s*[|]?\\s*(?:-|–|—|to|until|through)\\s*[|]?\\s*(" + DATE_POINT_RE + ")", "i");
+const LONE_DATE_POINT_RE = new RegExp("^\\s*(" + DATE_POINT_RE + ")\\s*$", "i");
+
+// Single-word sub-labels ("Responsibilities", "Key Achievements") inside an
+// entry are formatting, never the employer or a responsibility line.
+const SUB_LABEL_RE = /^(responsibilities|duties|key responsibilities|major responsibilities|job description|description|role|position|key achievements|key qualifications?(?:\s*&\s*responsibilities)?|notable accomplishments?|significant accomplishments?|achievements|profile|overview)\s*:?$/i;
+
+const ROLE_WORD_RE = /\b(engineer|developer|programmer|designer|manager|analyst|consultant|intern|specialist|coordinator|director|lead|architect|officer|teacher|accountant|technician|administrator|founder|owner|associate|executive|researcher|scientist|product|sales|marketing|support|nurse|doctor|lawyer|editor|operator|supervisor|strategist|representative|assistant|producer|writer|recruiter|trainer|auditor|planner|advisor|adviser|pilot|waiter|waitress|server|bartender|cashier|teller|driver|chef|cook|baker|receptionist|guard|firefighter|paramedic|therapist|dentist|pharmacist|veterinarian|attorney|paralegal|broker|curator|librarian|professor|lecturer|tutor|instructor|journalist|reporter|photographer|illustrator|animator|translator|interpreter|dietitian|surgeon|physician|hygienist|bookkeeper|secretary|welder|carpenter|electrician|plumber|machinist|dispatcher|underwriter|actuary|statistician|economist|geologist|biologist|chemist|physicist|sociologist|psychologist|detective|sergeant|lieutenant|commander|soldier|sailor|steward|usher|porter|mover|packer|stocker|surveyor|appraiser|estimator|adjuster|assembler|installer|janitor|host|hostess|clerk|agent|artist|painter|foreman|laborer|mechanic|advocate|barista|housekeeper|aide|orderly|caregiver|sitter|counselor|counsellor|monitor|marshal|ranger|warden|inspector|examiner|investigator|collector|grader|sorter|seamstress|tailor|barber|cosmetologist|esthetician|masseuse|masseur|hrbp|faculty)\b/i;
+const ACTION_START_RE = /^(painted|illustrated|sculpted|crafted|drew|edited|filmed|photographed|was|were|tasked|built|developed|created|designed|led|managed|worked|responsible|using|used|improved|increased|reduced|delivered|collaborated|consulted|implemented|supported|coordinated|maintained|launched|achieved|conducted|provided|performed|assisted|analyzed|analysed|contributed|automated|deployed|integrated|optimized|optimised|organized|organised|executed|streamlined|oversaw|spearheaded|communicated|ensured|monitored|reviewed|tested|wrote|written|resolved|handled|greeted|addressed|examined|prepared|tracked|accepted|discussed|supervised|arranged|liaised|flew|operated|processed|scheduled|answered|served|cleaned|stocked|inspected|measured|recorded|documented|filed|entered|verified|checked|calculated|estimated|invoiced|billed|collected|reconciled|audited|researched|surveyed|interviewed|recruited|trained|coached|mentored|taught|instructed|presented|facilitated|negotiated|marketed|promoted|sold|generated|expanded|grew|migrated|upgraded|fixed|debugged|refactored|redesigned|prototyped|fabricated|assembled|installed|configured|provisioned|secured|escalated|triaged|diagnosed|repaired|serviced|sampled|evaluated|assessed|rated|graded|inventoried|ordered|purchased|procured|sourced|contracted|licensed|registered|certified|validated|approved|authorized|endorsed|sponsored|advocated|mobilized|enlisted|drilled|stationed|assigned|transferred|rotated|relieved|won|earned|received|awarded|selected|nominated|appointed|completed|graduated|attended|studied|majored|minored|specialized|focused|volunteered|participated|engaged|joined|headed|chaired|administered|orchestrated|planned|programmed|budgeted|forecasted|projected|allocated|distributed|delegated|enabled|mediated|bargained|traded|merchandised|advertised|publicized|positioned|priced|packaged|shipped|dispatched|routed|transported|hauled|moved|carried|conveyed|transmitted|published|printed|issued|released|introduced|announced|declared|voiced|expressed|stated|sustained|upheld|defended|protected|safeguarded|preserved|conserved|saved|rescued|recovered|retrieved|restored|mended|patched|renewed|refreshed|rebuilt|reconstructed|remodeled|renovated|refurbished|overhauled|updated|modernized|enhanced|augmented|boosted|strengthened|fortified|reinforced|bolstered|revamped|reorganized|restructured|ensuring|counsel(?:l)?ed|partnered|drove|directed|guided|transformed|key|significant|major|primary|core|main|other|additional|various|successfully|results-driven|detail-oriented)\b/i;
+// Present-tense third-person bullets ("Schedules meetings", "Conducts field
+// visits") carry the same "this is a responsibility line" signal.
+const THIRD_PERSON_START_RE = /^(?:also\s+|consistently\s+|effectively\s+|successfully\s+|actively\s+|regularly\s+|frequently\s+|additionally\s+|currently\s+)?(co-leads?|facilitates|responds?|schedules|organizes|serves|acts|notifies|conducts|inputs?|reviews|performs|assists|develops|participates|maintains|notifies|conducts|reviews|performs|assists|develops|participates|maintains|documents|collaborates|coordinates|monitors|evaluates|supervises|manages|leads|oversees|prepares|handles|processes|analyzes|trains|mentors|supports|delivers|implements|designs|builds|creates|writes|presents|communicates|reports|resolves|improves|achieves|completes|provides|utilizes|leverages|ensures|establishes|drives|executes|owns|tracks|measures|streamlines|automates|optimizes|generates|negotiates|administers|audits|reconciles|collects|invoices|greets|addresses|answers|files|enters|verifies|checks|calculates|surveys|interviews|recruits|coaches|instructs|teaches|tutors|lectures|publishes|edits|translates|interprets|counsels|advises|examines|diagnoses|repairs|services|inspects|records|samples|grades|rates|inventories|orders|purchases|procures|sources|contracts|licenses|registers|certifies|validates|approves|authorizes|endorses|sponsors|advocates|mobilizes|enlists|patrols|guards|escorts|transports|ships|dispatches|routes|carries|conveys|transmits|issues|releases|announces|declares|sustains|upholds|defends|protects|safeguards|preserves|saves|rescues|empowers|enables|equips|fortifies|strengthens|reinforces|boosts|enhances|enriches|supplements|consolidates|acquires|restructures|reorganizes|revamps|modernizes|harnesses|employs|activates|initiates|launches|commences|undertakes|founds|charters|institutes|erects|constructs|manufactures|produces|fabricates|assembles|engineers|invents|devises|conceives|formulates|drafts|authors|composes|compiles|curates|annotates|transcribes|paraphrases|summarizes|outlines|sketches|charts|maps|diagrams|graphs|plots|calibrates|aligns|balances|centers|positions|orients|directs|guides|steers|navigates|pilots|operates|functions|behaves|reacts|adapts|adjusts|accommodates|tailors|customizes|personalizes)\b/i;
+
+const DEGREE_RE = /\b(b\.?\s?sc|bachelor|master|m\.?\s?sc|mba|ph\.?\s?d|doctorate|diploma|associate|matric|intermediate|fsc|a-level|o-level|bs\b|ms\b|bba\b|m\.?phil|certification|credential|b\.tech|m\.tech|btech|mtech|degree)\b|\bb\.?\s?s\.?(?![\w.])|\bm\.?\s?s\.?(?![\w.])|\bb\.?\s?a\.?(?![\w.])|\bm\.?\s?a\.?(?![\w.])|\bb\.?\s?e\.?(?![\w.])|\bm\.?\s?e\.?(?![\w.])|\ba\.?\s?a\.?(?![\w.])/i;
+// "school education" — a subject/skill phrase ("middle school education"),
+// not an institution. "Harvard School of Education" still matches via "of".
+// instituto/universidad/politécnico/escuela — non-English institution names.
+const INSTITUTION_RE = /\b(university|college|institute|academy|polytechnic|instituto|universidad|universit[eé]|polit[eé]cnico|escuela|facultad|faculdade|ecole|hochschule)\b|\bschool\b(?!\s+education)/i;
+const MS_OFFICE_RE = /\bm\.?s\.?\s+(office|word|excel|powerpoint|outlook|project|visio|access|sql|teams?|paint|dos|windows)\b/i;
+// A trailing state code is a place, not a credential — "Oxford, MS" must not
+// read as "Master of Science" and split an institution out of its record.
+// OCR-mangled degree words keep a recognizable tail — "Bz _helor of Science",
+// "Di loma in Engineering". A word ending in a degree suffix only counts in
+// degree-bearing contexts, guarded the same way as the main regex.
+const DEGREE_SUFFIX_RE = /\b\w*(?:helor|ploma|egree|ctorate|ssociate)\w*\b/i;
+const isDegreeLine = (line) => {
+  const value = String(line || "").replace(/,\s*[A-Z]{2}\.?\s*$/, "");
+  if (MS_OFFICE_RE.test(value)) return false;
+  // "Middle school education" / "Health education" — a school subject or
+  // skills cell, not an earned credential.
+  if (/^(?:[a-z]+\s+){0,2}(?:elementary|middle|high|secondary|primary|health|physical|special|early|adult)\s+(?:school\s+|childhood\s+)?education$/i.test(value)) return false;
+  return DEGREE_RE.test(value) || DEGREE_SUFFIX_RE.test(value);
+};
 
 export function normalizeResumeLines(source) {
   return String(source || "")
@@ -221,15 +324,21 @@ export function normalizeResumeLines(source) {
     .replace(/\f/g, "\n")
     .replace(/\r/g, "\n")
     .split("\n")
-    .map((line) => line.replace(/\s+/g, " ").replace(/^[•●▪◦‣*·\-–—]\s*/, "").trim())
-    .filter((line) => line && !/^(page\s+)?\d+\s*(of\s+\d+)?$/i.test(line));
+    .map((line) => line.replace(/\s+/g, " ").replace(/^[•●▪◦‣*·\-–—~»›▸‹]\s*/, "").trim())
+    .filter((line) => line
+      && !/^(page\s+)?\d+\s*(of\s+\d+)?$/i.test(line)
+      // Template footers, boilerplate, dot-leader artifacts and personal-data
+      // labels carry no resume content.
+      && !/©|\bcopyright\b|\ball rights reserved\b/i.test(line)
+      && !/^[.\-–—_|•·*~»›▸‹\s]{2,}$/.test(line)
+      && !/^(?:date\s+of\s+birth|d\.?\s*o\.?\s*b\.?|gender|marital\s+status|nationality|father'?s?\s*(?:name)?|mother'?s?\s*(?:name)?|husband|wife|passport|cnic|nric|ssn|visa\s+status|permanent\s+address|correspondence\s+address|languages?\s+known|religion|caste|height|weight|blood\s+group)\s*[:：]/i.test(line));
 }
 
 export function normalizeSectionHeading(line) {
   return String(line || "")
     .replace(/^\s*(?:\d+(?:\.\d+)*[.)]?\s*)/, "")
-    .replace(/^[#•▪◦*-]+\s*/, "")
-    .replace(/[:：|–—-]+$/g, "")
+    .replace(/^[#•▪◦*\-‘’“”'"«»‹›]+\s*/, "")
+    .replace(/[:：|–—\-'‘’“”"«»‹›]+$/g, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -238,30 +347,342 @@ export function splitResumeSections(lines) {
   const sections = { header: [] };
   let current = "header";
   const headingLines = [];
-  lines.forEach((line) => {
-    const normalized = normalizeSectionHeading(line);
-    let match = SECTION_PATTERNS.find(([, pattern]) => pattern.test(normalized));
-    let inlineContent = "";
+  // Two-column resumes frequently OCR/merge as "EDUCATION | SKILLS" heading
+  // rows followed by "left content | right content" rows. When a row holds two
+  // headings side by side we record the column→section map and route each
+  // subsequent pipe-separated segment into its own section.
+  let columnMap = null;
+  let lazyTarget = null;
+  const push = (section, line) => {
+    if (!sections[section]) sections[section] = [];
+    sections[section].push(line);
+  };
 
-    if (!match) {
-      const delimiter = String(line).match(/^(.{2,54}?)(?:\s*[:：]\s*|\s+[|]\s+|\s+[–—-]\s+)(.+)$/);
-      if (delimiter) {
-        const possibleHeading = normalizeSectionHeading(delimiter[1]);
-        match = SECTION_PATTERNS.find(([, pattern]) => pattern.test(possibleHeading));
-        if (match) inlineContent = delimiter[2].trim();
+  const sectionOf = (value) => {
+    const normalized = normalizeSectionHeading(value);
+    if (!normalized) return null;
+    const found = SECTION_PATTERNS.find(([, pattern]) => pattern.test(normalized));
+    let key = found ? found[0] : fuzzySectionKey(normalized);
+    // "il Employment History" — a stray ≤2-char icon fragment before a real
+    // heading is OCR icon noise (function words are never icon noise).
+    if (!key) {
+      // Leading icon fragment: "[1] Employment History", "il Employment
+      // History", "i Employment History" — a token with no letters, a lone
+      // char, or a ≤2-char non-function word before an exact heading is OCR
+      // icon noise, never part of the heading itself.
+      const lead = normalized.match(/^(\S{1,4})\s+/);
+      const junkLead = lead && (/^[^a-zA-Z]+$/.test(lead[1]) || lead[1].length === 1
+        || (lead[1].length === 2 && !/^(?:to|or|of|an|in|on|at|as|by|my|we|no|so|up|is|it|do|be|he|me|us|am|if|go|oh|ma|pa|ad|ed|ex|vs|ok|mr|ms|dr|st)$/i.test(lead[1])));
+      if (junkLead) {
+        const stripped = normalized.slice(lead[0].length);
+        const retry = SECTION_PATTERNS.find(([, pattern]) => pattern.test(stripped));
+        if (retry) key = retry[0];
+      }
+    }
+    // Role/domain-prefixed experience headings ("PRODUCT SPECIALIST/FAS
+    // EXPERIENCE", "TEACHING EXPERIENCE") — the descriptor carries role
+    // vocabulary so a person's name + "Experience" never claims it, and
+    // function-word leads ("of experience") never do either.
+    if (!key && /\sexperience$/i.test(normalized) && !/\bprojects?\b/i.test(normalized)) {
+      const prefix = normalized.replace(/\s+experience$/i, "");
+      if (prefix.length >= 3 && prefix.length <= 45 && !/^(?:of|and|the|with|for|in|my|our|your)\b/i.test(prefix)
+        && (ROLE_WORD_RE.test(prefix) || /\b(?:specialist|professional|teaching|research|industry|clinical|technical|field|leadership|academic|educational|fas|sre|devops|engineering)\b/i.test(prefix))) {
+        key = "experience";
+      }
+    }
+    return key ? { key, normalized } : null;
+  };
+
+  // The column a piped row last fed — weak continuation rows (a bare date or
+  // place line) belong to that column's open entry, not a fixed semantic slot.
+  let lastColumn = 0;
+  let prevWasHeading = false;
+  let prevHeadingKey = "";
+  const routeColumnLine = (line) => {
+    const parts = String(line).split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+    if (parts.length >= 2) {
+      parts.forEach((part, index) => {
+        const colIndex = Math.min(index, columnMap.length - 1);
+        const target = columnMap[colIndex] || columnMap[0];
+        if (part) push(target, part);
+        lastColumn = colIndex;
+      });
+      return;
+    }
+    // Un-piped rows belong to one of the merged columns. Weak continuations —
+    // dates, places and wrapped fragments — stay with the last-fed column (a
+    // date after a job title is the job's dates, not an education record).
+    // Strong signals still pick a column semantically.
+    const eduIndex = columnMap.indexOf("education");
+    const expIndex = columnMap.indexOf("experience");
+    const skillIndex = columnMap.indexOf("skills");
+    const words = line.split(/\s+/).filter(Boolean).length;
+    const degreeish = isDegreeLine(line);
+    const weak = extractDateRange(line) || isPurePlaceLine(line)
+      || /^[A-Z][A-Za-z'.-]+(?:\s+[A-Z][A-Za-z'.-]+)*,\s*[A-Z]{2}/.test(line);
+    if (weak) {
+      // A bare date belongs to the dated-record column (experience or
+      // education) even when a rail heading just claimed the last column.
+      const datedIndex = (extractDateRange(line) || LONE_DATE_POINT_RE.test(line))
+        ? columnMap.findIndex((key) => key === "experience" || key === "education")
+        : -1;
+      push(columnMap[datedIndex >= 0 ? datedIndex : lastColumn], line);
+    } else if (eduIndex >= 0 && (degreeish || INSTITUTION_RE.test(line))) {
+      lastColumn = eduIndex;
+      push(columnMap[eduIndex], line);
+    } else if (expIndex >= 0 && (ACTION_START_RE.test(line) || ROLE_WORD_RE.test(line)
+        || (/\s[-–—/]\s/.test(line) && !/, *[A-Z]{2}\b/.test(line)))) {
+      // "Doordash - Waitor" — an "Org - Role" line routes to experience even
+      // when its role word is garbled, but "School Name - Chicago, IL" stays.
+      lastColumn = expIndex;
+      push(columnMap[expIndex], line);
+    } else if (skillIndex >= 0 && words <= 6) {
+      lastColumn = skillIndex;
+      push(columnMap[skillIndex], line);
+    } else {
+      push(columnMap[lastColumn], line);
+    }
+  };
+
+  // A heading embedded at the start of a content cell: "EDUCATION AND O
+  // Master of Science" — the leading words claim the section and the
+  // remainder is routed by its own signature.
+  const leadingHeading = (part) => {
+    const words = part.split(/\s+/);
+    for (let count = Math.min(5, words.length - 1); count >= 1; count -= 1) {
+      const hit = sectionOf(words.slice(0, count).join(" "));
+      if (hit) {
+        const rest = words.slice(count).join(" ").trim();
+        // The remainder must be heading-boundary content — a title-cased
+        // degree/role ("Master of Science") — never a lowercase sentence
+        // fragment ("in streamlining financial operations").
+        // A single-word canonical with a one-word remainder is almost always
+        // content, not a heading: "Project Management" is a skill cell, not
+        // a projects heading — the skill list it led would be swallowed. The
+        // claim is keyed on the heading word itself, so a decorative prefix
+        // ("* Project Management") does not slip past the check.
+        if (rest && /^[A-Z0-9(]/.test(rest)
+          && (hit.normalized.split(/\s+/).filter(Boolean).length > 1 || rest.split(/\s+/).filter(Boolean).length >= 2)) {
+          return { ...hit, rest };
+        }
+        return null;
+      }
+    }
+    return null;
+  };
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const normalized = normalizeSectionHeading(line);
+    let match = sectionOf(line);
+    let inlineContent = "";
+    let claimed = false;
+
+    // A heading wrapped over two lines ("EDUCATION AND" / "TRAINING").
+    // The first fragment must look heading-shaped itself — all-caps or
+    // connector-ending — so a content line ("Flutter Developer") is never
+    // absorbed into the next line's heading.
+    if (!match && index + 1 < lines.length) {
+      const fragmentish = /^[A-Z0-9 &/()'.,-]{3,}$/.test(normalized)
+        || /\b(?:and|&|of|for|the|de|la|in)$/i.test(normalized);
+      const joined = fragmentish && sectionOf(normalized + " " + normalizeSectionHeading(lines[index + 1]));
+      if (joined && normalized.length <= 40) {
+        match = joined;
+        index += 1;
       }
     }
 
-    if (match) {
-      current = match[0];
-      if (!sections[current]) sections[current] = [];
-      headingLines.push(normalized);
-      if (inlineContent) sections[current].push(inlineContent);
-    } else {
-      if (!sections[current]) sections[current] = [];
-      sections[current].push(line);
+    if (!match) {
+      // Several headings on one row: "EDUCATION | SKILLS".
+      const parts = String(line).split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+      if (parts.length >= 2) {
+        const targets = parts.map((part) => sectionOf(part));
+        if (targets.every(Boolean) && new Set(targets.map((target) => target.key)).size === parts.length) {
+          columnMap = targets.map((target) => target.key);
+          targets.forEach((target) => {
+            if (!sections[target.key]) sections[target.key] = [];
+            headingLines.push(target.normalized);
+          });
+          current = columnMap[0];
+          lastColumn = columnMap.length - 1;
+          prevWasHeading = true;
+          prevHeadingKey = columnMap[columnMap.length - 1];
+          continue;
+        }
+        // A heading sharing its row with another column's content —
+        // "EDUCATION | <work bullet>" in a two-column region — claims its
+        // column while the remaining parts keep their own routing.
+        if (columnMap && targets.some(Boolean) && !targets.every(Boolean)) {
+          parts.forEach((part, partIndex) => {
+            const colIndex = Math.min(partIndex, columnMap.length - 1);
+            let rest = null;
+            let hitKey = null;
+            if (targets[partIndex]) {
+              hitKey = targets[partIndex].key;
+              headingLines.push(targets[partIndex].normalized);
+            } else {
+              const embedded = leadingHeading(part);
+              if (embedded) {
+                hitKey = embedded.key;
+                headingLines.push(embedded.normalized);
+                rest = embedded.rest;
+              }
+            }
+            if (hitKey) {
+              columnMap[colIndex] = hitKey;
+              if (!sections[hitKey]) sections[hitKey] = [];
+              lastColumn = colIndex;
+            }
+            if (rest) {
+              const isExp = !isDegreeLine(rest) && (ACTION_START_RE.test(rest)
+                || (ROLE_WORD_RE.test(rest) && (ORG_WORD_RE.test(rest) || extractDateRange(rest) || extractOpenDate(rest))));
+              const isEdu = !ROLE_WORD_RE.test(rest) && (isDegreeLine(rest) || INSTITUTION_RE.test(rest));
+              const target = isExp && columnMap.includes("experience") ? "experience"
+                : isEdu && columnMap.includes("education") ? "education"
+                : hitKey || columnMap[colIndex] || current;
+              push(target, rest);
+            } else if (!hitKey) {
+              const isExp = !isDegreeLine(part) && (ACTION_START_RE.test(part)
+                || (ROLE_WORD_RE.test(part) && (ORG_WORD_RE.test(part) || extractDateRange(part) || extractOpenDate(part))));
+              const isEdu = !ROLE_WORD_RE.test(part) && (isDegreeLine(part) || INSTITUTION_RE.test(part));
+              const target = isExp && columnMap.includes("experience") ? "experience"
+                : isEdu && columnMap.includes("education") ? "education"
+                : columnMap[colIndex] || current;
+              push(target, part);
+              lastColumn = colIndex;
+            }
+          });
+          current = columnMap[0];
+          prevWasHeading = true;
+          prevHeadingKey = columnMap[columnMap.length - 1];
+          continue;
+        }
+      }
+
+      const delimiter = String(line).match(/^(.{2,54}?)(?:\s*[:：]\s*|\s+[|]\s+|\s+[–—-]\s+)(.+)$/);
+      if (delimiter) {
+        const possible = sectionOf(delimiter[1]);
+        if (possible) {
+          const content = delimiter[2].trim();
+          // A heading word glued to content of the section already open is a
+          // wrapped continuation, not a new heading: "TRAINING | Carnegie
+          // Mellon University" inside Education is the school's line, not a
+          // credentials claim ("TRAINING" is also a certificates alias).
+          const eduContent = current === "education" && (INSTITUTION_RE.test(content) || isDegreeLine(content)
+            // "TRAINING" inside Education is the wrapped tail of "EDUCATION
+            // AND TRAINING" — the content is a school line, not credentials.
+            || /^training$/i.test(delimiter[1].trim()));
+          const expContent = current === "experience" && (ACTION_START_RE.test(content) || (ROLE_WORD_RE.test(content) && !isDegreeLine(content)));
+          if (eduContent || expContent) {
+            push(current, line);
+            prevWasHeading = false;
+            continue;
+          }
+          match = possible;
+          inlineContent = content;
+        }
+      }
     }
-  });
+
+    // "Key Achievements" / "Key Qualifications" are sub-labels inside a job
+    // entry in many layouts — they only start a section at top level.
+    if (match && current === "experience" && /^(key|selected|notable|major|significant|main)\s+(achievements|accomplishments|qualifications|responsibilities|results|contributions|highlights|strengths)\b/i.test(match.normalized || normalized)) {
+      match = null;
+    }
+
+    if (match) {
+      // Adjacent heading lines are column headers, not sequential sections,
+      // when the rows beneath them interleave cells — "Employment History"
+      // and "Skills" each own a column of a two-rail band.
+      if (prevWasHeading && prevHeadingKey && prevHeadingKey !== match.key
+          && lines.slice(index + 1, index + 8).some((ahead) => /\|/.test(ahead) && !new RegExp("^\\s*" + DATE_POINT_RE + "\\s*[-–—]?\\s*\\|", "i").test(ahead))) {
+        columnMap = columnMap && !columnMap.includes(match.key) ? [...columnMap, match.key] : (columnMap || [prevHeadingKey, match.key]);
+        if (!sections[match.key]) sections[match.key] = [];
+        headingLines.push(match.normalized || normalized);
+        if (inlineContent) sections[match.key].push(inlineContent);
+        current = columnMap[0];
+        lastColumn = columnMap.length - 1;
+        prevWasHeading = true;
+        prevHeadingKey = match.key;
+        continue;
+      }
+      columnMap = null;
+      lazyTarget = null;
+      current = match.key;
+      if (!sections[current]) sections[current] = [];
+      headingLines.push(match.normalized || normalized);
+      if (inlineContent) sections[current].push(inlineContent);
+      claimed = true;
+      prevWasHeading = true;
+      prevHeadingKey = match.key;
+    } else if (columnMap && current !== "header") {
+      routeColumnLine(line);
+    } else if (current !== "header" && /\|/.test(line)
+      && !new RegExp("^\\s*" + DATE_POINT_RE + "\\s*[-–—]?\\s*\\|", "i").test(line)) {
+      // Interleaved columns without a declared heading row: route each
+      // pipe-segment by its own signature — role/action parts signal
+      // experience, degree/institution parts signal education. Lines whose
+      // first segment is a date point or full range ("2011 - 2015 | Role",
+      // "2015 | Program") are date-anchored entries, not column merges —
+      // entry parsing owns them whole.
+      const parts = String(line).split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+      if (parts.length >= 2 && (extractDateRange(parts[0]) || LONE_DATE_POINT_RE.test(parts[0]))) {
+        lazyTarget = current;
+        push(current, line);
+      } else if (parts.length >= 2) {
+        // The left cell may be a heading row with content glued on:
+        // "EDUCATION AND O Master of Science | Electrical Engineering | 2015".
+        const embedded = leadingHeading(parts[0]);
+        if (embedded) {
+          current = embedded.key;
+          if (!sections[current]) sections[current] = [];
+          headingLines.push(embedded.normalized);
+          push(current, embedded.rest);
+          parts.slice(1).forEach((part) => push(current, part));
+          lazyTarget = current;
+          claimed = true;
+          prevHeadingKey = embedded.key;
+        } else {
+        const targets = parts.map((part, partIndex) => {
+          if (partIndex === 0) return current;
+          if (ACTION_START_RE.test(part) || (ROLE_WORD_RE.test(part) && !isDegreeLine(part))) {
+            return "experience";
+          }
+          if (!ROLE_WORD_RE.test(part) && (isDegreeLine(part) || INSTITUTION_RE.test(part))) {
+            return "education";
+          }
+          if (current !== "education" && extractDateRange(part)) {
+            return "experience";
+          }
+          return current;
+        });
+        // A place/date rail segment ("Gainesville, TX") belongs to the column
+        // its right-side content was routed to, not to whatever came before.
+        if ((isPurePlaceLine(parts[0]) || extractDateRange(parts[0])) && targets.some((target) => target !== current)) {
+          targets[0] = targets.find((target) => target !== current);
+        }
+        parts.forEach((part, partIndex) => {
+          if (targets[partIndex] !== "header") push(targets[partIndex], part);
+        });
+        lazyTarget = targets[targets.length - 1];
+        }
+      } else {
+        lazyTarget = current;
+        push(current, line);
+      }
+    } else {
+      // An un-piped line inside a lazy column region continues the column
+      // the right-most routed part went to ("Seattle, WA • 05/2021 - 03/2022"
+      // after "High School Diploma | Hilton Worldwide - Waitress").
+      push(lazyTarget || current, line);
+    }
+    if (!claimed) {
+      prevWasHeading = false;
+      prevHeadingKey = "";
+    } else {
+      prevWasHeading = true;
+    }
+  }
   return { sections, headingLines };
 }
 
@@ -269,6 +690,150 @@ export function extractDateRange(line) {
   const match = String(line || "").match(DATE_RANGE_RE);
   if (!match) return null;
   return { start: match[1].trim(), end: match[2].trim(), text: match[0] };
+}
+
+// "Since Feb'11 with Acme" — an open-ended single date is a range to present.
+const SINCE_DATE_RE = new RegExp("(?:^|\\b)(?:since|from)\\s+(" + DATE_POINT_RE + ")(?!\\s*(?:-|–|—|to\\b))", "i");
+export function extractOpenDate(line) {
+  const match = String(line || "").match(SINCE_DATE_RE);
+  if (!match) return null;
+  return { start: match[1].trim(), end: "Present", text: match[0] };
+}
+
+// Column/rail layouts frequently split a date range across two or three
+// physical lines: "2017-04" / "React Developer" / "- present", or
+// "2017-06 - | Role" / "2019-07 | Company". Re-join them so entry parsing sees
+// one date plus the surviving content lines.
+export function joinSplitDateLines(lines, kind) {
+  const lone = new RegExp("^\\s*(" + DATE_POINT_RE + ")\\s*[-–—]?\\s*\\|?\\s*$", "i");
+  const trailingEnd = new RegExp("^\\s*[-–—]\\s*\\|?\\s*(" + DATE_POINT_RE + ")\\b(.*)$", "i");
+  const headRange = new RegExp("^\\s*(" + DATE_POINT_RE + ")\\s*[-–—]\\s*\\|\\s*(.+)$", "i");
+  const tailPoint = new RegExp("^\\s*(" + DATE_POINT_RE + ")\\s*\\|\\s*(.+)$", "i");
+  const output = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    const next = lines[index + 1];
+    const after = lines[index + 2];
+    if (next) {
+      // "2017-06 - | Airline Pilot" + "2019-07 | jetBlue Airways"
+      const head = line.match(headRange);
+      const tail = next && next.match(tailPoint);
+      if (head && tail && !extractDateRange(head[2])) {
+        output.push(head[1].trim() + " - " + tail[1].trim());
+        output.push(head[2].trim());
+        output.push(tail[2].trim());
+        index += 1;
+        continue;
+      }
+      // "2017-04" / "React Developer" / "- present"  (three-line split).
+      // The trailing dash is often stripped as a bullet — a bare end point
+      // also closes the range when a content line sits between the parts.
+      const loneStart = line.match(lone);
+      const dashLedEnd = after && after.match(trailingEnd);
+      const bareEnd = dashLedEnd || (after && LONE_DATE_POINT_RE.test(after) ? [null, after.trim(), ""] : null);
+      // A bare (non-dash) end must be chronological — "2015 / Program / 2013"
+      // is two separate year-stamped records, not a backwards range.
+      const yearOf = (point) => {
+        const found = String(point || "").match(/(19|20)\d{2}/);
+        return found ? Number(found[0]) : null;
+      };
+      const chronoOk = Boolean(dashLedEnd)
+        || !yearOf(bareEnd && bareEnd[1])
+        || !yearOf(loneStart && loneStart[1])
+        || yearOf(bareEnd[1]) >= yearOf(loneStart[1]);
+      const midIsTitle = kind ? isLikelyEntryTitle(next, kind) : (!extractDateRange(next) && !LONE_DATE_POINT_RE.test(next));
+      if (loneStart && bareEnd && midIsTitle && chronoOk) {
+        output.push(loneStart[1].trim() + " - " + bareEnd[1].trim());
+        output.push(next);
+        if (bareEnd[2].trim()) output.push(bareEnd[2].trim());
+        index += 2;
+        continue;
+      }
+      // "2013-06" / "- 2016-07"  (two-line split; bare "present" also closes
+      // a rail range, but a bare year alone is left untouched).
+      const end = next && (next.match(trailingEnd) || (/^(?:present|current|now)$/i.test(next.trim()) ? [null, next.trim(), ""] : null));
+      if (loneStart && end) {
+        output.push(loneStart[1].trim() + " - " + end[1].trim());
+        if (end[2].trim()) output.push(end[2].trim());
+        index += 1;
+        continue;
+      }
+    }
+    output.push(line);
+  }
+  return output;
+}
+
+// "City, ST", "City ST", "City, Country" tails on company/school lines are the
+// entry's location, not part of the organization name. Never split a name
+// that grammatically continues into the place ("University of Tampa, FL").
+const TRAILING_STATE_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3}?)\s*,?\s*([A-Z]{2})$/;
+const TRAILING_COUNTRY_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3}?)\s*,\s*([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})$/;
+// Institution words only block a place that IS the word ("University, IL") —
+// "College Park, MD" is a real city. Corporate suffixes block anywhere in the
+// name ("U.A.E Exchange Co L.L.C, U.A.E." is a company, not a place).
+const PLACE_BLOCK_SINGLE = /^(airport|university|college|school|institute|academy|center|centre|building|tower|plaza|suite|floor|hospital|clinic|church|temple|mosque|library|museum|stadium|arena|station|terminal|harbor|port)$/i;
+const PLACE_BLOCK_ANY = /\b(inc|llc|llp|ltd|plc|pty|gmbh|sarl|co|l\.l\.[cp]|l\.t\.d|corporation|company|enterprises?|holdings?|partners?|associates?|industries|technologies|solutions|systems|services|consulting|labs|studios|ventures?|capital|global|international|worldwide|brothers|sons|group|works|media|networks?|communications|trading|logistics|motors?|pharma(?:ceuticals?)?|airlines?|airways?|hotels?|resorts?|insurance|realty|properties|construction|manufacturing|software|digital|creative|designs?|engineering|analytics|intelligence|robotics|security|financial|exchange|bank(?:ing)?|bancorp|corp\.?|incorporate[ds]?)\b/i;
+const isBlockedPlace = (text) => PLACE_BLOCK_SINGLE.test(String(text || "").trim()) || PLACE_BLOCK_ANY.test(text);
+// Corporate vocabulary that marks an organization name — used to keep the
+// "name" half of a "name + description" line ("United Bank Limited with…").
+const ORG_WORD_RE = /\b(inc|llc|llp|ltd|plc|pty|gmbh|sarl|co\.?|l\.l\.[cp]|corporations?|compan(?:y|ies)|enterprises?|holdings?|groups?|industries|technologies|systems|solutions|services|labs?|studios?|partners?|associates?|consulting|consultants|global|international|worldwide|ventures?|capital|bank(?:ing)?|bancorp|corp\b|financial|exchange|trading|logistics|motors?|foods?|pharma(?:ceuticals?)?|airlines?|airways?|hotels?|resorts?|media|networks?|communications|health(?:care)?|energy|insurance|realty|properties|construction|manufacturing|software|digital|creative|designs?|engineering|analytics|intelligence|robotics|security|foundation|institute|university|college|academy|school|hospital|clinic|center|centre|authority|agency|bureau|department|ministry|commission|council|federal|national|state|city|county|municipal)\b/i;
+export function extractTrailingLocation(text) {
+  const value = String(text || "").trim().replace(/[\s,/|•·-]+$/g, "");
+  if (!value) return { text: "", location: "" };
+  let match = value.match(TRAILING_STATE_RE);
+  if (!match) {
+    match = value.match(TRAILING_COUNTRY_RE);
+    if (match && !COUNTRY_RE.test(match[3].trim())) match = null;
+  }
+  if (!match) return { text: value, location: "" };
+  const remainder = match[1].trim();
+  // Whole function words only — "Knewton"/"Amazon" end with "on" but aren't
+  // a name that grammatically continues into the trailing place.
+  if (!remainder || /(?:^|[\s-])(?:of|for|the|at|in|on|de|di|and|&|to)$/i.test(remainder)) return { text: value, location: "" };
+  const city = match[2].replace(/\s+/g, " ").trim();
+  const region = match[3].trim();
+  if (isBlockedPlace(city) || city.length < 2) return { text: value, location: "" };
+  return { text: remainder.replace(/[\s,/|•·-]+$/g, ""), location: city + ", " + region };
+}
+
+// A whole line that is only a place: "New York, NY", "Chicago IL", "Karachi, Pakistan".
+const COUNTRY_RE = /^(?:Pakistan|India|U\.?A\.?E\.?|United (?:States|Kingdom|Arab Emirates)|U\.?S\.?A\.?|U\.?K\.?|Canada|Australia|Germany|France|Spain|Italy|Netherlands|Belgium|Switzerland|Austria|Sweden|Norway|Denmark|Finland|Ireland|Portugal|Greece|Poland|Czechia|Czech Republic|Slovakia|Hungary|Romania|Bulgaria|Croatia|Serbia|Ukraine|Russia|Turkey|Egypt|Morocco|Tunisia|Algeria|Nigeria|Kenya|Ghana|Ethiopia|South Africa|Israel|Jordan|Lebanon|Saudi Arabia|Saudi|Qatar|Kuwait|Bahrain|Oman|Iraq|Iran|Afghanistan|Bangladesh|Sri Lanka|Nepal|Malaysia|Singapore|Indonesia|Philippines|Vietnam|Thailand|Myanmar|Cambodia|Laos|China|Japan|Korea|South Korea|Hong Kong|Taiwan|Mongolia|Kazakhstan|Uzbekistan|Azerbaijan|Georgia|Armenia|Mexico|Brazil|Argentina|Chile|Colombia|Peru|Venezuela|Ecuador|Bolivia|Paraguay|Uruguay|Costa Rica|Panama|Guatemala|Honduras|El Salvador|Nicaragua|Cuba|Jamaica|Dominican Republic|Puerto Rico|New Zealand|Fiji)$/i;
+const US_STATE_RE = /^(?:Alabama|Alaska|Arizona|Arkansas|California|Colorado|Connecticut|Delaware|Florida|Georgia|Hawaii|Idaho|Illinois|Indiana|Iowa|Kansas|Kentucky|Louisiana|Maine|Maryland|Massachusetts|Michigan|Minnesota|Mississippi|Missouri|Montana|Nebraska|Nevada|New Hampshire|New Jersey|New Mexico|New York|North Carolina|North Dakota|Ohio|Oklahoma|Oregon|Pennsylvania|Rhode Island|South Carolina|South Dakota|Tennessee|Texas|Utah|Vermont|Virginia|Washington|West Virginia|Wisconsin|Wyoming|District of Columbia)$/i;
+export function isPurePlaceLine(line) {
+  const value = String(line || "").replace(/[«»®©™‹›]/g, " ").replace(/\s+/g, " ").trim();
+  if (!value || value.length > 46) return false;
+  // Corporate vocabulary blocks the "city" slot — "First Horizon Bank, MS" is
+  // an employer with its state, never a place (same rule as the country tail).
+  const cityState = value.match(/^([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})\s*,\s*[A-Z]{2}$/);
+  if (cityState && !isBlockedPlace(cityState[1])) return true;
+  const cityStBare = value.match(/^([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,2})\s+[A-Z]{2}$/);
+  if (cityStBare && !isBlockedPlace(cityStBare[1])) return true;
+  if (US_STATE_RE.test(value.replace(/,$/, ""))) return true;
+  // Territories and districts also read as bare place lines.
+  if (/^(american samoa|guam|u\.?s\.?\s*virgin islands|virgin islands|northern mariana islands|district of columbia|washington d\.?c\.?)$/i.test(value.replace(/,$/, ""))) return true;
+  const country = value.match(/^([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})\s*,\s*(.+)$/);
+  // "U.A.E Exchange Co L.L.C, U.A.E." is a company with its country — the
+  // "city" slot carrying corporate vocabulary is not a place.
+  if (country && COUNTRY_RE.test(country[2].trim()) && !isBlockedPlace(country[1])) return true;
+  return false;
+}
+
+// Lines like "BravDev Technologies, Remote" / "hybrid" carry the work mode.
+const WORK_MODE_RE = /^(.*?)[\s,/|•·-]*?(remote|hybrid|on[- ]site|on\s*site|freelance|contract|part[- ]time|full[- ]time)\s*$/i;
+export function extractWorkMode(text) {
+  const value = String(text || "").trim();
+  const match = value.match(WORK_MODE_RE);
+  if (!match || !match[1].trim()) return { text: value, mode: "" };
+  return { text: match[1].trim().replace(/[\s,/|•·-]+$/g, ""), mode: match[2].replace(/\s+/g, "-") };
+}
+
+// A bare "2015 | Airline Career Pilot Program" attaches a lone year to content.
+const YEAR_PIPE_RE = new RegExp("^\\s*((?:19|20)\\d{2}x*)\\s*\\|\\s*(.+)$", "i");
+export function splitYearPrefix(line) {
+  const match = String(line || "").match(YEAR_PIPE_RE);
+  if (!match) return null;
+  return { year: match[1].trim(), rest: match[2].trim() };
 }
 
 export function extractLabeledValue(source, labels) {
@@ -298,27 +863,103 @@ export function splitOutsideParentheses(value, separators = /[,;|•·•]+/) {
   return output;
 }
 
-export function extractSkillItems(lines) {
-  const categoryPrefix = /^(?:programming languages?|languages?|frameworks?|libraries|tools?|platforms?|databases?|cloud|technologies|technical skills|soft skills|core competencies|methodologies|other skills?|core|back\s*end|front\s*end|full\s*stack|backend & data|frontend & design|data|delivery|devops|mobile|web|general|additional|also|extras?|other|strengths|specialties|specialities)\s*[:：-]\s*/i;
-  const items = [];
+// Human languages are never skills — a skills-section cell that is only a
+// language name (optionally with a proficiency level or rating) is routed to
+// the Languages section instead. Technical skills are untouched: "Python",
+// "Java", "C++" are not in the language set and stay in Skills.
+const LANGUAGE_NAMES = "(?:english|urdu|hindi|french|german|spanish|arabic|chinese|mandarin|cantonese|japanese|korean|russian|portuguese|italian|dutch|turkish|persian|farsi|bengali|punjabi|tamil|telugu|marathi|gujarati|kannada|malayalam|sindhi|pashto|balochi|saraiki|swahili|vietnamese|thai|indonesian|malay|tagalog|filipino|polish|ukrainian|czech|slovak|hungarian|romanian|bulgarian|greek|hebrew|swedish|norwegian|danish|finnish|icelandic|irish|welsh|catalan|basque|galician|serbian|croatian|bosnian|albanian|macedonian|slovenian|estonian|latvian|lithuanian|georgian|armenian|azerbaijani|kazakh|uzbek|turkmen|kyrgyz|tajik|mongolian|nepali|sinhala|sinhalese|burmese|khmer|lao|laotian|amharic|somali|yoruba|igbo|hausa|zulu|xhosa|afrikaans|twi|oromo|tigrinya|kurdish|dari|odia|assamese|maithili|haitian creole|creole)";
+const LANGUAGE_PROFICIENCY = "(?:native(?:\\s*speaker)?|mother\\s*tongue|bilingual|fluent(?:\\s*speaker)?|professional(?:\\s*working)?(?:\\s*proficiency)?|full\\s*professional|intermediate|upper[-\\s]*intermediate|lower[-\\s]*intermediate|advanced|basic|elementary|beginner|conversational|limited\\s*working|proficient|working\\s*proficiency|spoken|written|good|fair|excellent|cefr\\s*[a-c][12]|[a-c][12]|ilr\\s*\\d+|level\\s*\\d+|\\d+\\s*/\\s*\\d+|[●○◯★☆]{2,})";
+// "English", "Urdu — Fluent", "German (B2)", "French: Professional",
+// "English & Urdu" — the whole item is language names plus at most a level.
+const LANGUAGE_ENTRY_RE = new RegExp(
+  "^(?:" + LANGUAGE_NAMES + ")(?:\\s*(?:,|&|and|/)\\s*(?:" + LANGUAGE_NAMES + "))*"
+  + "(?:\\s*language)?"
+  + "(?:\\s*[-–—:/|·•]\\s*\\(?\\s*" + LANGUAGE_PROFICIENCY + "\\)?\\s*|\\s+\\(?\\s*" + LANGUAGE_PROFICIENCY + "\\)?\\s*|\\s+[●○◯★☆]{2,})?$",
+  "i"
+);
+export function isLanguageEntry(value) {
+  const clean = String(value || "").trim();
+  return clean.length > 1 && LANGUAGE_ENTRY_RE.test(clean);
+}
+
+function collectSkillItems(lines) {
+  const categoryPrefix = /^(?:programming languages?|languages?|frameworks?|libraries|tools?|platforms?|databases?|cloud|technologies|technical skills|soft skills|hard skills|core competencies|methodologies|other skills?|core|back\s*end|front\s*end|full\s*stack|backend & data|frontend & design|data|delivery|devops|mobile|web|general|additional|also|extras?|other|strengths|specialties|specialities)\s*[:：-]\s*/i;
+  // A lone group label ("Languages", "Tools") carries no skill itself.
+  const groupLabel = /^(?:programming languages?|programming|languages?|frameworks?|libraries|tools?|platforms?|databases?|cloud|technologies|technical skills|soft skills|hard skills|core competencies|methodologies|other skills?|core|back\s*end|front\s*end|full\s*stack|data|devops|mobile|web|general|extras?|other|strengths|specialties|specialities|skills?|competencies|expertise|areas of expertise|professional|technical)\s*[:：-]?\s*$/i;
+  // Competency sentences are prose, not skill tokens.
+  const prose = /^(?:awareness|knowledge|experience|hands[- ]on|proven|fluent|native|intermediate|elementary|conversational|bilingual|basic|strong|ability|skilled|proficient|expertise|familiar|working knowledge|in[- ]depth|extensive|solid|excellent|good|deep|advanced|comprehensive|thorough|developed|demonstrated|proactively|liaising|sharing)\b/i;
+  // Join lines whose parentheses were left open by a wrapped bullet:
+  // "React fundamentals (JSX." + "Virtual DOM, Native, Node js)".
+  const joined = [];
   (lines || []).forEach((line) => {
-    const value = String(line || "").replace(categoryPrefix, "").trim();
+    const value = String(line || "").trim();
+    if (joined.length) {
+      const prev = joined[joined.length - 1];
+      const opens = (prev.match(/\(/g) || []).length;
+      const closes = (prev.match(/\)/g) || []).length;
+      if (opens > closes) {
+        joined[joined.length - 1] = prev + " " + value;
+        return;
+      }
+    }
+    joined.push(value);
+  });
+  const items = [];
+  joined.forEach((line) => {
+    if (groupLabel.test(line)) return;
+    const value = line.replace(categoryPrefix, "").trim();
     splitOutsideParentheses(value).forEach((item) => {
-      const clean = item.replace(/^[•●▪◦‣*·\-–—]+\s*/, "").trim();
+      const clean = item.replace(/^[•●▪◦‣*·\-–—~»›▸‹.'‘’“”"«»[\]{_]+\s*/, "")
+        .replace(/\s+[\d©®™*•●○◯★☆◦‣_]+$/, "").trim();
+      const words = clean.split(/\s+/).filter(Boolean).length;
+      // Pronoun-led or period-terminated multi-word items are sentences, not
+      // skill tokens ("We believe in continuous learning and growth.").
+      const sentence = /^(?:we|i|our|the|this|these|my|they|he|she|it)\s/i.test(clean) || (words >= 4 && /[.!?]$/.test(clean));
+      if (!clean || words > 8 || prose.test(clean) || sentence) return;
+      // Rating glyphs/bars without letters: "00000", "●●●○○", "★★★★".
+      if (!/[a-zA-Z]/.test(clean)) return;
+      // A "|" surviving inside an item came from an unbalanced bracket
+      // swallowing later cells — junk-glued text, not a skill.
+      if (/\|/.test(clean)) return;
+      // OCR'd section content that leaked under a skills heading: date ranges,
+      // job/compound separators, place names, institution lines, fragment
+      // leads and action-verb sentences are never skill tokens.
+      if (DATE_RANGE_RE.test(clean) || /\d{1,2}\/\d{4}|\b(?:19|20)\d{2}\b/.test(clean)) return;
+      if (/^(?:and|or|for|to|in|of|at|by|with)\s/i.test(clean)) return;
+      if (/^[a-z]{3,}ed\b/.test(clean)) return;
+      if (/\b(?:university|college|institute|school|academy|inc\.?|llc|corp\.?|company|ltd\.?|technologies)\b/i.test(clean)) return;
+      if (isPurePlaceLine(clean)) return;
+      if (SECTION_PATTERNS.some(([, pattern]) => pattern.test(clean))) return;
       if ((clean.length > 1 || /^(c|r)$/i.test(clean)) && clean.length < 72 && !/^skills?$/i.test(clean)) items.push(clean);
     });
   });
-  return Array.from(new Map(items.map((item) => [item.toLowerCase(), item])).values()).slice(0, 60);
+  return items;
+}
+
+function dedupeItems(items) {
+  return Array.from(new Map((items || []).map((item) => [item.toLowerCase(), item])).values());
+}
+
+export function extractSkillItems(lines) {
+  // Human languages are never skills — cells like "Urdu — Fluent" are routed
+  // to Languages; "Languages: Python, Java" still means programming skills.
+  return dedupeItems(collectSkillItems(lines).filter((item) => !isLanguageEntry(item))).slice(0, 60);
+}
+
+// Language-shaped cells found under a skills heading are recovered so they
+// can be merged into the Languages section instead of silently dropped.
+export function extractSkillLanguageItems(lines) {
+  return dedupeItems(collectSkillItems(lines).filter(isLanguageEntry)).slice(0, 12);
 }
 
 function parseSimpleList(lines, splitInline = false, limit = 30) {
   const output = [];
   (lines || []).forEach((rawLine) => {
-    const line = String(rawLine || "").replace(/^[•●▪◦‣*·\-–—]+\s*/, "").trim();
+    const line = String(rawLine || "").replace(/^[•●▪◦‣*·\-–—~»›▸‹]+\s*/, "").trim();
     if (!line) return;
     const parts = splitInline ? splitOutsideParentheses(line, /[,;|•·]+/) : [line];
     parts.forEach((part) => {
-      const clean = part.trim().replace(/^[•●▪◦‣*·\-–—]+\s*/, "");
+      const clean = part.trim().replace(/^[•●▪◦‣*·\-–—~»›▸‹]+\s*/, "");
       if (clean && !output.some((item) => item.toLowerCase() === clean.toLowerCase())) output.push(clean);
     });
   });
@@ -328,27 +969,93 @@ function parseSimpleList(lines, splitInline = false, limit = 30) {
 function isLikelyEntryTitle(line, kind) {
   const value = String(line || "").replace(/^[•●▪◦‣*·]\s*/, "").trim();
   if (value.length < 3 || value.length > 115 || ACTION_START_RE.test(value)) return false;
-  if (/[.!?]$/.test(value) || /@|https?:\/\//i.test(value)) return false;
+  // Degree abbreviations legitimately end with periods ("M.S.", "Ph.D.").
+  if (/[.!?]$/.test(value) && !(kind === "education" && isDegreeLine(value))) return false;
+  if (/@|https?:\/\//i.test(value)) return false;
   if (extractDateRange(value)) return false;
-  if (kind === "education") return DEGREE_RE.test(value) || (INSTITUTION_RE.test(value) && value.length < 95);
+  if (kind === "education") {
+    if (/\bm\.?s\.?\s+(office|word|excel|powerpoint|outlook|project|visio|access|sql|teams?|paint|dos|windows)\b/i.test(value)) return false;
+    return isDegreeLine(value) || (INSTITUTION_RE.test(value) && value.length < 95);
+  }
   if (kind === "project") {
     const words = value.split(/\s+/).filter(Boolean).length;
     if (words > 9 || /[,;:]$/.test(value)) return false;
-    if (/^(?:built|developed|created|designed|implemented|used|using|mobile app live|flutter\/firebase app|saas that|live real estate website|ai-tools marketplace with)\b/i.test(value)) return false;
+    // "CLIENT" — a lone all-caps label, not a project name.
+    if (/^[A-Z]{4,}$/.test(value)) return false;
+    // "Cobertura. Junit" — a mid-sentence fragment is not a name.
+    if (/\.\s+[A-Z]/.test(value)) return false;
+    // "TATA CONSULTANCY SERVICES City, STATE" — an org+place line is the
+    // project's employer rail, not its name.
+    if (/,\s*(?:[A-Z]{2}|STATE|ST|CITY|COUNTRY)\s*$/i.test(value)) return false;
+    // "CLIENT: Cognizant Technology Solutions" — a field label prefixing an
+    // employer or stack is project metadata, not a name.
+    if (/^(?:client|company|employer|organization|organisation|technolog(?:y|ies)|tech\s*stack|stack|tools?|role|duration|team|environment)\s*[:：]/i.test(value)) return false;
+    // A wrapped description line is not a name — real project names start
+    // with a capital or digit and never with a past-tense work verb.
+    if (/^[a-z(]/.test(value)) return false;
+    if (/^(?:built|developed|created|designed|implemented|used|using|incorporated|utilized|adopted|leveraged|employed|delivered|worked|helped|assisted|led|managed|collaborated|mobile app live|flutter\/firebase app|saas that|live real estate website|ai-tools marketplace with)\b/i.test(value)) return false;
     if (/\b(?:that publishes|live on google play|with ai mood|with admin|end-to-end|meta review pending|contributed; in development|github|google play|app store|tmdb apis?|spotify apis?|youtube apis?)\b/i.test(value)) return false;
     return value.length <= 100 && !/^https?:\/\//i.test(value);
   }
+  const words = value.split(/\s+/).filter(Boolean).length;
+  // "Department Of Defense - Adjunct Faculty, School of X" — an org-role
+  // record header can legitimately exceed the word cap. A short
+  // capitalized left segment plus role vocabulary on the right still
+  // makes it a title; a duty led by a verb or containing scale numbers
+  // ("Led 15+ engineers - building…") does not.
+  const sepMatch = value.match(/\s+[-–—|]\s+/);
+  if (words > 9 && sepMatch && sepMatch.index > 0) {
+    const left = value.slice(0, sepMatch.index);
+    const right = value.slice(sepMatch.index + sepMatch[0].length);
+    const leftOk = left.split(/\s+/).length <= 8 && /^[A-Z]/.test(left)
+      && !ACTION_START_RE.test(left) && !THIRD_PERSON_START_RE.test(left)
+      && !isPurePlaceLine(left) && !extractDateRange(left) && !/\d{2,}/.test(left);
+    const rightRole = ROLE_WORD_RE.test(right.split(/\s+/).slice(0, 5).join(" "));
+    if (leftOk && (ROLE_WORD_RE.test(left) || rightRole)) return true;
+  }
+  // Job titles are short and capitalized. A "title" longer than ~9 words,
+  // ending on a function word, or starting lowercase ("rocessed sales…" —
+  // an OCR-clipped bullet) is a wrapped responsibility, not a new entry.
+  // "as per" / "as part of" phrasing marks a duty description, not a role.
+  if (words > 9 || /^[a-z]/.test(value) || /\b(?:and|or|of|the|to|in|for|with|under|on|at|as|by|are|is)\.?$/i.test(value)
+    || /\bas\s+(?:per\b|part\s+of\b|a\s+part\s+of\b)/i.test(value)) return false;
+  // A long "title" containing a preposition+article run or a duty-gerund pair
+  // is a responsibility sentence ("Perform operational support and analysis
+  // for an assigned area", "Seek new work by marketing and giving
+  // presentations"), not a job title.
+  if (words >= 7 && /\b(?:and|or|with|for|by|to|in|of|as|at)\s+(?:a|an|the|their|our|your|its|his|her)\b|\band\s+(?:giving|doing|making|taking|using|driving|working|leading|managing|building|creating)\b/i.test(value)) return false;
+  // "Management Software (EPDMS)" — a named tool with an acronym tail and
+  // no role vocabulary is skills-list content, not a job title ("product"
+  // alone does not rescue it — that word also names software).
+  if (/\([A-Za-z.]{2,}\)\s*$/.test(value) && !ROLE_WORD_RE.test(value.replace(/\bproducts?\b/gi, ""))) return false;
   return ROLE_WORD_RE.test(value) || /\s+at\s+/i.test(value) || /\s+\|\s+/.test(value);
 }
 
 function splitRoleAndOrganization(value) {
-  const text = String(value || "").trim().replace(/[|·•]+$/g, "").trim();
-  const explicitParts = text.split(/\s+[|·•]\s+|\s+[–—-]\s+/).map((part) => part.trim()).filter(Boolean);
-  if (explicitParts.length >= 2) return { title: explicitParts[0], organization: explicitParts[1], extras: explicitParts.slice(2) };
+  const text = String(value || "").trim().replace(/^[|·•–—\s]+|[|·•–—,/\s]+$/g, "").trim();
+  // "Los Angeles, CA // Director of Data Science" — rail layouts join the
+  // location and the role with a double slash; the place is not the title.
+  const slashParts = text.split(/\s*\/\/\s*/).map((part) => part.trim()).filter(Boolean);
+  if (slashParts.length === 2 && (isPurePlaceLine(slashParts[0]) || isPurePlaceLine(slashParts[1]))) {
+    const place = isPurePlaceLine(slashParts[0]) ? slashParts[0] : slashParts[1];
+    const rest = slashParts[0] === place ? slashParts[1] : slashParts[0];
+    return { title: rest, organization: place, extras: [] };
+  }
+  const explicitParts = text.split(/\s+[|·•/]\s+|\s+[–—-]\s+/).map((part) => part.trim()).filter(Boolean);
+  // A dash-separated pair of role words is one compound title
+  // ("Airline Pilot - First Officer"), not "Role - Company".
+  if (explicitParts.length >= 2 && !(explicitParts.length === 2 && ROLE_WORD_RE.test(explicitParts[0]) && ROLE_WORD_RE.test(explicitParts[1]))) {
+    return { title: explicitParts[0], organization: explicitParts[1], extras: explicitParts.slice(2) };
+  }
   const spacedParts = text.split(/\s{2,}/).map((part) => part.trim()).filter(Boolean);
   if (spacedParts.length >= 2) return { title: spacedParts[0], organization: spacedParts[1], extras: spacedParts.slice(2) };
+  // "Acme Corp, Karachi as Senior QA Manager" — company first, role after "as".
+  // "with Info System, Bangalore as Senior QA Manager" drops the preposition.
+  const stripPrep = (org) => String(org || "").replace(/^(?:with|at|for|of|in|from|since|commenced\s+career\s+(?:from\s+)?|the)\s+/i, "").trim();
+  const asMatch = text.match(/^(.+?)\s+as\s+(.+)$/i);
+  if (asMatch && ROLE_WORD_RE.test(asMatch[2])) return { title: asMatch[2].trim(), organization: stripPrep(asMatch[1]), extras: [] };
   const atMatch = text.match(/^(.+?)\s+at\s+(.+)$/i);
-  if (atMatch) return { title: atMatch[1].trim(), organization: atMatch[2].trim(), extras: [] };
+  if (atMatch) return { title: atMatch[1].trim(), organization: stripPrep(atMatch[2]), extras: [] };
   const commaParts = text.split(/,\s*/).map((part) => part.trim()).filter(Boolean);
   if (commaParts.length >= 2 && ROLE_WORD_RE.test(commaParts[0])) {
     return { title: commaParts[0], organization: commaParts.slice(1).join(", "), extras: [] };
@@ -357,7 +1064,10 @@ function splitRoleAndOrganization(value) {
 }
 
 function parseEntryBlocks(lines, kind) {
-  const clean = (lines || []).map((line) => String(line || "").trim()).filter(Boolean);
+  const clean = joinSplitDateLines(
+    (lines || []).map((line) => String(line || "").trim()).filter(Boolean),
+    kind
+  );
   if (!clean.length) return [];
   const groups = [];
   let current = [];
@@ -369,9 +1079,74 @@ function parseEntryBlocks(lines, kind) {
     current = [];
   };
 
-  clean.forEach((line) => {
-    const date = extractDateRange(line);
-    const withoutDate = date ? line.replace(DATE_RANGE_RE, " ").replace(/[·•]+/g, " ").replace(/\s+/g, " ").replace(/[|\s]+$/g, "").trim() : line;
+  clean.forEach((rawLine, lineIndex) => {
+    // Rail bleed: a wrapped section heading donates its second word to the
+    // next line — "EDUCATION AND | Master…" then "TRAINING | Carnegie
+    // Mellon University". The leading heading word + pipe is not content.
+    let line = String(rawLine || "").replace(/^(?:education|training|employment|experience|work history|skills?|certifications?|summary|profile|qualifications?|history|expertise|awards?|achievements?|interests?|hobbies|activities|projects?|objective)\s*\|\s*/i, "").trim();
+    if (!line) return;
+    // A wrapped employer name: "…Manager at Southern" + "Bancorp, MS" on the
+    // next line is one org name split by the column width — rejoin it.
+    if (/\b(?:at|with|for|in)\s+[A-Z][A-Za-z'.&-]+\s*$/.test(line) && lineIndex + 1 < clean.length) {
+      const cont = String(clean[lineIndex + 1]).match(/^([A-Z][A-Za-z'.&-]+(?:\s+[A-Z][A-Za-z'.&-]+){0,2})\s*,\s*([A-Z]{2})\b/);
+      if (cont && ORG_WORD_RE.test(cont[1])) {
+        line = line + " " + cont[1] + ", " + cont[2];
+        clean[lineIndex + 1] = String(clean[lineIndex + 1]).slice(cont[0].length).replace(/^[\s|,]+/, "");
+      }
+    }
+    // "2015 | Airline Career Pilot Program" — a lone year pinned to content.
+    const yearPipe = splitYearPrefix(line);
+    if (yearPipe && !extractDateRange(line)) {
+      if (current.length && hasDate()) flush();
+      current.push({ type: "date", start: kind === "education" ? "" : yearPipe.year, end: kind === "education" ? yearPipe.year : "" });
+      current.push(yearPipe.rest);
+      return;
+    }
+    // "Top Producer of the Month- April 2016" — a title-shaped line ending in
+    // a lone date point inside an open dated group is a dated note (award,
+    // milestone), not a new record: entries anchor on ranges or free dates.
+    const tailDate = line.match(new RegExp("[-–—|,]?\\s*(" + DATE_POINT_RE + ")\\s*$", "i"));
+    if (tailDate && !extractDateRange(line)) {
+      const rest = line.slice(0, line.length - tailDate[0].length).replace(/[-–—|,\s]+$/, "").trim();
+      if (rest && isLikelyEntryTitle(rest, kind)) {
+        // An institution-first group ("FAIRFIELD UNIVERSITY" with no degree
+        // yet) completes on the next degree line — don't split it apart.
+        const eduCompletes = kind === "education" && isDegreeLine(rest)
+          && currentText().some((item) => INSTITUTION_RE.test(item) && !isDegreeLine(item))
+          && !currentText().some((item) => isDegreeLine(item));
+        if (current.length && hasDate() && !eduCompletes
+          && !(kind === "education" && isDegreeLine(rest) && currentText().some((item) => isDegreeLine(item)))) {
+          current.push(line);
+        } else {
+          // A title/degree line pinned to a lone year opens a new record —
+          // the year is that record's own end/start date.
+          if (current.length && !eduCompletes) flush();
+          current.push({ type: "date", start: "", end: tailDate[1].trim() });
+          current.push(rest);
+        }
+        return;
+      }
+    }
+    // "Zydus Wellness Ltd Sep 2019 - Present" / "Lead Developer, 02/2016 -
+    // 06/2016" — a trailing range on an org line keeps its record open; on a
+    // title line it opens a new record (the flush must not be skipped).
+    const tailRangeM = line.match(DATE_RANGE_RE);
+    if (tailRangeM && line.slice(line.indexOf(tailRangeM[0]) + tailRangeM[0].length).trim() === "") {
+      const rest = line.slice(0, line.indexOf(tailRangeM[0])).replace(/[-–—|,\s]+$/, "").trim();
+      const titleRest = isLikelyEntryTitle(rest, kind);
+      const orgLike = !titleRest && ORG_WORD_RE.test(rest) && rest.split(/\s+/).length <= 6 && !/^[a-z]/.test(rest) && !ACTION_START_RE.test(rest);
+      if (rest && !extractDateRange(rest) && (titleRest || orgLike)) {
+        if (titleRest && current.length) flush();
+        const parsed = extractDateRange(line);
+        current.push({ type: "date", start: parsed.start, end: parsed.end });
+        current.push(rest);
+        return;
+      }
+    }
+    const date = extractDateRange(line) || extractOpenDate(line);
+    const withoutDate = date
+      ? line.replace(DATE_RANGE_RE, " ").replace(SINCE_DATE_RE, " ").replace(/[·•]+/g, " ").replace(/\s+/g, " ").replace(/^(?:(?:commenced\s+career|started|joined|from|with|as|at)\s+)+/i, "").replace(/[|\s,/–—-]+$/g, "").replace(/^[|\s,/–—-]+/g, "").trim()
+      : line;
     const newTitle = isLikelyEntryTitle(withoutDate, kind);
     // Single-line entries ("BS — University of X", "Role | Company") carry the
     // same strong-title signal as multi-line headers. When the current group
@@ -379,14 +1154,79 @@ function parseEntryBlocks(lines, kind) {
     // otherwise one-line entries merge and middle records silently vanish.
     const strongWord = kind === "education" ? DEGREE_RE : ROLE_WORD_RE;
     const currentTitleText = currentText().find((item) => isLikelyEntryTitle(item, kind)) || "";
-    const startsNewEntry = newTitle && currentHasTitle() &&
+    let startsNewEntry = newTitle && currentHasTitle() &&
       (currentText().length >= 2 || (strongWord.test(withoutDate) && strongWord.test(currentTitleText)));
-    if (current.length && date && hasDate()) flush();
-    else if (current.length && startsNewEntry) flush();
+    // Education records are commonly "degree line → field → school → place /
+    // dates" or the reverse. A title that supplies the signal the group still
+    // lacks (institution after a degree title, degree after an institution
+    // title) completes the record rather than opening a new one.
+    if (kind === "education" && startsNewEntry) {
+      const groupHasDegree = currentText().some((item) => isDegreeLine(item));
+      const groupHasInstitution = currentText().some((item) => INSTITUTION_RE.test(item));
+      const newIsDegree = isDegreeLine(withoutDate);
+      const newIsInstitution = INSTITUTION_RE.test(withoutDate) && !newIsDegree;
+      // Institution-first completion ("FAIRFIELD UNIVERSITY" then its degree)
+      // only applies when the group STARTED with the school. A group opened
+      // by a degree/phrase and closed by a school is degree-first — the next
+      // degree begins a new record.
+      const groupOpenedWithSchool = INSTITUTION_RE.test(currentText()[0] || "");
+      if ((newIsInstitution && groupHasDegree && !groupHasInstitution) ||
+          (newIsDegree && groupHasInstitution && !groupHasDegree && groupOpenedWithSchool)) {
+        startsNewEntry = false;
+      }
+    }
+    // "BERGSTROM INC | 09/2016 - 12/2019" and company-first layouts
+    // ("FELTSOFT PUBLISHING" then "Trainee Painting Artist") put the next
+    // entry's bare organization directly before its title or date — a
+    // trailing org-like line is never the old entry's last detail line.
+    const lastText = () => [...current].reverse().find((item) => typeof item === "string");
+    // Education groups order "degree → school": an org-shaped tail after a
+    // degree line that still lacks an institution is that record's school,
+    // not the next record's employer.
+    const eduTailIsSchool = () => kind === "education"
+      && currentText().some((item) => isDegreeLine(item))
+      && !currentText().some((item) => INSTITUTION_RE.test(item) && !isDegreeLine(item));
+    const trailingOrg = () => {
+      const tail = lastText();
+      return tail && !eduTailIsSchool()
+        && !isLikelyEntryTitle(tail, kind)
+        && !isPurePlaceLine(tail)
+        && !ACTION_START_RE.test(tail)
+        && !THIRD_PERSON_START_RE.test(tail)
+        && !SUB_LABEL_RE.test(tail)
+        && !/[.!?]$/.test(tail)
+        && !extractDateRange(tail)
+        && tail.length <= 60
+        ? tail : "";
+    };
+    if (current.length && date && hasDate()) {
+      const tail = trailingOrg();
+      if (tail) {
+        current.splice(current.lastIndexOf(tail), 1);
+        flush();
+        current.push(tail);
+      } else {
+        flush();
+      }
+    }
+    else if (current.length && startsNewEntry) {
+      const tail = trailingOrg();
+      if (tail) {
+        current.splice(current.lastIndexOf(tail), 1);
+        flush();
+        current.push(tail);
+      } else {
+        flush();
+      }
+    }
 
     if (date) {
       current.push({ type: "date", start: date.start, end: date.end });
       if (withoutDate) current.push(withoutDate);
+    } else if (LONE_DATE_POINT_RE.test(line)) {
+      // A bare year/month is the record's own date — end for graduation,
+      // start for employment — not a detail line.
+      current.push({ type: "date", start: kind === "education" ? "" : line.trim(), end: kind === "education" ? line.trim() : "" });
     } else {
       current.push(line);
     }
@@ -401,39 +1241,343 @@ function parseEntryBlocks(lines, kind) {
     const headerCandidates = content.filter((line) =>
       line.length <= 115 &&
       !ACTION_START_RE.test(line) &&
-      !/[.!?]$/.test(line) &&
-      !/^https?:\/\//i.test(line)
+      !THIRD_PERSON_START_RE.test(line) &&
+      (!/[.!?]$/.test(line) || (kind === "education" && isDegreeLine(line))) &&
+      !/^https?:\/\//i.test(line) &&
+      !isPurePlaceLine(line)
     );
-    let titleLine = headerCandidates.find((line) => isLikelyEntryTitle(line, kind)) || headerCandidates[0] || content[0] || "";
+    let titleLine = headerCandidates.find((line) => isLikelyEntryTitle(line, kind))
+      || (kind === "experience" && headerCandidates.find((line) => {
+        const parts = String(line).split(/\s*\/\/\s*/);
+        return parts.length === 2 && parts.some((part) => isPurePlaceLine(part));
+      }))
+      || headerCandidates[0] || content[0] || "";
     const split = splitRoleAndOrganization(titleLine);
     let organization = split.organization;
+    // Company-first lines ("Apex Systems - Senior Field Application
+    // Scientist", "Department Of Defense - Adjunct Faculty") split into
+    // title=org, org=role. Swap before the weak-org upgrade can mistake
+    // the role text — or a stray body line — for the employer.
+    if (organization && kind === "experience" && !ROLE_WORD_RE.test(split.title) && ROLE_WORD_RE.test(organization)) {
+      const swapped = split.title;
+      titleLine = organization;
+      split.title = organization;
+      organization = swapped;
+      split.organization = swapped;
+    }
     const remaining = content.filter((line) => line !== titleLine && !split.extras.includes(line));
-    const organizationIndex = remaining.findIndex((line) =>
+    const isOrgCandidate = (line) =>
       line.length <= 95 &&
+      // "2"/"0000" — bare rating glyphs or page numbers, never an employer.
+      /[a-zA-Z]/.test(line) &&
       !ACTION_START_RE.test(line) &&
-      !/[.!?]$/.test(line) &&
+      !THIRD_PERSON_START_RE.test(line) &&
+      // Imperative bullets too — "Perform other duties" fails as "Performs…".
+      !THIRD_PERSON_START_RE.test(line.replace(/^([A-Za-z-]+)/, "$1s")) &&
+      // A mid-line sentence break ("Timekeeper for HR department. (…") is
+      // two sentences, never a single organization name.
+      !/\.\s+[A-Z(]/.test(line) &&
+      // A terminal period marks a sentence — except dotted acronym tails
+      // like "U.A.E." / "L.L.C." and org-suffix abbreviations ("Ltd.",
+      // "Inc.", "LLC.") which are part of the organization name.
+      !(/[.!?]$/.test(line) && !/[A-Z]\.$/.test(line) && !/\b(?:ltd|inc|llc|llp|corp|co|pty|gmbh|pvt|plc)\.$/i.test(line)) &&
+      !extractDateRange(line) &&
+      !LONE_DATE_POINT_RE.test(line) &&
       !/^(remote|hybrid|on[- ]site|full[- ]time|part[- ]time)$/i.test(line) &&
-      !/^https?:\/\//i.test(line)
-    );
-    if (!organization && organizationIndex >= 0 && kind !== "project") {
-      const candidate = remaining[organizationIndex];
-      if (kind === "education" || !isLikelyEntryTitle(candidate, kind)) {
-        organization = candidate;
-        remaining.splice(organizationIndex, 1);
+      !/^https?:\/\//i.test(line) &&
+      // "U.A.E Exchange is a leading and trusted global money transfer brand"
+      // is a company description, not the company name itself.
+      !/\b(?:is|was|are|were|has|have|had)\s+(?:a|an|the|one|over|under|more|less|among|amongst)\b/i.test(line) &&
+      // "over 7.9 million customers, more than 750 branches" — digits and
+      // scale words make a long line a description, not an employer name.
+      !(line.split(/\s+/).length > 6 && /\d|customers?|employees?|branches?|offices?|stores?|million|billion|trillion|countries|cities|rating|products?|locations/i.test(line)) &&
+      !SUB_LABEL_RE.test(line) &&
+      // A responsibility line that opens on a work verb is a duty, never an
+      // employer name ("Revamped organizational introduction…").
+      !ACTION_START_RE.test(line) &&
+      !THIRD_PERSON_START_RE.test(line) &&
+      // A wrapped bullet can end mid-sentence ("…algorithms and programming
+      // languages to") — an organization never ends on a function word.
+      !/\b(?:and|or|of|the|to|in|for|with|under|on|at|as|by|are|is|an?|its?|their|our|your|we|from)\.?$/i.test(line) &&
+      // "during the Patient accounting cycle" — lowercase-start and
+      // enumeration fragments ("Improvement, and Patient Relations") are
+      // wrapped responsibility text, never an employer name.
+      !/^[a-z]/.test(line) &&
+      !/,\s*(?:and|or)\s+/i.test(line) &&
+      // "Thorough understanding and experience in performing…" — competency
+      // prose, not an employer.
+      !/\b(?:experience|knowledge|understanding|proficiency|expertise|familiarity|skills?|ability|abilities)\s+(?:in|with|of|to)\b/i.test(line) &&
+      // A bare role word is a job title cell, not an employer ("Educator",
+      // "Manager" lifted from a wrapped title line).
+      !(line.split(/\s+/).length <= 2 && ROLE_WORD_RE.test(line) && !ORG_WORD_RE.test(line)) &&
+      // "123 Magnolia Street…" — digit-led lines are addresses or list
+      // numbering, never an employer name ("3M" has no space, still passes).
+      !/^\d+\s/.test(line) &&
+      // "— $575K capital-expense…" — punctuation-led lines are wrapped
+      // achievement fragments, not employers.
+      !/^[—–‐‑‒―|•●▪◦‣*·~»›▸‹$#€£]/.test(line) &&
+      // "…Personalization, Customization and Recommendations Engine" — a
+      // comma'd enumeration that long is a skills/portfolio list, not a
+      // name; "Org, Inc. — City, ST" still passes via its place tail.
+      !(line.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length > 6
+        && line.includes(",") && !extractTrailingLocation(line).location) &&
+      // "Relevant Coursework: Financial Management, Corporate Finance," — a
+      // fragment ending on a comma/semicolon is mid-sentence, not an org.
+      !/[,;:]\s*$/.test(line) &&
+      // "Investment Analysis, Financial Markets, Managerial Accounting,
+      // Strategic" — a multi-comma enumeration is coursework, not a name;
+      // an org with a place tail ("Acme Corp, New York, NY") still passes.
+      ((line.match(/,/g) || []).length < 2 || Boolean(extractTrailingLocation(line).location)) &&
+      // Resume-template boilerplate ("+ Edit or add your own") is editor
+      // chrome, not an employer.
+      !/edit\s+or\s+add\s+your\s+own|add\s+your\s+own|lorem\s+ipsum/i.test(line);
+    const cleanOrg = (candidate) => {
+      // "with Info System, Bangalore" / "at Delta Corporation" — the
+      // preposition belongs to the sentence, not the organization name.
+      // Longer lines may lead with the name then describe it: "United Bank
+      // Limited with credit rating of AA+…" keeps only the name prefix.
+      let org = candidate.replace(/^(?:with|at|for|of|in|the)\s+/i, "");
+      const descCut = org.match(/^(.{3,50}?)\s+(?:with|is|was|are|having|which|that|offering|serving|featuring)\s+.{6,}$/i);
+      if (descCut && (ORG_WORD_RE.test(descCut[1]) || /^[A-Z][A-Za-z'.&-]+(?:\s+[A-Z][A-Za-z'.&-]+){0,4}$/.test(descCut[1].trim()))) {
+        org = descCut[1].trim();
+      }
+      // "Dartmouth College — Hanover, NH" donates its place to location —
+      // the leftover separator is not part of the name. "— City" tails are
+      // template placeholders dropped the same way.
+      return org.replace(/[\s—–‐‑‒―|-]+$/, "").replace(/\s*[—–‐‑‒―-]+\s*(?:City|State|Country)\s*$/i, "").trim();
+    };
+    const takeOrgAt = (orgIndex) => {
+      if (orgIndex < 0 || (kind !== "education" && isLikelyEntryTitle(remaining[orgIndex], kind))) return false;
+      organization = cleanOrg(remaining[orgIndex]);
+      remaining.splice(orgIndex, 1);
+      return true;
+    };
+    // Wrapped names: "… - Sometown," + "GA" on the next line is one
+    // org+place split by the column width — rejoin them before the pick.
+    for (let index = 0; index < remaining.length - 1; index += 1) {
+      if (/[,;:]\s*$/.test(remaining[index]) && (/^[A-Z]{2}$/.test(remaining[index + 1].trim()) || isPurePlaceLine(remaining[index + 1]))) {
+        remaining[index] = remaining[index].replace(/[,;:\s]+$/g, "") + ", " + remaining[index + 1].trim();
+        remaining.splice(index + 1, 1);
       }
     }
-    const details = remaining.join("\n").replace(/^[•●▪◦‣*·]\s*/gm, "").trim();
+    const organizationIndex = remaining.findIndex(isOrgCandidate);
+    if (!organization && organizationIndex >= 0 && kind !== "project") {
+      takeOrgAt(organizationIndex);
+    }
+    // The title split can leave a weak cell in the org slot ("HRBP -
+    // North") while the real employer sits in the body — upgrade when a
+    // candidate with actual organization vocabulary exists.
+    if (organization && !ORG_WORD_RE.test(organization) && kind === "experience") {
+      const strongIndex = remaining.findIndex((line) => isOrgCandidate(line) && ORG_WORD_RE.test(line));
+      if (strongIndex >= 0) {
+        const weak = organization;
+        organization = "";
+        takeOrgAt(strongIndex);
+        remaining.unshift(weak);
+      }
+    }
+    // Second pass for "name + description" lines the filter rejected
+    // ("United Bank Limited with credit rating of AA+ and a customer base…").
+    if (!organization && kind === "experience") {
+      const descIndex = remaining.findIndex((line) => {
+        if (line.length > 95 || ACTION_START_RE.test(line) || extractDateRange(line) || SUB_LABEL_RE.test(line)) return false;
+        const cut = line.match(/^(.{3,50}?)\s+(?:with|is|was|are|having|which|that|offering|serving|featuring)\s+.{6,}$/i);
+        return cut && ORG_WORD_RE.test(cut[1]);
+      });
+      if (descIndex >= 0) {
+        const org = cleanOrg(remaining[descIndex]);
+        if (org) {
+          organization = org;
+          remaining.splice(descIndex, 1);
+        }
+      }
+    }
+    // Standalone place lines inside an entry ("New York, NY") are locations,
+    // not responsibilities.
+    let inlineLocation = "";
+    for (let index = remaining.length - 1; index >= 0; index -= 1) {
+      if (isPurePlaceLine(remaining[index])) {
+        if (!inlineLocation) inlineLocation = remaining[index].replace(/\s+/g, " ");
+        remaining.splice(index, 1);
+      }
+    }
+    for (let index = remaining.length - 1; index >= 0; index -= 1) {
+      if (SUB_LABEL_RE.test(remaining[index])) remaining.splice(index, 1);
+    }
+    // The chosen organization can be a bare place ("Los Angeles, CA" from a
+    // "place // role" title) — it is the entry's location, and the real
+    // employer/school is the next candidate line.
+    if (organization && isPurePlaceLine(organization) && kind !== "project") {
+      if (!inlineLocation) inlineLocation = organization;
+      const nextIndex = remaining.findIndex(isOrgCandidate);
+      if (nextIndex >= 0) takeOrgAt(nextIndex);
+    }
+    // An action-led "org" is a responsibility line in the wrong slot —
+    // return it to the body as detail text, not the employer.
+    if (organization && (ACTION_START_RE.test(organization) || THIRD_PERSON_START_RE.test(organization))) {
+      remaining.unshift(organization);
+      organization = "";
+    }
+    const details = remaining.join("\n").replace(/^[•●▪◦‣*·~»›▸‹]\s*/gm, "").trim();
 
     if (kind === "education") {
-      const degreeLine = content.find((line) => DEGREE_RE.test(line)) || titleLine;
-      const schoolLine = content.find((line) => INSTITUTION_RE.test(line) && line !== degreeLine) || organization;
+      const degreeLine = content.find((line) => isDegreeLine(line)) || titleLine;
+      // A titled institution line ("Bishop State Community College") with no
+      // degree language is the school, not the degree — but a real degree
+      // line elsewhere in the entry still wins ("FAIRFIELD UNIVERSITY" then
+      // "Master of Art degree in Art History, June 2003").
+      const titledInstitution = !isDegreeLine(titleLine) && INSTITUTION_RE.test(titleLine);
+      const foundDegree = content.find((line) => line !== titleLine && isDegreeLine(line));
+      // A piped "Institution / Degree" line arrives swapped relative to the
+      // usual "Degree / Institution" order — put each part in its own field.
+      const pipedSwap = split.organization && !isDegreeLine(split.title) && INSTITUTION_RE.test(split.title) && isDegreeLine(split.organization);
+      let degree = pipedSwap ? split.organization : titledInstitution ? (foundDegree || "") : (split.organization ? split.title : degreeLine);
+      if (pipedSwap) organization = "";
+      const institutionLine = content.find((line) => INSTITUTION_RE.test(line) && line !== degreeLine && line !== titleLine);
+      // Keyword-less schools still present as a capitalized name with an
+      // optional place tail ("BITS PILLANI, bangalore").
+      const schoolish = institutionLine || content.find((line) =>
+        line !== degreeLine && line !== titleLine && !isDegreeLine(line)
+        && !extractDateRange(line) && !ACTION_START_RE.test(line) && !THIRD_PERSON_START_RE.test(line) && !SUB_LABEL_RE.test(line)
+        && (extractTrailingLocation(line).location || /^[A-Z][A-Z0-9 &'.-]{2,50}(?:\s*,\s*[A-Za-z][A-Za-z .-]*)*$/.test(line)));
+      let school = (pipedSwap
+        ? split.title
+        : titledInstitution
+          ? titleLine
+          : (schoolish || (INSTITUTION_RE.test(organization) ? organization : ""))
+      ).replace(/^(?:at|from|in|of|the)\s+/i, "").trim();
+      let location = inlineLocation;
+      let end = date?.end || "";
+      // "12/2019 | Bachelor of Science: Biology" — a piped date+degree row:
+      // the degree keeps the degree part, the date part becomes the grad date.
+      if (degree && /\s\|\s/.test(degree)) {
+        const parts = degree.split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+        const datePart = parts.find((part) => LONE_DATE_POINT_RE.test(part) || new RegExp(`^(?:${DATE_RANGE_RE.source})$`, "i").test(part));
+        const degreePart = parts.find((part) => part !== datePart && isDegreeLine(part)) || parts.find((part) => part !== datePart);
+        if (degreePart) {
+          // Extra cells after the degree word are the field of study
+          // ("O | Master of Science | Electrical Engineering") — keep them,
+          // dropping OCR-junk single letters and place/date cells.
+          const extras = parts.filter((part) => part !== datePart && part !== degreePart
+            && !isPurePlaceLine(part)
+            && !/^[A-Za-z]{1,2}$/.test(part));
+          degree = extras.length ? degreePart + ": " + extras.join(", ") : degreePart;
+          if (datePart && !end) end = datePart;
+        }
+      }
+      // OCR bullet garbage leads the degree cell ("O Master of Science"),
+      // and wrapped records keep a trailing label colon ("Diploma:").
+      degree = degree
+        .replace(/^(?:and|&|of|the)\s+/i, "")
+        .replace(/^[A-Za-z]{1,2}\s+(?=\w*(?:helor|egree|ploma|ssociate|ctorate)|(?:master|bachelor|doctor|ph\.?d|mba)\b)/i, "")
+        .replace(/:\s*$/, "")
+        .trim();
+      // An OCR-mangled degree word keeps its tail — normalize it back to
+      // the canonical credential ("helor of Science" → "Bachelor of Science").
+      degree = degree.replace(/^\W*(\w*(helor|egree|ploma|ssociate|ctorate))\w*/i, (match, _full, tail) => {
+        const canon = { helor: "Bachelor", egree: "Degree", ploma: "Diploma", ssociate: "Associate", ctorate: "Doctorate" };
+        return canon[tail.toLowerCase()] || match;
+      });
+      // A lone date line is never a degree — it is the record's own
+      // graduation date, recycled into the date fields.
+      if (degree && (LONE_DATE_POINT_RE.test(degree) || new RegExp(`^(?:${DATE_RANGE_RE.source})$`, "i").test(degree))) {
+        const rangeMatch = degree.match(DATE_RANGE_RE);
+        if (!end) end = rangeMatch ? rangeMatch[2] : degree;
+        degree = "";
+      }
+      // A school segment can carry its trailing city ("University of Illinois,
+      // Chicago, IL").
+      if (school) {
+        const schoolTail = extractTrailingLocation(school);
+        if (schoolTail.location) {
+          school = schoolTail.text;
+          location = location || schoolTail.location;
+        } else {
+          // "Amravati University, Shegaon, Maharashtra" — the institution
+          // name ends at the first comma; the rest is its location.
+          const boundary = school.match(/^(.{3,70}?\b(?:university|college|institute|academy|polytechnic|school|high school)\b[^,]*)\s*,\s*(.+)$/i);
+          if (boundary && !location) {
+            school = boundary[1].trim();
+            location = boundary[2].replace(/[,|]+/g, ", ").replace(/\s+/g, " ").trim();
+          }
+        }
+      }
+      // "BS in Computer Science, University of Michigan" — degree and school
+      // share one line; split at the institution phrase.
+      const inlineSchool = degree.match(/^(.*?)(?:\s+from\s+|\s+at\s+|,\s*)([A-Za-z&' .-]*?\b(?:university|college|institute|academy|polytechnic|community college)\b[^,|]*?)([,/|].*)?$/i);
+      if (!school && inlineSchool && isDegreeLine(inlineSchool[1]) && inlineSchool[1].trim().length > 2) {
+        degree = inlineSchool[1].trim().replace(/[,\s]+$/g, "");
+        school = inlineSchool[2].trim();
+        // "..., Belgaum, Karnataka in 2004" — the tail carries city and year.
+        const rest = inlineSchool[3] || "";
+        const restYear = rest.match(/\b((?:19|20)\d{2})\b/);
+        if (restYear && !date) end = restYear[1];
+        const restPlace = rest.replace(/[,/|]/g, " ").replace(/\bin\s+(?:19|20)\d{2}\b/i, " ").replace(/\s+/g, " ").trim();
+        if (restPlace && COUNTRY_RE.test(restPlace)) location = location || restPlace;
+        else {
+          const placeTail = extractTrailingLocation(school + " " + restPlace);
+          if (placeTail.location) {
+            school = placeTail.text;
+            location = location || placeTail.location;
+          }
+        }
+      }
+      // An org segment can carry a trailing grad date ("Pilot Point, TX •
+      // 05/1988") — split it before deciding what the text itself is.
+      if (organization) {
+        const orgDateTail = organization.match(new RegExp("^(.*?)[\\s,•·|/–—-]*(" + DATE_POINT_RE + ")\\s*$", "i"));
+        if (orgDateTail && orgDateTail[1].trim().length > 1) {
+          if (!end) end = orgDateTail[2].trim();
+          organization = orgDateTail[1].trim().replace(/[\s,•·|/–—-]+$/g, "");
+        }
+      }
+      // A pure place ("Mobile, AL") is the entry's location; a non-institution
+      // organization leftover is the field of study ("Computer Science") and
+      // belongs with the degree, not the school. Digit-bearing leftovers are
+      // garbled metadata — keep them out of the degree entirely.
+      if (organization && isPurePlaceLine(organization)) {
+        location = organization;
+      } else if (organization && !INSTITUTION_RE.test(organization)) {
+        if (!degree && isDegreeLine(organization)) {
+          // Institution-first layouts put the degree line after the school
+          // ("FAIRFIELD UNIVERSITY" / "Master of Art degree in Art History").
+          degree = organization;
+        } else {
+          const tail = extractTrailingLocation(organization);
+          // Only academic-field vocabulary belongs on the degree line —
+          // "Painted yearbook cover" is an activity, not a field of study.
+          const FIELD_RE = /\b(sciences?|arts?|engineering|technology|studies|commerce|business|administration|management|computers?|math(?:ematics)?|physics|economics|finance|accounting|law|medicine|nursing|education|history|literature|languages?|philosophy|psychology|sociology|biology|chemistry|design|music|fine|liberal|humanities|communications?|marketing|architecture|statistics|informatics|systems|information|humanities|telecommunications?|electronics?|mechanical|civil|electrical)\b/i;
+          if (tail.location) {
+            location = tail.location;
+            if (tail.text && FIELD_RE.test(tail.text) && !ACTION_START_RE.test(tail.text) && !ACTION_START3_RE.test(tail.text)) degree = degree ? degree + ", " + tail.text : tail.text;
+          } else if (!isDegreeLine(organization) && !/\d/.test(organization)) {
+            // A non-institution leftover is the credential or field of study
+            // ("Computer Science", "Airline Career Pilot Program").
+            degree = degree ? degree + ", " + organization : organization;
+          }
+        }
+      }
+      if (school) {
+        const tail = extractTrailingLocation(school);
+        if (tail.location) {
+          location = location || tail.location;
+          school = tail.text;
+        }
+      }
+      const consumed = new Set([degreeLine, titleLine, organization, institutionLine, school]);
+      // "Bachelor of Arts degree in Fine Arts, June 2001" — trailing grad date.
+      const gradTail = degree.match(/^(.*?),\s*((?:in\s+)?(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\s+(?:19|20)\d{2}|(?:19|20)\d{2}x*)\s*$/i);
+      if (gradTail && gradTail[1].trim()) {
+        degree = gradTail[1].trim();
+        if (!date) end = gradTail[2].replace(/^in\s+/i, "");
+      }
       return {
-        degree: split.organization ? split.title : degreeLine,
-        school: schoolLine || "",
-        location: "",
+        degree,
+        school: school || "",
+        location,
         start: date?.start || "",
-        end: date?.end || "",
-        details: content.filter((line) => line !== degreeLine && line !== schoolLine).join("\n").trim(),
+        end,
+        details: content.filter((line) => !consumed.has(line)).join("\n").trim(),
       };
     }
     if (kind === "project") {
@@ -444,17 +1588,87 @@ function parseEntryBlocks(lines, kind) {
         details,
       };
     }
+    // Company-first layouts: "Dermovia (Menovi, LLC) | Oct 2017 - Mar 2019"
+    // followed by the role line. When the title looks like an organization
+    // and the candidate line is clearly a role, swap them.
+    let role = split.title || titleLine;
+    let company = organization ? cleanOrg(organization) : "";
+    let location = "";
+    let start = date?.start || "";
+    let end = date?.end || "";
+    // "Hilton Worldwide - Waitress" splits as title=org, candidate=role —
+    // when the title carries no role word but the candidate does, the layout
+    // was company-first and the two belong swapped.
+    if (!ROLE_WORD_RE.test(role) && ROLE_WORD_RE.test(company)) {
+      const swap = role;
+      role = company;
+      company = swap;
+    }
+    // An org-shaped role with an empty company slot is the inversion the
+    // swap above misses ("Zydus Wellness Ltd." as title).
+    if (!company && ORG_WORD_RE.test(role) && !ROLE_WORD_RE.test(role)) {
+      company = role;
+      role = "";
+    }
+    // "Deputy Manager | HRBP - North" — a piped role line keeps its org cell.
+    if (!company && /\s\|\s/.test(role)) {
+      const pipeParts = role.split(/\s*\|\s*/).map((part) => part.trim()).filter(Boolean);
+      if (pipeParts.length === 2 && (ORG_WORD_RE.test(pipeParts[1]) || !ROLE_WORD_RE.test(pipeParts[1]))) {
+        role = pipeParts[0];
+        company = pipeParts[1];
+      }
+    }
+    if (company) {
+      const mode = extractWorkMode(company);
+      const tail = extractTrailingLocation(mode.text);
+      company = tail.text.replace(/[\s—–‐‑‒―|-]+$/g, "").replace(/\s*[—–‐‑‒―-]+\s*(?:City|State|Country)\s*$/i, "").trim();
+      location = tail.location || mode.mode;
+      // A bare place in the company slot is the entry's location.
+      if (!location && isPurePlaceLine(company)) {
+        location = company;
+        company = "";
+      }
+      // A single lowercase word is never an employer name — it is a wrapped
+      // sentence fragment ("branch" from "…to field & branch employees").
+      if (/^[a-z][a-z'\s-]*$/.test(company)) company = "";
+      // A date range in the company slot belongs to start/end, and a bare
+      // two-letter state to location — neither is an employer name.
+      const companyDate = company && (extractDateRange(company) || (/^(?:since|from)\s+/i.test(company) && extractOpenDate(company)));
+      if (companyDate) {
+        if (companyDate.start && !start) start = companyDate.start;
+        if (companyDate.end && !end) end = companyDate.end;
+        company = "";
+      } else if (/^[A-Z]{2}$/.test(company)) {
+        if (!location) location = company;
+        company = "";
+      }
+    }
+    if (!location) location = inlineLocation;
     return {
-      role: split.title || titleLine,
-      company: organization,
-      location: "",
-      start: date?.start || "",
-      end: date?.end || "",
+      role: String(role || "").replace(/\(\s*\)|\[\s*\]/g, "").replace(/\s+/g, " ").replace(/[,\s]+$/, "").trim(),
+      company,
+      location,
+      start,
+      end,
       details,
     };
+  }).map((item, index, arr) => {
+    // "See Above" is a cross-reference, not an employer name — it resolves
+    // to the previous record's company when one exists.
+    if (item && item.company && /^see\s+(above|previous)\b/i.test(item.company)) {
+      item.company = (arr.slice(0, index).reverse().find((prior) => prior.company && !/^see\s+(above|previous)\b/i.test(prior.company)) || {}).company || "";
+    }
+    return item;
   }).filter((item) => {
     if (kind === "education") return Boolean(item.degree || item.school);
     if (kind === "project") return Boolean(item.name || item.details);
+    // A "record" that is only a named tool ("…Software (EPDMS)") with no
+    // role vocabulary is skills-rail bleed, not employment.
+    if (!ROLE_WORD_RE.test((item.role || "").replace(/\bproducts?\b/gi, "")) && /\([A-Za-z.]{2,}\)\s*$/.test(item.company || "")) return false;
+    // A "record" whose title is a responsibility sentence with no employer
+    // evidence is a wrapped duty, not a job.
+    if (!item.company && item.role && !ROLE_WORD_RE.test(item.role)
+      && (ACTION_START_RE.test(item.role) || /^[A-Z][a-z]+ing\b/.test(item.role) || item.role.split(/\s+/).length > 7)) return false;
     return Boolean(item.role || item.company || item.details);
   });
 }
@@ -524,9 +1738,18 @@ function parseProjectEntries(lines) {
     const name = String(value || "").trim();
     const words = name.split(/\s+/).filter(Boolean).length;
     if (name.length < 2 || name.length > 90 || words > 9) return false;
+    if (/^[a-z(]/.test(name)) return false;
     if (/^(?:lighthouse|performance|accessibility|best practices|seo|also built|and|or)\b/i.test(name)) return false;
-    if (/^(?:built|developed|created|designed|implemented|used|using|collaborated|delivered|designed and developed)\b/i.test(name)) return false;
+    // A lone contribution label ("Creator", "Team Lead") is the project's
+    // role, never a new project.
+    if (/^(?:creator|developer|designer|contributor|collaborator|owner|lead|team lead|co-author|author|member|solo|personal|volunteer|founder|maintainer)\b\.?$/i.test(name)) return false;
+    if (/^(?:built|developed|created|designed|implemented|utilized|incorporated|worked|helped|assisted|led|managed|used|using|collaborated|delivered|designed and developed)\b/i.test(name)) return false;
     if (/@|https?|www\.|\.com\b|[.!?]$/.test(name)) return false;
+    // "CLIENT:" / "COMPANY:" — a lone all-caps label prefixes the employer,
+    // it is not itself a project name.
+    if (/^[A-Z]{4,}$/.test(name)) return false;
+    if (/\.\s+[A-Z]/.test(name)) return false;
+    if (/,\s*(?:[A-Z]{2}|STATE|ST|CITY|COUNTRY)\s*$/i.test(name)) return false;
     return true;
   };
 
@@ -564,6 +1787,13 @@ function parseProjectEntries(lines) {
       return;
     }
 
+    // A standalone contribution label under a project name is its role:
+    // "Cryptocurrency Price Tracker / Creator / • Incorporated API calls…".
+    if (current && /^(?:creator|developer|designer|contributor|collaborator|owner|lead|team lead|co-author|author|member|solo|personal|volunteer|founder|maintainer)\b\.?$/i.test(line)) {
+      if (!current.role) current.role = line;
+      return;
+    }
+
     // Many CVs place the project name and its description on one bullet:
     // "SafeApp: Flutter secure messaging app ...". Treat the short prefix as
     // the project name and retain the complete text after the colon.
@@ -596,12 +1826,17 @@ function parseProjectEntries(lines) {
 
   // De-duplicate accidental repeated headings while preserving source order.
   const seen = new Set();
-  return projects.filter((project) => {
+  const unique = projects.filter((project) => {
     const key = project.name.toLowerCase().replace(/\s+/g, " ").trim();
     if (!key || seen.has(key)) return false;
     seen.add(key);
     return true;
-  }).slice(0, 30);
+  });
+  // A run of bare name-only entries is a misrouted list section (skills,
+  // interests) wearing a projects heading — real project records carry at
+  // least details, a role, a link or dates somewhere in the group.
+  if (unique.length >= 4 && unique.every((project) => !project.details && !project.link && !project.role)) return [];
+  return unique.slice(0, 30);
 }
 
 export function extractGithubProfileUrl(source) {
@@ -625,7 +1860,7 @@ export function extractGithubProfileUrl(source) {
   return "";
 }
 
-export function parseTextIntoResume(source, existing = {}) {
+export function parseTextIntoResume(source, existing = {}, meta = {}) {
   const existingProfile = existing.profile || {};
   const raw = String(source || "").replace(/\u0000/g, " ").trim();
   const lines = normalizeResumeLines(raw);
@@ -634,12 +1869,31 @@ export function parseTextIntoResume(source, existing = {}) {
   const explicitName = raw.match(/(?:^|\n)\s*(?:full\s+name|name)\s*[:：-]\s*([^\n]+)/i);
   const explicitHeadline = extractLabeledValue(raw, ["professional headline", "headline", "job title", "designation", "title"]);
   const explicitLocation = extractLabeledValue(raw, ["location", "city", "current location", "address"]);
-  const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
-  const phoneCandidates = raw.match(/(?:\+\d{1,3}[ .-]?)?(?:\(?\d{2,4}\)?[ .-]?)?\d[\d .()-]{5,13}\d/g) || [];
-  const phoneMatch = phoneCandidates.find((candidate) => {
-    const digits = candidate.replace(/\D/g, "");
-    return digits.length >= 8 && digits.length <= 15 && !DATE_RANGE_RE.test(candidate);
-  });
+  // OCR can split an address around the @ ("resumesample @ example.com") —
+  // retry on a copy with the whitespace around @ removed.
+  const emailMatch = raw.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i)
+    || raw.replace(/\s*@\s*/g, "@").match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i);
+  const phoneCandidates = raw.match(/(?:\+\d{1,3}[ .-]?)?(?:\(?\d{2,4}\)?[ .-]?)?\d[\d .()-]{5,18}\d/g) || [];
+  const phoneMatch = phoneCandidates
+    .map((candidate) => candidate.trim())
+    .filter((candidate) => {
+      const digits = candidate.replace(/\D/g, "");
+      // OCR noise: a year-pair run ("4 2017 2022", "(1998 2005") or a date
+      // range is not a phone number.
+      if (digits.length < 8 || digits.length > 15 || DATE_RANGE_RE.test(candidate)) return false;
+      const years = candidate.match(/(?:19|20)\d{2}/g) || [];
+      if (years.length >= 2) return false;
+      return true;
+    })
+    // Prefer complete phone shapes over truncated/embedded digit runs: strip
+    // a leading stray digit cluster left by the bounded window ("3 (555)
+    // 432-100" → "(555) 432-100" is still cut) and rank real formats first.
+    .map((candidate) => candidate.replace(/^\d{1,2}\s+|^\d{5,6}\s+(?=\(\d{3}\)|\d{3}[ .-]\d{3})/, ""))
+    .sort((a, b) => (/^\+\d|^(\(\d{3}\)\s*\d{3}|\d{3}[ .-]\d{3}[ .-]\d{4})/.test(a) ? 0 : 1) - (/^\+\d|^(\(\d{3}\)\s*\d{3}|\d{3}[ .-]\d{3}[ .-]\d{4})/.test(b) ? 0 : 1))
+    .find((candidate) => {
+      const digits = candidate.replace(/\D/g, "");
+      return digits.length >= 8 && digits.length <= 15;
+    });
   const linkedinMatch = raw.match(/(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Z0-9-_%]+/i);
   // Prefer a profile URL found in the document header over the first GitHub
   // mention anywhere — project links later in the file would otherwise win.
@@ -652,28 +1906,132 @@ export function parseTextIntoResume(source, existing = {}) {
   // filename-style TLDs so a headline or skills token never wins the website.
   const websiteMatch = (websiteSource.match(/(?:https?:\/\/)?(?:www\.)?(?:[A-Z0-9-]+\.)+[A-Z]{2,}(?:\/[^\s|]*)?/gi) || [])
     .find((value) => !/\.(js|ts|jsx|tsx|py|css|html?|java|json|xml|md|rb|go|php|cs|cpp|sh|txt|ya?ml)$/i.test(value));
-  const nameCandidate = (explicitName?.[1] || "").trim() || header.find((line) =>
-    line.length >= 3 &&
-    line.length <= 58 &&
-    !/@|https?:\/\/|linkedin\.com|github\.com|\d{5,}/i.test(line) &&
-    !/\b(?:Pakistan|India|United States|United Kingdom|Canada|Australia|UAE|Dubai|Lahore|Karachi|Islamabad|Delhi|Mumbai)\b/i.test(line) &&
-    !/^(resume|curriculum vitae|curriculum vit[aá]e|cv|profile|personal details|contact|contact details|contact information|personal information)$/i.test(line) &&
-    !DATE_RANGE_RE.test(line)
+  // Header candidates are evaluated per segment — a merged contact row like
+  // "DIVIKA PAI | Mobile: 0992... | E-Mail: x@y.com" still yields the name.
+  const NAME_NOISE_RE = /@|https?:\/\/|www\.|linkedin\.com|github\.com|\b[\w-]+\.(?:com|net|org|io|co|dev|me|ai|in|us|uk)\b|:$|\d{3,}|(?:\D*\d){3,}|^(?:resume|curriculum vitae|curriculum vit[aá]e|cv|profile|personal details|contact|contact details|contact information|personal information|personal info)$/i;
+  const NAME_BOILERPLATE_RE = /\b(resumes?|curriculum\s+vitae|sample|example|template|companion|genius|builder)\b/i;
+  const NAME_LABEL_RE = /^(?:position\s+applied|applied\s+(?:for|position)|job\s+(?:title|position)|phone|mobile|tel|telephone|e-?mail|address|website|portfolio|linkedin|github|objective|summary|location|city|dob|date\s+of\s+birth|gender|nationality|father|mother|marital|passport|cnic|visa)\s*[:：]/i;
+  const headerSegments = header.flatMap((line) =>
+    // `#`, `§` and similar glyphs are frequent OCR noise for icons/bullets in
+    // colored headers — treat them as separators so embedded City, ST and
+    // contact details stay reachable.
+    String(line).split(/\s*[|•·*#§]\s*|\s{3,}/).map((part) => part.trim()).filter(Boolean)
+  );
+  // Two-part names frequently render as two stacked header lines ("DANA" /
+  // "LOWELL", "JESSICA" / "CLAIRE") — each line is a single capitalized
+  // name-word on its own row, and OCR keeps them as separate segments.
+  const loneNameWord = (segment) => /^[A-Z][A-Za-z'&-]{1,14}$/.test(segment) && !/^[A-Z]{2}$/.test(segment) && !NAME_NOISE_RE.test(segment) && !NAME_BOILERPLATE_RE.test(segment) && !NAME_LABEL_RE.test(segment) && !isPurePlaceLine(segment) && !SECTION_PATTERNS.some(([, pattern]) => pattern.test(segment));
+  const stackedName = (() => {
+    const splitLine = (line) => String(line || "").split(/\s*[|•·*#§]\s*|\s{3,}/).map((part) => part.trim()).filter(Boolean);
+    for (let index = 0; index < Math.min(header.length, 4); index += 1) {
+      const parts = splitLine(header[index]);
+      // One visual name row with a column gap: "DANA | LOWELL". Require all
+      // caps here — a title-case fragment pair is more likely a split place
+      // or label than a name.
+      if (parts.length >= 2 && parts.length <= 4 && parts.every((part) => loneNameWord(part) && /^[A-Z'&-]{3,14}$/.test(part))) return parts.join(" ");
+      // Stacked rows: "JESSICA" / "CLAIRE" as separate lines — or sharing a
+      // row with a rail heading ("CLAIRE | PROFILE"), so take each line's
+      // first name-shaped segment.
+      const next = splitLine(header[index + 1]);
+      const firstA = parts.find(loneNameWord);
+      const firstB = next.find(loneNameWord);
+      if (firstA && firstB && (parts.length === 1 || next.length === 1)) return `${firstA} ${firstB}`;
+    }
+    return "";
+  })();
+  const nameCandidate = (explicitName?.[1] || "").trim() || stackedName || headerSegments.find((segment) =>
+    segment.length >= 3 &&
+    segment.length <= 58 &&
+    // Names contain only letters, spaces and name punctuation — anything else
+    // (/, >, =, stray OCR glyphs) marks a garbled heading or boilerplate line.
+    !/[^\p{L}\s'.,-]/u.test(segment) &&
+    !/^(?:and|the|an?|of|to|in|for|with|as|at|by|on) /.test(segment) &&
+    !segment.endsWith("-") &&
+    !(segment.includes(" ") && segment === segment.toLowerCase()) &&
+    !NAME_NOISE_RE.test(segment) &&
+    !NAME_BOILERPLATE_RE.test(segment) &&
+    !NAME_LABEL_RE.test(segment) &&
+    !isPurePlaceLine(segment) &&
+    !/^(?:\d+\s+)?[\w' .-]+\b(?:street|st\.?|avenue|ave\.?|road|rd\.?|lane|ln\.?|drive|dr\.?|boulevard|blvd\.?|knolls|parkway|pkwy\.?|way|court|ct\.?|circle|terrace|place|block|phase|sector|colony|town|nagar|colony)\b/i.test(segment) &&
+    !/\b(?:Pakistan|India|United States|United Kingdom|Canada|Australia|UAE|Dubai)\b/i.test(segment) &&
+    !DATE_RANGE_RE.test(segment) &&
+    !LONE_DATE_POINT_RE.test(segment)
   ) || "";
-  const headlineCandidate = explicitHeadline || header.find((line) =>
-    line !== nameCandidate &&
-    line.length >= 3 &&
-    line.length <= 90 &&
-    ROLE_WORD_RE.test(line) &&
-    !/@|https?:\/\/|linkedin\.com|github\.com|\d{5,}/i.test(line) &&
-    !/\b(?:Pakistan|India|United States|United Kingdom|Canada|Australia|UAE|Dubai|Lahore|Karachi|Islamabad|Delhi|Mumbai|block|street|road|phase|sector|paragon city)\b/i.test(line) &&
-    !/^(location|city|address|phone|mobile|email)\s*[:：]/i.test(line) &&
-    !DATE_RANGE_RE.test(line)
+  // Fallback only: when the header yields no name, an email local part like
+  // "alina.rudimenko@…" or "john-wood@…" can carry the name itself. Not used
+  // to override a header pick — the header is the authoritative region.
+  const emailName = (() => {
+    const local = emailMatch?.[0]?.split("@")[0] || "";
+    const tokens = local.split(/[._+\-]+/).filter((token) => /^[a-z]{2,15}$/i.test(token));
+    if (tokens.length < 2 || tokens.length > 4) return "";
+    const joined = tokens.map((token) => token[0].toUpperCase() + token.slice(1)).join(" ");
+    return /^[A-Z][a-z'&-]+(?:\s+[A-Z][a-z'&-]+){1,3}$/.test(joined) ? joined : "";
+  })();
+  const finalName = nameCandidate || emailName;
+  const headlineCandidate = explicitHeadline || headerSegments.find((segment) =>
+    segment !== nameCandidate &&
+    segment.length >= 3 &&
+    segment.length <= 90 &&
+    ROLE_WORD_RE.test(segment) &&
+    !NAME_NOISE_RE.test(segment) &&
+    !NAME_BOILERPLATE_RE.test(segment) &&
+    !NAME_LABEL_RE.test(segment) &&
+    !isPurePlaceLine(segment) &&
+    !/\b(?:block|street|road|phase|sector|paragon city)\b/i.test(segment) &&
+    !DATE_RANGE_RE.test(segment)
   ) || "";
 
-  const summaryLines = (sections.summary || []).slice(0, 9);
+  const summaryLines = (sections.summary || []).slice(0, 14);
   const summary = summaryLines.join(" ").replace(/\s+/g, " ").trim();
+  // A resume whose experience heading was OCR-lost leaves its job records
+  // inside the header region. A role line paired with a date range within
+  // ±1 line is strong evidence of an unclaimed work section — split the
+  // header there rather than dropping the records entirely. Fires whenever
+  // the claimed experience section holds fewer than two dated lines (a
+  // real work block almost always carries dates).
+  const expDateLines = (sections.experience || []).filter((line) => extractDateRange(line)).length;
+  if (expDateLines < 2 && (sections.header || []).length > 6) {
+    const headerLines = sections.header;
+    const startIndex = headerLines.findIndex((line, i) =>
+      isLikelyEntryTitle(line, "experience")
+      && (extractDateRange(line)
+        || (i > 0 && extractDateRange(headerLines[i - 1]) && !isLikelyEntryTitle(headerLines[i - 1], "experience"))
+        || (i + 1 < headerLines.length && extractDateRange(headerLines[i + 1]) && !isLikelyEntryTitle(headerLines[i + 1], "experience"))));
+    if (startIndex >= 0) {
+      const blockStart = startIndex > 0 && extractDateRange(headerLines[startIndex - 1])
+        && !isLikelyEntryTitle(headerLines[startIndex - 1], "experience") ? startIndex - 1 : startIndex;
+      sections.experience = (sections.experience || []).concat(headerLines.splice(blockStart));
+    }
+  }
   const experience = parseEntryBlocks(sections.experience || [], "experience").slice(0, 12);
+  // Shared-employer layouts ("ABC BANK — 2008 to Present" heading a block of
+  // "Role — dates" rows) leave the employer on the first record only. A
+  // following record with a role and dates but no org line of its own
+  // belongs to the same employer.
+  const ownOrgLine = (record) => String(record.details || "").split("\n").some((line) =>
+    ORG_WORD_RE.test(line) && line.length <= 70 && !ACTION_START_RE.test(line) && !THIRD_PERSON_START_RE.test(line));
+  for (let i = 1; i < experience.length; i += 1) {
+    const record = experience[i];
+    const previous = experience[i - 1];
+    if (!record.company && record.role && (record.start || record.end) && previous.company && !ownOrgLine(record)) {
+      record.company = previous.company;
+    }
+  }
+  // Auditor certifications ("Internal Auditor ISO 9001", "Lead Auditor API
+  // Q2") carry role vocabulary that pulls cert-grid cells into Experience. A
+  // bare auditor-standards record with no genuine job fields is a credential.
+  const AUDITOR_CERT_RE = /\bauditor\b[^\n]*\b(?:api\s*q\d|iso\s*\d{3,}|iatf|asq|ts\s*\d{4}|o?hsas|as\s+per\b)/i;
+  const auditorCerts = experience.filter((record) =>
+    AUDITOR_CERT_RE.test(record.role || "")
+    && !(record.company && ORG_WORD_RE.test(record.company)));
+  if (auditorCerts.length) {
+    for (const record of auditorCerts) {
+      experience.splice(experience.indexOf(record), 1);
+      (sections.certificates = sections.certificates || []).push(
+        (record.role + (record.start || record.end ? " (" + [record.start, record.end].filter(Boolean).join(" - ") + ")" : ""))
+          .replace(/^[.\s*•·]+/, "").replace(/[:\s]+$/, ""));
+    }
+  }
   // Two-column PDFs sometimes align a work date beside an education row.
   // If the exact same date range is present in Experience, do not duplicate
   // it onto an Education record unless it is independently listed there.
@@ -686,21 +2044,136 @@ export function parseTextIntoResume(source, existing = {}) {
     if (!date || !experienceDateKeys.has(date.start.toLowerCase() + "|" + date.end.toLowerCase())) return line;
     return line.replace(DATE_RANGE_RE, " ").replace(/\s*\|\s*/g, " ").replace(/\s+/g, " ").trim();
   }).filter(Boolean);
-  const education = parseEntryBlocks(educationLines, "education").slice(0, 8);
+  let education = parseEntryBlocks(educationLines, "education").slice(0, 8).map((record) => {
+    const out = { ...record };
+    const junkLead = /^[.·•«»'"*_—–\-|\s]+/;
+    // A degree value that is a place ("Roanoke, VA"), a single bare word
+    // ("Davis"), or punctuation junk is layout contamination, not a degree.
+    if (out.degree) {
+      const degree = out.degree.replace(junkLead, "").trim();
+      // "Bachelor of Science: Biotechnology, Biotechnology" — the field tail
+      // repeats after a comma; drop exact/suffix duplicates, and place or
+      // date segments that belong to location/start-end rather than degree.
+      const seenSegments = new Set();
+      const rawSegments = degree.split(/\s*,\s*/).map((part) => part.replace(/[«»'"*_—–\-|\s]+$/, "").trim());
+      const segments = [];
+      for (let index = 0; index < rawSegments.length; index += 1) {
+        const part = rawSegments[index];
+        if (!part) continue;
+        const pair = rawSegments[index + 1] ? part + ", " + rawSegments[index + 1] : null;
+        if (isPurePlaceLine(part) || DATE_RANGE_RE.test(part) || LONE_DATE_POINT_RE.test(part) || /^[A-Z]{2}$/.test(part)
+          || (pair && isPurePlaceLine(pair))) {
+          if (pair && isPurePlaceLine(pair)) index += 1;
+          continue;
+        }
+        const key = part.toLowerCase();
+        if (seenSegments.has(key) || [...seenSegments].some((prev) => prev.endsWith(key))) continue;
+        seenSegments.add(key);
+        segments.push(part);
+      }
+      const deduped = segments.join(", ");
+      if (!deduped || isPurePlaceLine(deduped) || (!DEGREE_RE.test(deduped) && deduped.split(/\s+/).filter(Boolean).length < 2)) out.degree = "";
+      else out.degree = deduped;
+    }
+    if (out.school) {
+      let school = out.school.replace(junkLead, "").trim();
+      // "Middle school education" is a field of study, not an institution —
+      // it carries no institutional anchor word at all.
+      if (!out.degree && /\beducation\b/i.test(school) && !/\b(university|college|institute|academy|school\s+of)\b/i.test(school)) {
+        out.degree = school;
+        school = "";
+      }
+      out.school = school;
+    }
+    return out;
+  });
   const projects = parseProjectEntries(sections.projects || []);
   const skills = extractSkillItems(sections.skills || []);
-  const certificates = (sections.certificates || []).map((line) => line.trim()).filter(Boolean).slice(0, 12).map((line) => ({
-    name: line,
-    issuer: "",
-    date: "",
-    link: "",
-  }));
-  const languages = (sections.languages || []).join(",").split(/[,;|•·]\s*|\n/).map((item) => item.trim()).filter(Boolean).slice(0, 12);
+  // Wrapped certificate rows merge into one credential: a line that is only a
+  // date, only a place, starts lowercase, or completes an open parenthesis
+  // continues the previous certificate.
+  const certLines = (sections.certificates || []).map((line) => line.trim()).filter(Boolean);
+  // "Certification in …" rows that landed inside an Education section are
+  // credentials, not degrees — reclassify them where they belong.
+  const eduCertSpill = education.filter((entry) => /^(?:on[- ]?going\s+)?certifications?\b/i.test(entry.degree || "") && !entry.school);
+  if (eduCertSpill.length) {
+    certLines.push(...eduCertSpill.map((entry) => entry.degree));
+    education = education.filter((entry) => !eduCertSpill.includes(entry));
+  }
+  const mergedCerts = [];
+  certLines.forEach((line) => {
+    const previous = mergedCerts[mergedCerts.length - 1];
+    const prevOpen = previous ? (previous.match(/[([{]/g) || []).length > (previous.match(/[)\]}]/g) || []).length : false;
+    const continuation = previous && (
+      prevOpen ||
+      /^[a-z(,;]/.test(line) ||
+      LONE_DATE_POINT_RE.test(line) ||
+      /^[A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3}\s*,\s*[A-Z]{2}\s*(?:[/|]?\s*(?:19|20)\d{2})?$/.test(line)
+    );
+    if (continuation) mergedCerts[mergedCerts.length - 1] += " " + line;
+    else mergedCerts.push(line);
+  });
+  // Issuers sit on their own line under the credential name ("Adult
+  // Education Centre Chicago, IL / 2017" under "TEACHING ASSISTANT COURSE").
+  // A line dominated by issuer vocabulary attaches to the previous cert.
+  const ISSUER_WORD_RE = /\b(centres?|centers?|institutes?|institutions?|colleges?|universit(?:y|ies)|academ(?:y|ies|ics)|schools?|boards?|associations?|councils?|societ(?:y|ies)|foundations?|corporations?|compan(?:y|ies)|inc|llc|ltd|gmbh|agencies|departments?|bureaus?|amazon|google|microsoft|apple|meta|ibm|cisco|oracle|pmi|axelos|isc2|comptia|coursera|udemy|edx|udacity|pluralsight|linkedin|skillsoft|hubspot|salesforce|adobe|autodesk|red\s?hat|linux|aws|azure|gcp|cambridge|oxford|harvard|stanford|mit|ielts|toefl|ets|pearson|vue|prometric|online|trainings?|learnings?|bootcamps?|codecademy|freecodecamp|kaggle|datacamp|courses?)\b/i;
+  const groupedCerts = [];
+  mergedCerts.forEach((line) => {
+    const previous = groupedCerts[groupedCerts.length - 1];
+    if (previous && ISSUER_WORD_RE.test(line) && !/\bcertif(?:ied|icate|ication|ications)|diploma|licensed?\b/i.test(line)) {
+      groupedCerts[groupedCerts.length - 1] += " ~~ " + line;
+    } else {
+      groupedCerts.push(line);
+    }
+  });
+  const certificates = groupedCerts.slice(0, 12).map((entry) => {
+    const [line, ...issuerParts] = entry.split(" ~~ ");
+    let name = line.trim();
+    let issuer = issuerParts.join(" ").trim();
+    // "Adult Education Centre Chicago, IL / 2017" — the issuer tail carries
+    // the credential year as well.
+    const issuerDate = issuer.match(/\s*[/|]?\s*\b((?:19|20)\d{2}x*)\s*$/);
+    const issuerDateValue = issuerDate ? issuerDate[1] : "";
+    if (issuerDate) issuer = issuer.replace(/\s*[/|]?\s*\b(?:19|20)\d{2}x*\s*$/, "").trim();
+    const dateMatch = name.match(/\b((?:19|20)\d{2}x*)\b/);
+    const urlMatch = name.match(/https?:\/\/\S+|www\.\S+/i);
+    const link = urlMatch ? urlMatch[0] : "";
+    if (urlMatch) name = name.replace(urlMatch[0], " ").trim();
+    // "AWS Certified DevOps — Amazon Web Services" / "PMP (PMI)".
+    const issuerSplit = name.match(/^(.+?)\s+[—–-]\s+(.+)$/) || name.match(/^(.+?)\s*\(([^()]{3,60})\)\s*$/);
+    if (issuerSplit && !/^\d/.test(issuerSplit[2])) {
+      name = issuerSplit[1].trim();
+      issuer = issuer ? issuer + " " + issuerSplit[2].trim() : issuerSplit[2].trim();
+    }
+    return { name: name.replace(/[,\s]+$/, ""), issuer: issuer.replace(/[,\s]+$/, ""), date: (dateMatch && dateMatch[1]) || issuerDateValue, link };
+  });
+  // Dot leaders ("Hindi ..... Native") separate a language from its level.
+  const languages = (sections.languages || [])
+    .join(" | ")
+    .replace(/\s*\.{2,}\s*/g, " — ")
+    .split(/[,;|•·]\s*|\n/)
+    .map((item) => {
+      const clean = item.trim().replace(/^[~»›▸‹•●▪◦‣*·\-–—]+\s*/, "").replace(/[:：]\s*$/, "").trim();
+      // "Fluent in Spanish" / "Native Spanish" normalize to "Spanish — Fluent"
+      // so the strict language-entry check below accepts inverted forms.
+      const inverted = clean.match(/^(native|fluent|professional|intermediate|basic|conversational|bilingual|elementary|proficient|mother tongue|cefr\s+[a-c][12]|[a-c][12])\s+(?:in|speaking|speaker of|speaker)\s+(.+)$/i)
+        || clean.match(/^(native|fluent|professional|intermediate|basic|conversational|bilingual|elementary|proficient|mother tongue|cefr\s+[a-c][12]|[a-c][12])\s+(.+)$/i);
+      if (inverted && isLanguageEntry(inverted[2])) return inverted[2].trim() + " — " + inverted[1].trim();
+      return clean;
+    })
+    // A languages-section item that is not language-shaped ("Advanced Excel",
+    // "reducing the time spent") is column bleed, not a language.
+    .filter((item) => isLanguageEntry(item)).slice(0, 12);
+  // Language cells that landed under a skills heading are recovered here —
+  // they were already excluded from skills by extractSkillItems.
+  extractSkillLanguageItems(sections.skills || []).forEach((entry) => {
+    if (languages.length < 12 && !languages.some((lang) => lang.toLowerCase() === entry.toLowerCase())) languages.push(entry);
+  });
   const interests = parseSimpleList(sections.interests || [], true, 30);
   const achievements = parseSimpleList(sections.achievements || [], false, 30);
   const profile = {
     ...existingProfile,
-    fullName: nameCandidate || existingProfile.fullName || "",
+    fullName: finalName || existingProfile.fullName || "",
     headline: headlineCandidate || existingProfile.headline || "",
     email: emailMatch ? emailMatch[0] : "",
     phone: phoneMatch ? phoneMatch.trim() : "",
@@ -708,21 +2181,34 @@ export function parseTextIntoResume(source, existing = {}) {
     github,
     website: extractLabeledValue(raw, ["portfolio", "website", "personal website"]) || websiteMatch || "",
     location: explicitLocation || (() => {
-      const placeRe = /\b(?:Lahore|Karachi|Islamabad|Rawalpindi|Peshawar|Quetta|Multan|Faisalabad|Hyderabad|Sialkot|Gujranwala)\b[^|•·]*\bPakistan\b|\bPakistan\b/i;
-      const index = header.findIndex((line) => /\b(?:Lahore|Karachi|Islamabad|Rawalpindi|Peshawar|Quetta|Multan|Faisalabad)\b.*\bPakistan\b/i.test(line));
-      if (index < 0) return existingProfile.location || "";
       const stripContact = (line) => String(line || "")
         .replace(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi, " ")
         .replace(/https?:\/\/\S+|www\.\S+/gi, " ")
         .replace(/\+?\d[\d .()/-]{7,}\d/g, " ")
         .replace(/\s+/g, " ").trim();
-      // Contact lines carry "Lahore, Pakistan | +92… | email" — keep only the
-      // segment that actually names the place.
-      const segments = stripContact(header[index]).split(/\s*[|•·]\s*/).map((part) => part.trim()).filter(Boolean);
-      const place = segments.find((part) => placeRe.test(part)) || segments[0] || "";
-      const previous = stripContact(header[index - 1]);
-      const addressPrefix = /\b(?:block|street|road|phase|sector|paragon|town|house|apartment|colony)\b/i.test(previous) ? previous : "";
-      return [addressPrefix, place].filter(Boolean).join(" ").replace(/^[|•·\s]+|[|•·\s]+$/g, "");
+      const segments = header.flatMap((line) =>
+        stripContact(line).split(/\s*[|•·*#§]\s*/).map((part) => part.trim()).filter(Boolean)
+      );
+      // 1. A segment that is only a place: "New York, NY", "Karachi, Pakistan".
+      const pure = segments.find((segment) => isPurePlaceLine(segment) && segment !== nameCandidate);
+      if (pure) return pure;
+      // 2. A "City, ST"/"City, Country" tail on an address line:
+      //    "123 Elm Street • College Park, MD 20741" → "College Park, MD".
+      //    Postal tails cover US ZIP, Canadian "K1A 0B1", UK "SW1A 1AA",
+      //    and Dutch "1234 AB" shapes.
+      const POSTAL_TAIL = String.raw`(?:\s+(?:\d{4,6}(?:-\d{4})?|\d{4}\s?[A-Z]{2}|[A-Z]\d[A-Z]\s?\d[A-Z]\d|[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}))?`;
+      for (const segment of segments) {
+        const tail = segment.match(new RegExp("([A-Z][A-Za-z'.]+(?:\\s+[A-Z][A-Za-z'.]+){0,3})\\s*,\\s*([A-Z]{2})" + POSTAL_TAIL + "$"))
+          || (() => {
+            const m = segment.match(/([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})\s*,\s*([A-Z][A-Za-z'.]+(?:\s+[A-Z][A-Za-z'.]+){0,3})\s*$/);
+            return m && COUNTRY_RE.test(m[2].trim()) ? m : null;
+          })();
+        if (tail && tail[1] && !/^(street|st|avenue|ave|road|rd|lane|ln|drive|dr|boulevard|blvd|knolls|parkway|pkwy|way|court|ct|block|phase|sector|floor|suite|apt|apartment|house|flat|nagar|colony|town|village)$/i.test(tail[1].trim().split(/\s+/).pop())) {
+          const location = tail[1].trim() + ", " + tail[2].trim();
+          if (location !== nameCandidate) return location;
+        }
+      }
+      return existingProfile.location || "";
     })(),
     summary: summary || "",
   };
@@ -763,12 +2249,99 @@ export function parseTextIntoResume(source, existing = {}) {
   if (!detected.education) warnings.push("No education section was confidently detected.");
   if (!detected.skills) warnings.push("No skills section was confidently detected.");
   if (!detected.email && !detected.phone) warnings.push("No email address or phone number was detected.");
+
+  // ---- Evidence trail -----------------------------------------------------
+  // Every populated field keeps the source line it came from, the page it
+  // was read on (when page metadata is supplied), the extraction method and
+  // a confidence score. Fields that could not be identified are flagged in
+  // `review` — empty is honest; guessing would be fabrication.
+  const pageTexts = Array.isArray(meta?.pageTexts) ? meta.pageTexts : null;
+  const probePage = (needle) => {
+    const text = String(needle || "").toLowerCase().replace(/\s+/g, " ").trim().slice(0, 40);
+    if (!pageTexts || !text) return null;
+    const index = pageTexts.findIndex((page) => page.toLowerCase().replace(/\s+/g, " ").includes(text));
+    return index >= 0 ? index + 1 : null;
+  };
+  const findSourceLine = (haystack, value) => {
+    const probe = String(value || "").toLowerCase().replace(/\s+/g, " ").trim();
+    if (!probe) return "";
+    const hit = (haystack || []).find((line) => line.toLowerCase().replace(/\s+/g, " ").includes(probe.slice(0, 30)));
+    return hit || "";
+  };
+  const ev = (value, haystack, method, confidence) => {
+    const sourceText = findSourceLine(haystack, value);
+    return {
+      value,
+      sourceText,
+      page: probePage(value) ?? probePage(sourceText),
+      method,
+      confidence: value ? confidence : 0,
+    };
+  };
+  const evidence = {};
+  const review = [];
+  const flag = (field, reason, sourceLine) => review.push({ field, reason, sourceLine: sourceLine || "" });
+  const expLines = sections.experience || [];
+  const eduLines = sections.education || [];
+  const projLines = sections.projects || [];
+  const certificationLines = sections.certificates || [];
+  const contactLines = [...header, ...(sections.contact || [])];
+  evidence["profile.fullName"] = ev(profile.fullName, contactLines, nameCandidate ? "header-segment" : "email-local-part", nameCandidate ? 0.9 : 0.5);
+  if (!profile.fullName) flag("profile.fullName", "No clear name detected — add it manually.");
+  else if (!nameCandidate) flag("profile.fullName", "Name inferred from the email address — verify it is correct.");
+  evidence["profile.headline"] = ev(profile.headline, contactLines, "header-segment", 0.85);
+  evidence["profile.email"] = ev(profile.email, raw.split("\n"), "regex", 0.95);
+  evidence["profile.phone"] = ev(profile.phone, raw.split("\n"), "regex", 0.9);
+  if (!profile.email && !profile.phone) flag("profile.email", "No email address or phone number was detected.");
+  evidence["profile.location"] = ev(profile.location, contactLines, "place-regex", 0.8);
+  evidence["profile.summary"] = ev(profile.summary, sections.summary || [], "section", 0.85);
+  experience.forEach((item, index) => {
+    const roleSource = findSourceLine(expLines, item.role);
+    evidence[`experience.${index}.role`] = ev(item.role, expLines, "entry-title", 0.75);
+    evidence[`experience.${index}.company`] = ev(item.company, expLines, "entry-org", 0.7);
+    evidence[`experience.${index}.dates`] = {
+      value: [item.start, item.end].filter(Boolean).join(" – ") || "",
+      sourceText: roleSource,
+      page: probePage(roleSource),
+      method: "date-range",
+      confidence: item.start || item.end ? 0.9 : 0,
+    };
+    if (!item.company) flag(`experience.${index}.company`, "Employer not detected — verify this entry.", roleSource);
+  });
+  education.forEach((item, index) => {
+    evidence[`education.${index}.degree`] = ev(item.degree, eduLines, "degree-line", 0.7);
+    evidence[`education.${index}.school`] = ev(item.school, eduLines, "institution", 0.7);
+    if (!item.degree) flag(`education.${index}.degree`, "Degree not detected — verify this record.", findSourceLine(eduLines, item.school));
+    if (!item.school) flag(`education.${index}.school`, "Institution not detected — verify this record.", findSourceLine(eduLines, item.degree));
+  });
+  projects.forEach((item, index) => {
+    evidence[`projects.${index}.name`] = ev(item.name, projLines, "entry-title", 0.75);
+    if (item.technologies) evidence[`projects.${index}.technologies`] = ev(item.technologies, projLines, "tech-list", 0.7);
+  });
+  certificates.forEach((item, index) => {
+    evidence[`certificates.${index}.name`] = ev(item.name, certificationLines, "cert-name", 0.75);
+    evidence[`certificates.${index}.issuer`] = ev(item.issuer, certificationLines, "cert-issuer", 0.65);
+    if (!item.issuer) flag(`certificates.${index}.issuer`, "Issuer not detected — verify this credential.", findSourceLine(certificationLines, item.name));
+  });
+  evidence.skills = { value: skills, count: skills.length, method: "skill-list", confidence: skills.length ? 0.8 : 0 };
+  evidence.languages = { value: languages, count: languages.length, method: "list", confidence: languages.length ? 0.75 : 0 };
+  const confidenceValues = Object.values(evidence)
+    .flatMap((entry) => (entry && typeof entry === "object" && "confidence" in entry ? [entry.confidence] : []))
+    .filter((value) => value > 0);
+  const meanConfidence = confidenceValues.length
+    ? Math.round((confidenceValues.reduce((a, b) => a + b, 0) / confidenceValues.length) * 100) / 100
+    : 0;
+
   const report = {
     characters: raw.length,
     rawPreview: raw.slice(0, 6000),
     detected,
     headingLines,
     warnings,
+    evidence,
+    review,
+    confidence: meanConfidence,
+    ocr: Boolean(meta?.ocrAttempted),
     valid: raw.length >= 80 && contentFound && (identityFound || sectionTotal >= 2),
     message: raw.length < 80
       ? "The file contains too little readable text to safely build a resume."
@@ -1001,50 +2574,129 @@ export function pdfPageToLines(contentItems, annotations, viewportWidth) {
       }
     });
 
+  return positionedToLines(positioned, viewportWidth);
+}
+
+/**
+ * Convert OCR word boxes into pdf.js-style positioned items so the shared
+ * line/column builder treats both text sources identically.
+ * `words` items need { text, bbox: {x0, y0, x1, y1}, confidence? } in pixel
+ * space of the rendered canvas; `scale` maps pixels back to PDF units and
+ * `pageHeight` flips the y axis into PDF's bottom-up user space. The y value
+ * approximates the glyph baseline so row clustering matches pdf.js items.
+ */
+export function ocrWordsToPositioned(words, pageHeight, scale) {
+  const s = Number(scale) || 1;
+  const height = Number(pageHeight) || 0;
+  return (words || [])
+    .filter((word) => word && String(word.text || "").trim())
+    .map((word) => {
+      const box = word.bbox || word;
+      const x0 = Number(box.x0 ?? box.x ?? 0) / s;
+      const y0 = Number(box.y0 ?? box.y ?? 0) / s;
+      const x1 = Number(box.x1 ?? box.x0 ?? 0) / s;
+      const y1 = Number(box.y1 ?? box.y0 ?? 0) / s;
+      return {
+        text: String(word.text).trim(),
+        x: x0,
+        y: Math.max(0, height - Math.max(y0, y1)),
+        width: Math.max(1, x1 - x0),
+        height: Math.max(1, y1 - y0),
+        conf: Number.isFinite(word.confidence) ? word.confidence : undefined,
+      };
+    });
+}
+
+/**
+ * Reconstruct ordered text lines from positioned text items
+ * ({text, x, y, width, height}) regardless of source — PDF.js text runs,
+ * OCR word boxes, or unit-test fixtures. `y` follows PDF convention
+ * (bottom-up, near the glyph baseline). Returns { lines, columnDetected }.
+ */
+export function positionedToLines(positioned, viewportWidth, debug) {
   positioned.sort((a, b) => (b.y - a.y) || (a.x - b.x));
   const rows = [];
   positioned.forEach((item) => {
-    let row = rows.find((candidate) => Math.abs(candidate.y - item.y) <= Math.max(2.2, Math.min(item.height, 14) * 0.22));
-    if (!row) {
-      row = { y: item.y, items: [] };
-      rows.push(row);
-    }
-    row.items.push(item);
-  });
-  rows.sort((a, b) => b.y - a.y);
-
-  const rowStarts = rows.flatMap((row) => {
-    const sorted = [...row.items].sort((a, b) => a.x - b.x);
-    const starts = [];
-    let previousRight = null;
-    sorted.forEach((item) => {
-      if (previousRight === null || item.x - previousRight > 58) starts.push(item.x);
-      previousRight = item.x + item.width;
+    // Row membership by vertical-span overlap: pdf.js items on a line share a
+    // baseline, but OCR word boxes for one visual row vary in height (mixed
+    // fonts, icon glyphs), so baseline distance alone fragments headers into
+    // separate rows. Two items belong together when their spans overlap by at
+    // least half of the smaller span, with a baseline-proximity fallback.
+    const itemHeight = Math.max(1, item.height || 0);
+    const row = rows.find((candidate) => {
+      const rowHeight = Math.max(1, candidate.height || 0);
+      const overlap = Math.min(candidate.y + rowHeight, item.y + itemHeight) - Math.max(candidate.y, item.y);
+      if (overlap >= Math.min(rowHeight, itemHeight) * 0.5) return true;
+      return Math.abs(candidate.y - item.y) <= Math.max(2.2, Math.min(itemHeight, 14) * 0.22);
     });
-    return starts;
-  }).filter((x) => Number.isFinite(x)).sort((a, b) => a - b);
-  let columnSplit = null;
-  let largestGap = 0;
-  for (let index = 1; index < rowStarts.length; index += 1) {
-    const gap = rowStarts[index] - rowStarts[index - 1];
-    const split = (rowStarts[index] + rowStarts[index - 1]) / 2;
-    const leftCount = rowStarts.filter((x) => x < split).length;
-    const rightCount = rowStarts.filter((x) => x >= split).length;
-    if (
-      gap > largestGap &&
-      gap > 62 &&
-      split > viewportWidth * 0.27 &&
-      split < viewportWidth * 0.76 &&
-      leftCount >= 3 &&
-      rightCount >= 3
-    ) {
-      largestGap = gap;
-      columnSplit = split;
+    if (!row) {
+      rows.push({ y: item.y, height: itemHeight, items: [item] });
+    } else {
+      const top = Math.max(row.y + row.height, item.y + itemHeight);
+      row.y = Math.min(row.y, item.y);
+      row.height = Math.max(1, top - row.y);
+      row.items.push(item);
     }
-  }
+  });
+  rows.sort((a, b) => (b.y + b.height) - (a.y + a.height));
+
+  // Un-weave rows where two text flows were clustered into one: a small-
+  // font line nested inside a taller row's vertical span (or bridged by
+  // an oversize box) shares the row and scrambles word order. Items on
+  // one visual line share a baseline — a baseline gap > ~55% of the
+  // median height splits the row. Tall "bridge" items (logos, drop caps,
+  // merged glyph boxes) join the cluster nearest their centre.
+  const medianHeight = (list) => {
+    const hs = list.map((item) => Math.max(1, item.height || 0)).sort((a, b) => a - b);
+    return hs[Math.floor(hs.length / 2)] || 1;
+  };
+  const toSubRow = (list) => {
+    let top = -Infinity;
+    let bottom = Infinity;
+    list.forEach((item) => {
+      top = Math.max(top, item.y + (item.height || 0));
+      bottom = Math.min(bottom, item.y);
+    });
+    return { y: bottom, height: Math.max(1, top - bottom), items: list };
+  };
+  const splitRowByBaseline = (row) => {
+    const items = row.items;
+    if (items.length < 4) return [row];
+    const med = medianHeight(items);
+    const sorted = [...items].sort((a, b) => a.y - b.y);
+    const groups = [[sorted[0]]];
+    for (let i = 1; i < sorted.length; i += 1) {
+      if (sorted[i].y - sorted[i - 1].y > med * 0.55) groups.push([]);
+      groups[groups.length - 1].push(sorted[i]);
+    }
+    if (groups.length < 2 || groups.some((g) => g.length < 2)) return [row];
+    // Reassign bridge items: a box much taller than the median straddles
+    // clusters — it belongs with the baseline nearest its centre.
+    const bridges = groups.flat().filter((item) => Math.max(1, item.height || 0) > med * 1.8);
+    bridges.forEach((item) => {
+      const means = groups.map((g) => g.filter((other) => !bridges.includes(other)))
+        .map((g) => (g.length ? g.reduce((s, other) => s + other.y, 0) / g.length : -Infinity));
+      const centre = item.y + (item.height || 0) / 2;
+      let best = 0;
+      let bestDist = Infinity;
+      means.forEach((mean, gi) => {
+        const dist = Math.abs(mean - centre);
+        if (dist < bestDist) { bestDist = dist; best = gi; }
+      });
+      groups.forEach((g, gi) => {
+        const at = g.indexOf(item);
+        if (gi === best && at < 0) g.push(item);
+        if (gi !== best && at >= 0) g.splice(at, 1);
+      });
+    });
+    return groups.map(toSubRow);
+  };
+  const wovenRows = rows.splice(0);
+  wovenRows.forEach((row) => rows.push(...splitRowByBaseline(row)));
+  rows.sort((a, b) => (b.y + b.height) - (a.y + a.height));
 
   const makeLine = (items) => {
-    const sorted = items.sort((a, b) => a.x - b.x);
+    const sorted = [...items].sort((a, b) => a.x - b.x);
     let line = "";
     let previousRight = null;
     sorted.forEach((item) => {
@@ -1056,81 +2708,272 @@ export function pdfPageToLines(contentItems, annotations, viewportWidth) {
     return line.trim();
   };
 
-  // A right-side zone that shares nearly every baseline with left content is
-  // not an independent column — it is an aligned field strip (right-aligned
-  // dates, link labels, locations). An independent rail carries its own rows
-  // and usually its own section headings. Date-dominant strips qualify too.
-  // Reading those pages as one column keeps "Role | Company   Apr 2026 –
-  // Present" as a single line instead of detaching the dates into a block.
-  if (columnSplit !== null) {
-    const rightLines = [];
-    let spanningRows = 0;
-    let rightRows = 0;
-    rows.forEach((row) => {
-      const left = row.items.filter((item) => item.x < columnSplit);
-      const right = row.items.filter((item) => item.x >= columnSplit);
-      if (right.length) {
-        rightRows += 1;
-        rightLines.push(makeLine([...right]));
-        if (left.length) spanningRows += 1;
-      }
-    });
-    const dateish = rightLines.filter((text) => extractDateRange(text)).length;
-    const headingish = rightLines.filter((text) => SECTION_PATTERNS.some(([, pattern]) => pattern.test(normalizeSectionHeading(text)))).length;
-    const metaZone = rightLines.length >= 2 && headingish === 0 &&
-      (dateish / rightLines.length >= 0.5 || spanningRows / rightRows >= 0.85);
-    if (metaZone) columnSplit = null;
-  }
-
-  let pageLines;
-  if (columnSplit !== null) {
-    const leftColumn = [];
-    const rightColumn = [];
-    rows.forEach((row) => {
-      const left = row.items.filter((item) => item.x < columnSplit);
-      const right = row.items.filter((item) => item.x >= columnSplit);
-      if (left.length) leftColumn.push({ y: row.y, text: makeLine(left) });
-      if (right.length) rightColumn.push({ y: row.y, text: makeLine(right) });
-    });
-
-    // Read the column whose content starts higher first — in rail layouts the
-    // main column's name/title usually sits above the rail's first line.
-    let primary = leftColumn;
-    let secondary = rightColumn;
-    if (rightColumn.length && leftColumn.length) {
-      const yDelta = rightColumn[0].y - leftColumn[0].y;
-      if (yDelta > 1 || (Math.abs(yDelta) <= 1 && rightColumn.length > leftColumn.length)) {
-        primary = rightColumn;
-        secondary = leftColumn;
+  // Column geometry: columns are vertical x-bands separated by gutters —
+  // x-ranges almost no text item spans. Detected from the occupancy
+  // histogram of item intervals, so it works for variable column widths,
+  // narrow sidebars and sparse rails without a start-count minimum.
+  const detectGutters = (bandRows) => {
+    let minX = Infinity;
+    let maxX = -Infinity;
+    bandRows.forEach((row) => row.items.forEach((item) => {
+      minX = Math.min(minX, item.x);
+      maxX = Math.max(maxX, item.x + item.width);
+    }));
+    const span = maxX - minX;
+    if (!Number.isFinite(span) || span < 130) return [];
+    const step = 3;
+    const bins = new Array(Math.ceil(span / step) + 1).fill(0);
+    bandRows.forEach((row) => row.items.forEach((item) => {
+      const i0 = Math.max(0, Math.floor((item.x - minX) / step));
+      const i1 = Math.min(bins.length - 1, Math.ceil((item.x + item.width - minX) / step));
+      for (let i = i0; i <= i1; i += 1) bins[i] += 1;
+    }));
+    const peak = Math.max(...bins);
+    if (!peak) return [];
+    const thresh = Math.max(1, Math.ceil(peak * 0.05));
+    const gutters = [];
+    let run = -1;
+    for (let i = 0; i <= bins.length; i += 1) {
+      if (i < bins.length && bins[i] <= thresh) {
+        if (run < 0) run = i;
+      } else if (run >= 0) {
+        const width = (i - run) * step;
+        const cx = minX + (run + (i - run) / 2) * step;
+        // Interior only — a column cut must leave real content on both
+        // sides, so require ≥2 rows entirely left and entirely right of
+        // the void.
+        const leftRows = bandRows.filter((row) => row.items.some((item) => item.x + item.width <= minX + run * step)).length;
+        const rightRows = bandRows.filter((row) => row.items.some((item) => item.x >= minX + i * step)).length;
+        if (width >= 14 && leftRows >= 2 && rightRows >= 2 && cx > minX + span * 0.1 && cx < maxX - span * 0.1) {
+          gutters.push({ x: cx, width });
+        }
+        run = -1;
       }
     }
+    // Strongest first; at most two gutters (three columns). Deeper nesting
+    // is rare in resumes and over-splitting is worse than merging.
+    return gutters.sort((a, b) => b.width - a.width).slice(0, 2).map((g) => g.x).sort((a, b) => a - b);
+  };
 
-    // Hoist each column's pre-heading preamble (name, headline, contact rows)
-    // into the document header. Without this, a name placed at the top of the
-    // main column lands inside the rail's last section and is never detected.
-    const preamble = [];
-    const preambleSeen = new Set();
-    const hoistPreamble = (column) => {
-      const texts = column.map((entry) => entry.text);
-      const { sections } = splitResumeSections(texts);
-      const head = (sections.header || []).slice(0, 4);
-      head.forEach((line) => {
-        const key = line.toLowerCase();
-        if (!preambleSeen.has(key)) {
-          preambleSeen.add(key);
-          preamble.push(line);
+  // A row is "spanning" when one of its items crosses a gutter — a
+  // full-width heading or paragraph, not a multi-column row.
+  const rowSpansGutter = (row, gutters) =>
+    gutters.some((g) => row.items.some((item) => item.x < g - 4 && item.x + item.width > g + 4));
+
+  // Which column band an item belongs to (by its center when it straddles).
+  const colOf = (item, gutters) => {
+    const cx = item.x + item.width / 2;
+    let column = 0;
+    gutters.forEach((g) => { if (cx >= g) column += 1; });
+    return column;
+  };
+
+  // A "rail" is a field strip riding alongside the main column — aligned
+  // dates, places, links, phones — not an independent column. Its cells
+  // merge back into the row they annotate (as a "|" cell) instead of
+  // forming a separate emitted column.
+  const isRailColumn = (colRows, otherYs) => {
+    if (colRows.length < 1) return false;
+    const texts = colRows.map((entry) => entry.text);
+    const headingish = texts.filter((t) => SECTION_PATTERNS.some(([, pattern]) => pattern.test(normalizeSectionHeading(t)))).length;
+    if (headingish) return false;
+    const meta = texts.filter((t) =>
+      extractDateRange(t) ||
+      LONE_DATE_POINT_RE.test(t) ||
+      isPurePlaceLine(t) ||
+      /@|https?:|www\.|linkedin|github/i.test(t) ||
+      /^[+()\-\s.\d]{7,}$/.test(t)
+    ).length;
+    const aligned = colRows.filter((entry) => otherYs.some((y) => Math.abs(y - entry.y) <= 4)).length;
+    return meta / colRows.length >= 0.5 || (aligned / colRows.length >= 0.85 && meta / colRows.length >= 0.3);
+  };
+
+  // Entry-title-shaped lines are where rail cells belong — a rail date
+  // vertically centered on a job block attaches to the record's title row.
+  const isTitleishRow = (text) => {
+    const t = String(text || "").trim();
+    if (!t || t.length > 62 || ACTION_START_RE.test(t) || THIRD_PERSON_START_RE.test(t)) return false;
+    return ROLE_WORD_RE.test(t) || isDegreeLine(t) || INSTITUTION_RE.test(t) || ORG_WORD_RE.test(t)
+      || /^[A-Z][\w'.&-]*(?:\s+[A-Z][\w'.&-]*){0,3}$/.test(t);
+  };
+
+  // Segment the page into bands at full-width rows. A page can carry a
+  // column layout in one band and flow text in another — each band gets
+  // its own gutter decision instead of one page-wide guess.
+  const provisionalGutters = detectGutters(rows);
+  const bands = [];
+  let band = [];
+  rows.forEach((row) => {
+    if (provisionalGutters.length && rowSpansGutter(row, provisionalGutters)) {
+      if (band.length) bands.push(band);
+      bands.push([row]);
+      band = [];
+    } else band.push(row);
+  });
+  if (band.length) bands.push(band);
+  if (!bands.length) bands.push(rows.filter(Boolean));
+
+  let columnDetected = false;
+  const preamble = [];
+  const preambleSeen = new Set();
+  const bodyLines = [];
+  // Hoist each column's pre-heading preamble (name, headline, contact rows)
+  // into the document header. Without this, a name placed at the top of the
+  // main column lands inside the rail's last section and is never detected.
+  const hoistPreamble = (column) => {
+    const texts = column.map((entry) => entry.text);
+    const { sections } = splitResumeSections(texts);
+    const head = (sections.header || []).slice(0, 4);
+    head.forEach((line) => {
+      const key = line.toLowerCase();
+      if (!preambleSeen.has(key)) {
+        preambleSeen.add(key);
+        preamble.push(line);
+      }
+    });
+    // Slice only what was actually hoisted — a heading-less column would
+    // otherwise have its whole body classified as header and dropped.
+    return texts.slice(head.length);
+  };
+
+  bands.forEach((bandRows, bandIndex) => {
+    const gutters = bandRows.length === 1 ? [] : detectGutters(bandRows);
+    if (!gutters.length) {
+      bandRows.forEach((row) => {
+        const line = makeLine(row.items);
+        if (line) bodyLines.push(line);
+      });
+      return;
+    }
+    const numCols = gutters.length + 1;
+
+    // Partition every row's items into column cells; keep the row↔cell
+    // mapping so rail cells can re-attach to a neighbouring content row.
+    const rowCells = [];
+    const columns = Array.from({ length: numCols }, () => []);
+    bandRows.forEach((row, rowIndex) => {
+      const cells = Array.from({ length: numCols }, () => []);
+      row.items.forEach((item) => cells[colOf(item, gutters)].push(item));
+      rowCells.push({ row, cells });
+      cells.forEach((items, ci) => {
+        if (items.length) columns[ci].push({ y: row.y, rowIndex, items, text: makeLine(items) });
+      });
+    });
+
+    // Classify each column. A strip with a single cell or dominated by
+    // meta fields (dates, places, links) is a rail — its cells merge back
+    // into the row they annotate. Columns with ≥2 substantive entries are
+    // real content columns.
+    const otherYsOf = (ci) => columns.flatMap((col, cj) => (cj === ci ? [] : col.map((entry) => entry.y)));
+    const headingishCell = (text) => SECTION_PATTERNS.some(([, pattern]) => pattern.test(normalizeSectionHeading(text)));
+    const rails = columns.map((col, ci) => col.length < 2 || isRailColumn(col, otherYsOf(ci)));
+    // A column dominated by section headings is a heading rail — its cells
+    // belong spliced into the main column at the y each heading tops, not
+    // emitted as a column of bare headings after all content.
+    const headingRails = columns.map((col, ci) =>
+      !rails[ci] && col.length >= 2 && col.filter((entry) => headingishCell(entry.text)).length / col.length >= 0.5);
+    const contentIndexes = columns.map((_, ci) => ci).filter((ci) => !rails[ci] && !headingRails[ci]);
+    if (!contentIndexes.length) contentIndexes.push(0);
+    // The main column owns rail attachments — the content column with the
+    // most rows is where dated/meta records live.
+    const mainIndex = contentIndexes.reduce((best, ci) => (columns[ci].length > columns[best].length ? ci : best), contentIndexes[0]);
+
+    // Attach each rail cell to the nearest title-shaped row in the main
+    // column (rail cells are vertically centred on their record, so the
+    // closest title row — not the y-overlapping row — is the anchor). Rail
+    // items keep their x, so `makeLine` re-emits them as a "|" cell.
+    columns.forEach((col, ci) => {
+      if (ci === mainIndex || (!rails[ci] && !headingRails[ci])) return;
+      col.forEach((entry) => {
+        if (headingRails[ci] && headingishCell(entry.text)) return;
+        // Only dateish cells roam to a title row — a rail date centred on
+        // a record block anchors to its title. Other cells attach to the
+        // row they share a baseline with.
+        const roam = Boolean(extractDateRange(entry.text) || LONE_DATE_POINT_RE.test(entry.text));
+        let target = null;
+        let bestDist = Infinity;
+        let targetTitleish = false;
+        columns[mainIndex].forEach((candidate) => {
+          const dist = Math.abs(candidate.y - entry.y);
+          const titleish = roam && dist <= 40 && isTitleishRow(candidate.text);
+          if ((titleish && (!targetTitleish || dist < bestDist)) || (!targetTitleish && dist < bestDist)) {
+            target = candidate;
+            bestDist = dist;
+            targetTitleish = titleish;
+          }
+        });
+        if (target) {
+          rowCells[target.rowIndex].cells[mainIndex].push(...entry.items);
+          rowCells[entry.rowIndex].cells[ci] = [];
         }
       });
-      return texts.slice(sections.header?.length || 0);
-    };
-    const primaryLines = hoistPreamble(primary);
-    const secondaryLines = hoistPreamble(secondary);
+    });
 
-    pageLines = [...preamble, ...primaryLines, "", ...secondaryLines].filter((line, index, all) => line || (index > 0 && index < all.length - 1));
-  } else {
-    pageLines = rows.map((row) => makeLine(row.items)).filter(Boolean);
+    // Splice heading-rail cells into the main column's emission list at
+    // the y each heading tops. Consecutive heading cells (a heading
+    // wrapping two rail lines) join into one line.
+    const extraLines = new Map();
+    columns.forEach((col, ci) => {
+      if (!headingRails[ci]) return;
+      const med = medianHeight(col.flatMap((entry) => entry.items));
+      const headings = [];
+      [...col].sort((a, b) => b.y - a.y).forEach((entry) => {
+        const last = headings[headings.length - 1];
+        if (last && headingishCell(last.text) && headingishCell(entry.text) && last.y - entry.y <= med * 2.2) {
+          last.text += " " + entry.text;
+        } else {
+          headings.push({ y: entry.y, text: entry.text });
+        }
+      });
+      extraLines.set(mainIndex, (extraLines.get(mainIndex) || []).concat(headings));
+    });
+
+    // A genuine multi-column layout — not just a lone-cell strip folded
+    // back into its row — is what the flag reports.
+    if (contentIndexes.length >= 2) columnDetected = true;
+    const canHoist = bandIndex === 0;
+    // A column carrying its own section headings is a real semantic
+    // column — emit it column-major. Heading-less cells sharing baselines
+    // stay piped for the sectionizer's lazy "|" routing.
+    const columnIsSectioned = (ci) => columns[ci].some((entry) =>
+      SECTION_PATTERNS.some(([, pattern]) => pattern.test(normalizeSectionHeading(entry.text))));
+    const hasSectioned = contentIndexes.some(columnIsSectioned);
+    const shared = rowCells.filter(({ cells }) => contentIndexes.filter((ci) => cells[ci].length).length >= 2).length;
+    if (contentIndexes.length >= 2 && !hasSectioned && shared / rowCells.length >= 0.6) {
+      const column = rowCells.map(({ row, cells }) => ({
+        y: row.y,
+        text: makeLine(cells.flat()),
+      })).filter((entry) => entry.text);
+      bodyLines.push(...(canHoist ? hoistPreamble(column) : column.map((entry) => entry.text)));
+      return;
+    }
+    // Reading order: the content column that starts highest first (a rail
+    // layout's name/title usually sits at the top of the main column),
+    // then left-to-right for the rest.
+    const ordered = contentIndexes
+      .map((ci) => ({ ci, firstY: columns[ci].length ? columns[ci][0].y : -Infinity }))
+      .sort((a, b) => (b.firstY - a.firstY) || (a.ci - b.ci));
+    ordered.forEach(({ ci }, order) => {
+      const column = columns[ci]
+        .map((entry) => ({ y: entry.y, text: makeLine(rowCells[entry.rowIndex].cells[ci]) }))
+        .concat(extraLines.get(ci) || [])
+        .filter((entry) => entry.text)
+        .sort((a, b) => b.y - a.y);
+      if (!column.length) return;
+      if (order > 0) bodyLines.push("");
+      bodyLines.push(...(canHoist ? hoistPreamble(column) : column.map((entry) => entry.text)));
+    });
+  });
+
+  const pageLines = [...preamble, ...bodyLines].filter((line, index, all) => line || (index > 0 && index < all.length - 1));
+  const result = { lines: pageLines, columnDetected };
+  if (debug) {
+    result.bands = bands.map((bandRows) => ({
+      rows: bandRows.map((row) => ({ y: row.y, line: makeLine(row.items), xs: row.items.map((item) => Math.round(item.x)) })),
+    }));
+    result.preamble = preamble;
   }
-  return { lines: pageLines, columnDetected: columnSplit !== null };
+  return result;
 }
 
 /** Filename-safe document title used when printing/exporting the resume. */

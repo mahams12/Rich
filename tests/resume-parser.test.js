@@ -15,6 +15,8 @@ import {
   parseCsv,
   parseTextIntoResume,
   pdfPageToLines,
+  positionedToLines,
+  ocrWordsToPositioned,
   resumePrintTitle,
   safeResume,
   splitOutsideParentheses,
@@ -230,6 +232,283 @@ Python, Django`;
   assert.equal(resume.experience[0].end, "Aug 2021");
 });
 
+// ── Regression tests: bugs found in the image-PDF dataset audit ───────────
+
+test("numeric YYYY-MM and MM/YYYY dates bound experience entries", () => {
+  const text = `Glenn Young
+glenn@example.com
+
+EXPERIENCE
+React Developer
+BravDev
+2017-04 - present
+Built dashboards.
+
+Junior Java Developer
+ASPTech
+2013-06 - 2016-07
+Shipped services.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience.length, 2);
+  assert.equal(resume.experience[0].start, "2017-04");
+  assert.equal(resume.experience[0].end, "present");
+  assert.equal(resume.experience[1].start, "2013-06");
+  assert.equal(resume.experience[1].end, "2016-07");
+});
+
+test("redacted 20xx dates parse and never leak into company names", () => {
+  const text = `JESSE KENDALL
+jkendall@example.com
+
+EXPERIENCE
+SENIOR ACCOUNTANT
+ABC SERVICE AUTHORITY, College Park, MD
+20xx - Present
+Prepared statements.
+
+EDUCATION
+XYZ UNIVERSITY
+Bachelor of Business Administration in Accounting (20xx)`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience[0].start, "20xx");
+  assert.equal(resume.experience[0].end, "Present");
+  assert.equal(resume.experience[0].location, "College Park, MD");
+  assert.match(resume.education[0].degree, /Business Administration/);
+});
+
+test("trailing 'City, ST' splits off org names ending in on/in (Knewton, Amazon)", () => {
+  const text = `John Doe
+john@example.com
+
+EXPERIENCE
+Python Developer
+Knewton
+Pittsburgh, PA
+April 2016 - September 2018
+Built things.
+
+Python Developer
+Amazon
+Seattle, WA
+Jan 2010 - Mar 2016
+Shipped things.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience.length, 2);
+  assert.equal(resume.experience[0].company, "Knewton");
+  assert.equal(resume.experience[0].location, "Pittsburgh, PA");
+  assert.equal(resume.experience[1].company, "Amazon");
+  assert.equal(resume.experience[1].location, "Seattle, WA");
+});
+
+test("titles ending in function-word suffixes still bound entries (Director, Administrator)", () => {
+  const text = `Amya Schulist
+amya@example.com
+
+EXPERIENCE
+PATIENT ADVOCATE & OFFICE ADMINISTRATOR
+New York, NY
+09/2014 - present
+Advocated for patients.
+
+PATIENT ADVOCATE
+Philadelphia, PA
+07/2006 - 10/2011
+Handled claims.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience.length, 2);
+  assert.match(resume.experience[0].role, /ADMINISTRATOR/);
+  assert.equal(resume.experience[1].role, "PATIENT ADVOCATE");
+  assert.equal(resume.experience[0].location, "New York, NY");
+});
+
+test("present-tense verb-led lines are never treated as employers", () => {
+  const text = `Jane Doe
+jane@example.com
+
+EXPERIENCE
+OFFICE ADMINISTRATOR
+Acme Corp, New York, NY
+Jan 2020 - Present
+Schedules meetings and coordinates calendars.
+Conducts onboarding for new hires.
+Consistently reports to the operations director.
+Perform other related duties as assigned.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience.length, 1);
+  assert.equal(resume.experience[0].company, "Acme Corp");
+  assert.equal(resume.experience[0].location, "New York, NY");
+  assert.match(resume.experience[0].details, /Schedules meetings/);
+  assert.match(resume.experience[0].details, /Perform other related duties/);
+});
+
+test("sentence fragments and wrapped bullets cannot become company names", () => {
+  const text = `Dev Rao
+dev@example.com
+
+EXPERIENCE
+DATA ANALYST
+Quantix is a leading global brand in analytics consulting.
+Mumbai, India
+Mar 2019 - Present
+Analyzed trends.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience[0].company, "");
+  assert.match(resume.experience[0].details, /leading global brand/);
+});
+
+test("role-first lazy pipes route to experience, institution-first to education", () => {
+  const text = `Harper Stewart
+harper@example.com
+
+EXPERIENCE
+ENGLISH TEACHER / Pathways Primary School
+Jacksonville, FL
+2015 - Present
+Taught English.
+
+EDUCATION
+University of Illinois, Chicago, IL / B.S. GENERAL EDUCATION
+2011 - 2013`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience[0].company, "Pathways Primary School");
+  assert.equal(resume.experience[0].role, "ENGLISH TEACHER");
+  assert.match(resume.education[0].degree, /GENERAL EDUCATION|B\.S\./);
+});
+
+test("American dotted degrees (M.S., B.S.) bound education records and keep field", () => {
+  const text = `John Gonzalez
+john@example.com
+
+EDUCATION
+M.S., Computer Science
+University of Chicago
+Chicago, IL
+2014 - 2016
+
+B.S., Computer Science
+University of Pittsburgh
+Pittsburgh, PA
+2010 - 2014`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.education.length, 2);
+  assert.match(resume.education[0].degree, /M\.S\./);
+  assert.match(resume.education[0].degree, /Computer Science/);
+  assert.equal(resume.education[0].school, "University of Chicago");
+  assert.equal(resume.education[1].school, "University of Pittsburgh");
+});
+
+test("institution-first education lines still capture the degree", () => {
+  const text = `Lee Artist
+lee@example.com
+
+EDUCATION
+FAIRFIELD UNIVERSITY
+Master of Art degree in Art History, June 2003
+Painted yearbook cover
+Edited Campus Art Journal
+
+YALE UNIVERSITY
+Bachelor of Arts degree in Fine Arts, June 2001`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.education.length, 2);
+  assert.match(resume.education[0].degree, /Master of Art/);
+  assert.equal(resume.education[0].school, "FAIRFIELD UNIVERSITY");
+  assert.match(resume.education[1].degree, /Bachelor of Arts/);
+  assert.ok(!/Journal|yearbook/i.test(resume.education[0].degree));
+});
+
+test("company-first layout swaps role and organization", () => {
+  const text = `Pat Kumar
+pat@example.com
+
+EXPERIENCE
+Infosys Ltd
+Senior QA Manager
+Feb 2011 - Present
+Led QA teams.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.experience[0].company, "Infosys Ltd");
+  assert.match(resume.experience[0].role, /Senior QA Manager/);
+});
+
+test("certification issuer lines attach to their credential", () => {
+  const text = `Sam Lee
+sam@example.com
+
+CERTIFICATIONS
+TEACHING ASSISTANT COURSE
+Adult Education Centre Chicago, IL / 2017
+
+CELTA
+Cambridge CELTA Course Online / 2019`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.certificates.length, 2);
+  assert.match(resume.certificates[0].name, /TEACHING ASSISTANT COURSE/);
+  assert.match(resume.certificates[0].issuer + " " + resume.certificates[0].name, /Adult Education Centre/);
+});
+
+test("'as'-split roles strip leading prepositions from organizations", () => {
+  const text = `Divika Pai
+divika@example.com
+
+EXPERIENCE
+Working with Info System, Bangalore as Senior QA Manager
+Feb'11 - Present
+Tested software.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.match(resume.experience[0].role, /Senior QA Manager/);
+  assert.doesNotMatch(resume.experience[0].company, /^(with|at|in)\s/i);
+});
+
+test("skills split on 'Soft Skills'/'Hard Skills' group labels without prose", () => {
+  const text = `Dev Kim
+dev@example.com
+
+SOFT SKILLS
+Communication
+Teamwork
+
+TECHNICAL SKILLS
+Python, Docker
+We believe in continuous learning and growth mindsets.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.ok(resume.skills.includes("Python"));
+  assert.ok(resume.skills.includes("Docker"));
+  assert.ok(!resume.skills.some((s) => /continuous learning/i.test(s)));
+});
+
+test("column-gap pipe inside a date range still parses (01/1997 | - 01/2006)", () => {
+  const range = extractDateRange("Pa, PA * 01/1997 | - 01/2006");
+  assert.equal(range.start, "01/1997");
+  assert.equal(range.end, "01/2006");
+});
+
+test("asterisk-separated header contact lines still yield city and clean headline", () => {
+  const text = `Amya Schulist
+87371 Steuber Knolls, Detroit, MI * Phone: +1 (555) 129 9182
+EXPERIENCE
+PATIENT ADVOCATE
+New York, NY
+09/2014 - present
+Advocated for patients.`;
+  const { resume } = parseTextIntoResume(text, blankImportResume(null));
+  assert.equal(resume.profile.location, "Detroit, MI");
+  assert.equal(resume.profile.phone, "+1 (555) 129 9182");
+
+  const text2 = `JESSE KENDALL
+123 Elm Street * College Park, MD 20741
+jkendall@notmail.com * Home: 301.555.5555
+ACCOUNTING SUPERVISOR * SENIOR ACCOUNTANT
+EXPERIENCE
+SENIOR ACCOUNTANT
+ABC SERVICE AUTHORITY
+20xx - Present
+Prepared statements.`;
+  const r2 = parseTextIntoResume(text2, blankImportResume(null)).resume;
+  assert.equal(r2.profile.headline, "ACCOUNTING SUPERVISOR");
+  assert.equal(r2.profile.location, "College Park, MD");
+});
+
 // ── pdfPageToLines ───────────────────────────────────────────────────────
 
 const item = (text, x, y, width = 60, height = 11) => ({
@@ -440,4 +719,295 @@ test("resumePrintTitle produces filename-safe titles", () => {
 
 test("makeId generates unique ids", () => {
   assert.notEqual(makeId(), makeId());
+});
+
+// ---- UI-validation regressions: failures observed driving real imports ----
+
+test("domain-prefixed headings route to the right section", () => {
+  const source = "JESSICA CLAIRE\nresumesample@example.com\nPROGRAMMING EXPERIENCE\n11/2020 to 02/2021 Python\nProsper IT Consulting - City, STATE\n• Built apps\nHR SKILLS\n• Onboarding | • Mediation\nLINKS\n• https://github.com/r3Claire";
+  const r = parseTextIntoResume(source).resume;
+  assert.equal(r.experience.length, 1);
+  assert.equal(r.experience[0].company, "Prosper IT Consulting");
+  assert.ok(r.skills.some((s) => /Onboarding|Mediation/.test(s)), "HR SKILLS cells should be skills");
+  assert.equal(r.profile.github, "https://github.com/r3Claire", "LINKS content merges into header");
+});
+
+test("piped date + degree row splits into degree and grad date", () => {
+  const source = "Jane Doe\nEDUCATION\n12/2019 | Bachelor of Science: Biology\nUtah Valley University - Orem, UT";
+  const r = parseTextIntoResume(source).resume;
+  assert.equal(r.education.length, 1);
+  assert.equal(r.education[0].degree, "Bachelor of Science: Biology");
+  assert.equal(r.education[0].end, "12/2019");
+  assert.match(r.education[0].school, /Utah Valley University/);
+});
+
+test("template boilerplate titles are not imported as names", () => {
+  const r = parseTextIntoResume("DATA SCIENCE RESUMES\nsample@example.com\nSUMMARY\nData things.").resume;
+  assert.notEqual(r.profile.fullName, "DATA SCIENCE RESUMES");
+});
+
+test("lowercase skills bullets inside content do not start a skills section", () => {
+  const source = "Jane Doe\nEXPERIENCE\nDev, Acme, 2020 - 2024\n• communication skills used daily\nSKILLS\n• Python";
+  const r = parseTextIntoResume(source).resume;
+  assert.equal(r.skills.length, 1);
+  assert.equal(r.skills[0], "Python");
+});
+
+// ---- OCR pipeline + banded-layout tests (positioned-item level) ----
+
+test("ocrWordsToPositioned maps canvas pixels to PDF user space", () => {
+  const items = ocrWordsToPositioned(
+    [{ text: "Hello", bbox: { x0: 100, y0: 200, x1: 300, y1: 240 }, confidence: 92 }],
+    800,
+    2
+  );
+  assert.equal(items.length, 1);
+  assert.equal(items[0].text, "Hello");
+  assert.equal(items[0].x, 50);
+  assert.equal(items[0].width, 100);
+  assert.equal(items[0].height, 20);
+  assert.equal(items[0].y, 680); // pageHeight(800) - y1(240)/scale(2)
+  assert.equal(items[0].conf, 92);
+});
+
+test("positionedToLines clusters words into reading-order lines", () => {
+  const items = [
+    { text: "JANE", x: 40, y: 780, width: 40, height: 12 },
+    { text: "DOE", x: 85, y: 780, width: 30, height: 12 },
+    { text: "jane@example.com", x: 40, y: 765, width: 120, height: 10 },
+  ];
+  const { lines } = positionedToLines(items, 600);
+  assert.equal(lines[0], "JANE DOE");
+  assert.equal(lines[1], "jane@example.com");
+});
+
+test("full-width heading rows split column bands instead of being split", () => {
+  // Page: single-column header, then two independent columns on different
+  // baselines, then a spanning heading row, then another column band.
+  // The spanning row must stay whole and each band may split independently.
+  const items = [];
+  const add = (text, x, y, w = 60) => items.push({ text, x, y, width: w, height: 10 });
+  add("JANE DOE", 40, 780, 80);
+  add("jane@x.com", 40, 765, 100);
+  // band 1: independent columns — right rows sit on different baselines
+  for (let i = 0; i < 4; i += 1) add("L" + i, 40, 700 - i * 12);
+  for (let i = 0; i < 4; i += 1) add("R" + i, 340, 694 - i * 12);
+  // spanning heading row (one item crossing the column boundary)
+  add("PROFESSIONAL EXPERIENCE", 40, 630, 500);
+  // band 2: another independent column pair on offset baselines
+  for (let i = 0; i < 3; i += 1) add("M" + i, 40, 610 - i * 12);
+  for (let i = 0; i < 3; i += 1) add("N" + i, 340, 604 - i * 12);
+  const { lines, columnDetected } = positionedToLines(items, 600);
+  assert.ok(columnDetected);
+  assert.ok(lines.includes("PROFESSIONAL EXPERIENCE"), "spanning heading must remain one line");
+  assert.ok(lines.includes("L0"), "left column of band 1 read");
+  assert.ok(lines.includes("R3"), "right column of band 1 read");
+  assert.ok(lines.includes("M0") && lines.includes("N2"), "band 2 columns read");
+});
+
+test("interleaved two-cell rows stay as piped lines for lazy column routing", () => {
+  // Skill-rail templates put a left cell and right cell on every baseline;
+  // the parser's lazy | routing handles those better than hard column cuts.
+  const items = [];
+  const add = (text, x, y) => items.push({ text, x, y, width: 60, height: 10 });
+  add("NAME", 40, 780);
+  add("name@x.com", 40, 765);
+  for (let i = 0; i < 4; i += 1) {
+    add("skill" + i, 40, 700 - i * 12);
+    add("job" + i, 340, 700 - i * 12);
+  }
+  const { lines } = positionedToLines(items, 600);
+  assert.ok(lines.some((l) => l === "skill0 | job0"), "interleaved cells keep | separators");
+});
+
+// ---- Evidence trail + fuzzy heading + review-flag tests ----
+
+test("report.evidence records source, method and confidence per field", () => {
+  const { report } = parseTextIntoResume(
+    "Jane Doe\njane@x.com\nEXPERIENCE\nDev, Acme, 2020 - 2024\nSKILLS\nPython",
+    {},
+    { pageTexts: ["Jane Doe jane@x.com EXPERIENCE Dev, Acme, 2020 - 2024 SKILLS Python"] }
+  );
+  assert.equal(report.evidence["profile.fullName"].value, "Jane Doe");
+  assert.equal(report.evidence["profile.fullName"].method, "header-segment");
+  assert.equal(report.evidence["profile.email"].page, 1);
+  assert.ok(report.confidence > 0);
+  assert.ok(Array.isArray(report.review));
+});
+
+test("fuzzy heading recovery catches OCR-mangled section names", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK TSTORY\nDev, Acme, 2020 - 2024\n• Built things\nACCOMPTISEMENTS\nTop award"
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.ok(r.achievements.some((a) => /Top award/.test(a)));
+});
+
+test("review flags undetected fields instead of guessing them", () => {
+  const { report } = parseTextIntoResume("RESUME SAMPLE TEMPLATE\nSKILLS\nPython, Go");
+  assert.ok(report.review.some((item) => item.field === "profile.fullName"));
+});
+
+test("OCR-spaced email is recovered by de-spaced matching", () => {
+  const r = parseTextIntoResume("Jane Doe\nresumesample @ example.com\nSKILLS\nPython").resume;
+  assert.equal(r.profile.email, "resumesample@example.com");
+});
+
+test("OCR icon-fragment lead tokens still claim their section heading", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\ni Employment History\nDev, Acme, 2020 - 2024\n[1] Technical Skills\nPython, Go"
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.ok(r.skills.includes("Python"), "skills after icon-prefixed heading");
+});
+
+test("prose starting with a heading word does not claim that section", () => {
+  // "experience in streamlining financial operations" is a sentence — only a
+  // title-cased remainder after the heading prefix marks an embedded heading.
+  const r = splitResumeSections([
+    "Jane Doe",
+    "PROFILE | Details",
+    "A results-driven manager with 5 years of | jane@x.com",
+    "experience in streamlining financial operations, optimizing budgets, | (555) 555-0100",
+    "and improving cash flow. | Springfield, IL",
+    "EXPERIENCE",
+    "Manager | Acme Corp",
+    "2020 - 2024",
+  ]);
+  assert.ok(r.sections.summary.some((l) => /streamlining/.test(l)), "prose stays in summary");
+  assert.equal(r.sections.experience.filter((l) => /streamlining|budgets/.test(l)).length, 0);
+  assert.ok(r.sections.experience.some((l) => /Acme/.test(l)));
+});
+
+test("an employer carrying its state is not mistaken for a place line", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEXPERIENCE\nFinance and Administration Manager at First Horizon Bank, MS\nMar 2023 - Present\nManaged a $50M budget."
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.match(r.experience[0].company, /First Horizon Bank/, "company keeps its name");
+  assert.equal(r.experience[0].role, "Finance and Administration Manager");
+});
+
+test("degree, wrapped institution and dates merge into one education record", () => {
+  // "at University of Mississippi, Oxford, MS" — the ", MS" tail is a state,
+  // not "Master of Science"; the institution completes the open degree record.
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\n123 Magnolia Street, Jackson, MS\nMaster of Business Administration in Finance and Administration\nat University of Mississippi, Oxford, MS\nSep 2013 - May 2018\nRelevant Coursework: Financial Management, Corporate Finance,"
+  ).resume;
+  assert.equal(r.education.length, 1, "one record, not split at the institution line");
+  assert.equal(r.education[0].degree, "Master of Business Administration in Finance and Administration");
+  assert.equal(r.education[0].school, "University of Mississippi");
+  assert.equal(r.education[0].location, "Oxford, MS");
+  assert.equal(r.education[0].start, "Sep 2013");
+  assert.equal(r.education[0].end, "May 2018");
+});
+
+test("languages extract to the Languages section with proficiency, never into skills", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nSKILLS\nProject Management, Excel, Team Leadership\nLANGUAGES\nEnglish — Native\nUrdu — Fluent\nFrench — Intermediate\nArabic (Basic)"
+  ).resume;
+  assert.ok(r.languages.some((l) => /English/.test(l) && /Native/.test(l)), "proficiency preserved");
+  assert.ok(r.languages.some((l) => /Urdu/.test(l)));
+  assert.ok(r.languages.some((l) => /French/.test(l)));
+  assert.ok(r.languages.some((l) => /Arabic/.test(l)));
+  assert.equal(r.skills.filter((s) => /english|urdu|french|arabic|native|fluent|intermediate|basic/i.test(s)).length, 0,
+    "no language names or proficiency levels inside skills");
+  assert.ok(r.skills.some((s) => /Project Management/.test(s)));
+});
+
+test("languages & proficiency / foreign languages / language skills heading variants all route", () => {
+  const variants = ["Languages & Proficiency", "Foreign Languages", "Language Skills", "Spoken Languages", "Languages and Proficiency"];
+  for (const heading of variants) {
+    const r = parseTextIntoResume(`Jane Doe\nSKILLS\nExcel, SQL\n${heading}\nGerman — Fluent\nSpanish — Basic`).resume;
+    assert.ok(r.languages.some((l) => /German/.test(l)), `${heading} routes to languages`);
+    assert.ok(r.languages.some((l) => /Spanish/.test(l)), `${heading} routes to languages`);
+    assert.equal(r.skills.filter((s) => /german|spanish/i.test(s)).length, 0, `${heading}: no languages in skills`);
+  }
+});
+
+test("language entries listed under a skills heading are moved to Languages", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nSKILLS\nExcel, SQL, Python\nEnglish\nUrdu - Fluent\nHindi (Native)"
+  ).resume;
+  assert.ok(r.skills.some((s) => /Python/.test(s)), "technical skills stay");
+  assert.equal(r.skills.filter((s) => /english|urdu|hindi/i.test(s)).length, 0, "languages removed from skills");
+  assert.ok(r.languages.some((l) => /English/.test(l)), "English recovered");
+  assert.ok(r.languages.some((l) => /Urdu/.test(l) && /Fluent/.test(l)), "Urdu recovered with proficiency");
+  assert.ok(r.languages.some((l) => /Hindi/.test(l)));
+});
+
+test("technical skills are not classified as languages", () => {
+  const skills = extractSkillItems(["Python, Java, C++, JavaScript", "Languages: Ruby, Go, Rust", "English Premier support"]);
+  assert.ok(skills.some((s) => /Python/.test(s)));
+  assert.ok(skills.some((s) => /Ruby/.test(s)), "'Languages:' prefix still yields programming skills");
+  assert.ok(skills.some((s) => /Go|Rust/.test(s)));
+  // "English Premier support" is not a bare language entry — it stays a skill cell.
+  assert.ok(skills.some((s) => /English Premier/.test(s)));
+});
+
+test("OCR-garbled degree words still split education records", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\nMaster of Science | Electrical Engineering | 2015\nCarnegie Mellon University, Pittsburgh, PA\nBz _helor of Science | Computer Science | 2011\nAmravati University, Shegaon, Maharashtra"
+  ).resume;
+  assert.equal(r.education.length, 2, "two records — garbled degree still anchors a new entry");
+  assert.ok(r.education[0].school && /Carnegie Mellon/.test(r.education[0].school));
+  assert.ok(r.education[1].school && /Amravati/.test(r.education[1].school));
+  assert.ok(r.education[1].degree && /Bachelor of Science/.test(r.education[1].degree), "mangled degree normalized");
+  assert.equal(r.education[0].end, "2015");
+  assert.equal(r.education[1].end, "2011");
+});
+
+test("wrapped section heading does not steal the school's line", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION AND | Master of Technology | Software Engineering | 2016\nTRAINING | BITS PILLANI, bangalore\nBachelor of Science | Electronics | 2012\nCalicut University, Kerala"
+  ).resume;
+  assert.equal(r.education.length, 2);
+  assert.ok(/BITS PILLANI/.test(r.education[0].school || ""), "TRAINING-prefixed school lands on the record");
+  assert.ok(/Calicut/.test(r.education[1].school || ""));
+  assert.equal(r.education[0].end, "2016");
+  assert.equal(r.education[1].end, "2012");
+});
+
+test("wrapped employer names rejoin across lines", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nAssistant Finance Manager at Southern\nBancorp, MS\nSep 2018 - Feb 2023"
+  ).resume;
+  assert.ok(r.experience.length >= 1);
+  assert.ok(/Southern Bancorp/.test(r.experience[0].company || ""), "org tail rejoins: " + r.experience[0].company);
+  assert.equal(r.experience[0].start, "Sep 2018");
+});
+
+test("org line carrying a trailing date range splits into org + dates", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEXPERIENCE\nHRBP - North\nZydus Wellness Ltd Sep 2019 - Present"
+  ).resume;
+  assert.ok(r.experience.length >= 1);
+  assert.ok(/Zydus Wellness/.test(r.experience[0].company || ""), "real employer wins over the weak role cell");
+  assert.equal(r.experience[0].end, "Present");
+});
+
+test("certification lines inside an education section move to certificates", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\nBachelor of Science | Electronics | 2012\nCalicut University, Kerala\nOngoing Certification in Networking Fundamentals"
+  ).resume;
+  assert.equal(r.education.length, 1, "cert row is not a degree record");
+  assert.ok(r.certificates.some((c) => /Networking/.test(c.name || c)), "cert row lands in certificates");
+});
+
+test("a bare 'See Above' employer resolves to the previous company", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nStore Manager\nAuto Plus Pep Boys\nMay 2014 - Aug 2015\nLead Cashier\nSee Above\nAug 2006 - Jun 2008"
+  ).resume;
+  const see = r.experience.find((e) => /Lead Cashier/.test(e.role));
+  assert.ok(see, "second record exists");
+  assert.ok(/Auto Plus/.test(see.company || ""), "See Above inherits the previous employer");
+});
+
+test("skills-rail tool names do not become job records", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEXPERIENCE\nMechanical Engineer | Acme Corp\n2007 - 2010\nEngineering Product Data | Management Software (EPDMS)\n2010 - 2013"
+  ).resume;
+  assert.ok(!r.experience.some((e) => /\([A-Za-z.]{2,}\)\s*$/.test(e.company || "")),
+    "an acronym-tailed tool name never lands in the company slot");
+  assert.ok(!r.experience.some((e) => /EPDMS/.test(e.company || "")), "tool names are not employment records");
 });

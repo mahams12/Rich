@@ -1,0 +1,360 @@
+// Resume Studio — writer-first resume optimization.
+// Pure JS (no DOM/React) — unit-testable in Node, usable in browser and API.
+//
+// Philosophy: a resume describes actual work, it is not a keyword container.
+// Two operations only:
+//   A) Writing improvement — verbs, structure, clarity, dedupe. Never changes
+//      factual meaning. Works with or without a JD.
+//   B) JD alignment — terminology already evidenced in the resume may be
+//      surfaced into the Skills list; a JD term is never injected into prose.
+// A JD term without direct evidence is a skill gap — reported, never claimed.
+// There is deliberately NO practice→tool inference (GitHub Actions ≠ CI/CD
+// experience, Firebase ≠ AWS, real-time messaging ≠ WebRTC).
+
+import {
+  analyzeJobDescription,
+  canonicalTerm,
+  displayTerm,
+  extractResumeKeywords,
+  keywordSub,
+  matchKeywordsToResume,
+  normalizeTermText,
+  resolveEngineTerm,
+  termVariants,
+} from "./keywords.js";
+
+const PRIORITY_RANK = { critical: 0, high: 1, medium: 2, nice: 3 };
+
+// ── Helpers ─────────────────────────────────────────────────────────────────
+
+// Are two terms the same canonical skill ("REST APIs" ≡ "rest")?
+function sameTerm(a, b) {
+  const ca = canonicalTerm(a), cb = canonicalTerm(b);
+  if (!ca || !cb) return false;
+  if (ca === cb) return true;
+  return (" " + ca + " ").includes(" " + cb + " ") || (" " + cb + " ").includes(" " + ca + " ");
+}
+
+// Canonical term set extracted from any text blob (an entry's own evidence).
+function termsIn(text) {
+  const set = new Set();
+  for (const e of analyzeJobDescription(text)) set.add(e.term);
+  return set;
+}
+
+const DISPLAY_ORDER = (a, b) =>
+  (PRIORITY_RANK[a.priority] ?? 4) - (PRIORITY_RANK[b.priority] ?? 4)
+  || ({ technical: 0, competency: 1, soft: 2, role: 3 }[a.category] ?? 4) - ({ technical: 0, competency: 1, soft: 2, role: 3 }[b.category] ?? 4);
+
+// ── Rewriters ───────────────────────────────────────────────────────────────
+
+// Weak bullet openers → strong action verbs. Case preserved by the caller.
+const VERB_UPGRADES = [
+  [/^was responsible for\b/i, "Owned"],
+  [/^responsible for\b/i, "Owned"],
+  [/^in charge of\b/i, "Led"],
+  [/^worked on\b/i, "Developed"],
+  [/^worked with\b/i, "Collaborated with"],
+  [/^worked closely with\b/i, "Collaborated with"],
+  [/^helped (?:to )?(?:build|develop|create|design|implement|ship|launch|improve|maintain)\b/i, "Contributed to"],
+  [/^helped\b/i, "Contributed to"],
+  [/^assisted (?:in|with)\b/i, "Supported"],
+  [/^assisted\b/i, "Supported"],
+  [/^was part of\b/i, "Contributed to"],
+  [/^took part in\b/i, "Contributed to"],
+  [/^participated in\b/i, "Contributed to"],
+  [/^made\b/i, "Built"],
+  [/^did\b/i, "Delivered"],
+  [/^handled\b/i, "Managed"],
+  [/^used\b/i, "Leveraged"],
+  [/^got\b/i, "Achieved"],
+  [/^i (built|developed|created|designed|led|managed|implemented|improved|shipped|launched|delivered|architected|migrated|automated|integrated|deployed|optimized|optimised|maintained|wrote|engineered|scaled|drove)\b/i, (m) => m[1].charAt(0).toUpperCase() + m[1].slice(1)],
+  [/^i\s+/i, ""],
+];
+
+// ── Writers ─────────────────────────────────────────────────────────────────
+// Operation A: improve the writing of what exists. These passes never add a
+// technology, a claim, or a keyword — only verbs, structure and clarity.
+
+// Stylistic polish applied anywhere in a line; each rule names itself for `why`.
+const POLISH_RULES = [
+  [/\bin order to\b/gi, "to", '"in order to" → "to"'],
+  [/\bdue to the fact that\b/gi, "because", '"due to the fact that" → "because"'],
+  [/\butilized\b/gi, "used", '"utilized" → "used"'],
+  [/\butilizes\b/gi, "uses", '"utilizes" → "uses"'],
+  [/\butilizing\b/gi, "using", '"utilizing" → "using"'],
+  [/\butilize\b/gi, "use", '"utilize" → "use"'],
+  [/\b(?:very|really|extremely|simply)\s+/gi, "", "removed filler adverb"],
+];
+
+// Improve one bullet line: stronger opener, style polish, punctuation.
+// The factual content is never touched.
+function improveBullet(line) {
+  const m = line.match(/^(\s*[-•●▪◦‣*·–—]*\s*)(.*)$/);
+  const marker = m[1];
+  let text = m[2].trim();
+  const why = [];
+  if (!text) return { after: line, why };
+
+  for (const [re, repl] of VERB_UPGRADES) {
+    if (re.test(text)) {
+      // Function repls expect a match-array (m[1] = first group); adapt the
+      // replace callback's (match, g1…) args into that shape.
+      const next = text.replace(re, typeof repl === "function" ? (...a) => repl(a) : repl);
+      if (next !== text) {
+        why.push("verb: " + text.match(re)[0] + " → " + (typeof repl === "function" ? repl(text.match(re)) : repl));
+        text = next.trim();
+      }
+      break;
+    }
+  }
+  for (const [re, repl, note] of POLISH_RULES) {
+    if (re.test(text)) {
+      const next = text.replace(re, repl).replace(/\s{2,}/g, " ");
+      if (next !== text) { why.push(note); text = next.trim(); }
+    }
+  }
+  // Proper-noun casing: a lexicon technology written lowercase is normalized
+  // to its display form ("react" → "React", "ci/cd" → "CI/CD"). Same term,
+  // same claim — only the capitalization is corrected. Competencies, roles
+  // and soft skills are never title-cased mid-sentence.
+  const TECH_SUBS = new Set(["languages", "web", "runtimes", "frameworks", "databases", "infrastructure", "platforms", "tools", "apis", "security"]);
+  for (const t of termsIn(text)) {
+    if (!TECH_SUBS.has(keywordSub(t))) continue;
+    const disp = displayTerm(t);
+    if (disp.toLowerCase() !== t.toLowerCase()) continue; // display adds words — would change meaning
+    for (const v of termVariants(t)) {
+      if (v.toLowerCase() !== disp.toLowerCase()) continue; // variant adds/drops characters — not pure casing
+      const re = new RegExp(`\\b${v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "gi");
+      if (!re.test(text)) continue;
+      const next = text.replace(re, (m) => (m === disp ? m : disp));
+      if (next !== text) { text = next; why.push(`casing: ${v} → ${disp}`); }
+      break;
+    }
+  }
+  if (/^[a-z]/.test(text)) { text = text[0].toUpperCase() + text.slice(1); why.push("capitalized sentence start"); }
+  if (/\w{3,}(?:\s+\S+){2,}\s*$/.test(text) && !/[.!?;:—–]$/.test(text)) { text += "."; why.push("added terminal punctuation"); }
+  return { after: marker + text, why };
+}
+
+// Improve an entry's bullet block: per-line polish + exact-duplicate removal.
+function improveDetails(details) {
+  if (!String(details || "").trim()) return null;
+  const seen = new Set();
+  const why = [];
+  const lines = [];
+  let dropped = 0;
+  for (const line of String(details).split("\n")) {
+    const r = improveBullet(line);
+    const norm = normalizeTermText(r.after).trim();
+    if (norm && seen.has(norm)) { dropped++; continue; }
+    if (norm) seen.add(norm);
+    why.push(...r.why);
+    lines.push(r.after);
+  }
+  if (dropped) why.push(`removed ${dropped} duplicate line${dropped > 1 ? "s" : ""}`);
+  const after = lines.join("\n");
+  if (after === details) return null;
+  return { before: details, after, why };
+}
+
+// Summary polish only — tighten style and punctuation. Never appends a
+// keyword sentence, never extends a tech list with JD terms.
+function improveSummary(original) {
+  const text = String(original || "").trim();
+  if (!text) return null;
+  const why = [];
+  let out = text.replace(/\s*\n\s*/g, " ").replace(/\s{2,}/g, " ").trim();
+  for (const [re, repl, note] of POLISH_RULES) {
+    if (re.test(out)) {
+      const next = out.replace(re, repl).replace(/\s{2,}/g, " ");
+      if (next !== out) { why.push(note); out = next.trim(); }
+    }
+  }
+  if (/^[a-z]/.test(out)) { out = out[0].toUpperCase() + out.slice(1); why.push("capitalized sentence start"); }
+  if (!/[.!?]$/.test(out)) { out += "."; why.push("added terminal punctuation"); }
+  if (out === text) return null;
+  return { before: original, after: out, why };
+}
+
+// Operation B: the only place a JD term may be ADDED is the Skills list, and
+// only when the resume already evidences that exact term elsewhere — the
+// candidate claims the technology, it just is not listed yet. Canonically
+// dedupes the existing list as it goes.
+function surfaceSkills(existing, present) {
+  const out = [];
+  for (const s of existing || []) {
+    const clean = String(s || "").trim();
+    if (clean && !out.some((o) => sameTerm(o, clean))) out.push(clean);
+  }
+  const surfaced = [];
+  for (const c of present || []) {
+    if (c.category === "soft" || c.category === "role") continue;
+    const sub = keywordSub(c.term);
+    if (sub === "roles" || sub === "professional") continue;
+    if (out.length >= 35) break;
+    if (out.some((s) => sameTerm(s, c.term))) continue;
+    out.push(c.display);
+    surfaced.push(c);
+  }
+  return { after: out, surfaced };
+}
+
+// ── Plan builder ────────────────────────────────────────────────────────────
+
+// Resolve JD surface terms (possibly Gemini forms like "CI/CD pipelines")
+// onto canonical engine entries so evidence matching stays deterministic.
+export function resolveJdEntries(terms, details = [], localEntries = []) {
+  const det = new Map();
+  for (const d of details || []) if (d?.term) det.set(d.term, d);
+  const seen = new Set();
+  const out = [];
+  for (const raw of terms || []) {
+    const d = det.get(raw);
+    const eng = resolveEngineTerm(raw, localEntries) || (d ? resolveEngineTerm(d.term, localEntries) : null);
+    const term = eng?.term || canonicalTerm(raw) || normalizeTermText(raw);
+    if (!term || seen.has(term)) continue;
+    seen.add(term);
+    out.push({
+      term,
+      surface: raw,
+      category: eng?.category || d?.category || "technical",
+      priority: eng?.priority || d?.priority || "medium",
+    });
+  }
+  return out;
+}
+
+// Build the optimization plan for a resume + (optional) JD entries.
+// Operation A (writing) runs with or without a JD; Operation B (skills
+// surfacing + relevance notes) only when JD entries are provided.
+// Returns { changes, incorporated, incorporable, unsupported, matched,
+//           missing, stats } — incorporated = terms surfaced into Skills.
+export function buildOptimizationPlan(resume, jdEntries = []) {
+  const rk = extractResumeKeywords(resume);
+  const resumeText = rk.sectionText;
+  const { matched, missing } = matchKeywordsToResume(jdEntries, resumeText);
+
+  // Canonical evidence index: term → {areas, evidence}
+  const evIndex = new Map();
+  for (const e of rk.entries) {
+    if (!evIndex.has(e.term)) evIndex.set(e.term, { areas: e.areas, evidence: e.evidence });
+  }
+
+  // Direct evidence only. A matched term is present; a missing term is a
+  // genuine skill gap — no practice→tool inference, ever.
+  const incorporable = matched.map((entry) => {
+    const ev = evIndex.get(entry.term) || evIndex.get(canonicalTerm(entry.term));
+    return {
+      ...entry, display: displayTerm(entry.term), via: "present",
+      evidence: ev?.evidence || "", areas: ev?.areas || [],
+    };
+  }).sort(DISPLAY_ORDER);
+  const unsupported = missing.map((entry) => ({
+    ...entry, display: displayTerm(entry.term), reason: "No evidence in the resume — genuine skill gap",
+  })).sort(DISPLAY_ORDER);
+  const jdCanon = new Set(jdEntries.map((e) => canonicalTerm(e.term) || e.term));
+  const jdRelevant = (text) => {
+    const inText = termsIn(text);
+    return [...inText].filter((t) => jdCanon.has(t) || jdCanon.has(canonicalTerm(t))).map((t) => displayTerm(t));
+  };
+
+  const changes = [];
+  const p = resume.profile || {};
+
+  // Professional summary — polish only; no change is proposed unless the
+  // writing actually improves.
+  const sum = improveSummary(p.summary);
+  if (sum) {
+    changes.push({
+      id: "summary", section: "summary", label: "Professional summary",
+      before: sum.before, after: sum.after,
+      original: sum.before, suggested: sum.after,
+      why: sum.why, jdRelevance: jdRelevant(sum.after),
+      evidence: sum.before, terms: [], kind: "rewrite",
+      apply: (draft) => { draft.profile = { ...draft.profile, summary: sum.after }; },
+    });
+  }
+
+  // Experience — per-bullet improvements.
+  (resume.experience || []).forEach((item, i) => {
+    const plan = improveDetails(item.details);
+    if (plan) {
+      const label = [item.role, item.company].filter(Boolean).join(" · ") || "Experience " + (i + 1);
+      changes.push({
+        id: "exp-" + i, section: "experience", index: i, label,
+        before: plan.before, after: plan.after,
+        original: plan.before, suggested: plan.after,
+        why: plan.why, jdRelevance: jdRelevant(plan.after),
+        evidence: `Work Experience — ${label}`, terms: [], kind: "rewrite",
+        apply: (draft) => { draft.experience = draft.experience.map((e, j) => j === i ? { ...e, details: plan.after } : e); },
+      });
+    }
+  });
+
+  // Projects — same pass.
+  (resume.projects || []).forEach((item, i) => {
+    const plan = improveDetails(item.details);
+    if (plan) {
+      const label = item.name || "Project " + (i + 1);
+      changes.push({
+        id: "proj-" + i, section: "projects", index: i, label,
+        before: plan.before, after: plan.after,
+        original: plan.before, suggested: plan.after,
+        why: plan.why, jdRelevance: jdRelevant(plan.after),
+        evidence: `Projects — ${label}`, terms: [], kind: "rewrite",
+        apply: (draft) => { draft.projects = draft.projects.map((e, j) => j === i ? { ...e, details: plan.after } : e); },
+      });
+    }
+  });
+
+  // Skills — surface JD terms the resume already evidences elsewhere, and
+  // remove canonical duplicates. The only place a term may be "added".
+  const surf = surfaceSkills(resume.skills || [], incorporable);
+  const deduped = (resume.skills || []).filter((s) => String(s || "").trim()).length !== surf.after.length - surf.surfaced.length;
+  if (surf.surfaced.length || deduped) {
+    changes.push({
+      id: "skills", section: "skills", label: "Skills list",
+      before: (resume.skills || []).join(" · ") || "(empty)",
+      after: surf.after.join(" · "),
+      original: (resume.skills || []).join(" · ") || "(empty)",
+      suggested: surf.after.join(" · "),
+      why: [
+        ...(surf.surfaced.length ? [`surface ${surf.surfaced.length} technolog${surf.surfaced.length > 1 ? "ies" : "y"} already evidenced in your resume`] : []),
+        ...(deduped ? ["remove duplicate entries"] : []),
+      ],
+      jdRelevance: surf.surfaced.map((c) => c.display),
+      evidence: surf.surfaced.map((c) => `${c.display} — evidenced in ${(c.areas || []).join(", ") || "resume"}`).join("\n"),
+      terms: surf.surfaced, kind: "skills", afterList: surf.after,
+      apply: (draft) => { draft.skills = [...surf.after]; },
+    });
+  }
+
+  return {
+    changes,
+    incorporated: surf.surfaced,
+    incorporable,
+    unsupported,
+    matched: matched.map((e) => e.term),
+    missing: missing.map((e) => e.term),
+    stats: {
+      matched: matched.length,
+      missing: missing.length,
+      supported: 0,
+      unsupported: unsupported.length,
+      surfaced: surf.surfaced.length,
+      changes: changes.length,
+    },
+  };
+}
+
+// Apply selected plan changes — returns a NEW resume object (original kept
+// intact for undo). Only ids in `selected` are applied.
+export function applyOptimizationPlan(resume, plan, selectedIds) {
+  const ids = new Set(selectedIds || plan.changes.map((c) => c.id));
+  const draft = { ...resume, profile: { ...(resume.profile || {}) } };
+  for (const ch of plan.changes) {
+    if (ids.has(ch.id)) ch.apply(draft);
+  }
+  return draft;
+}
