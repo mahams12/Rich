@@ -5,18 +5,25 @@ import {
   deleteDoc,
   deleteField,
   doc,
+  getCountFromServer,
+  getDocs,
+  limit,
   onSnapshot,
+  orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   where,
 } from "firebase/firestore";
+import type { QueryConstraint } from "firebase/firestore";
 import type {
   BlogPost,
   BlogSubmission,
   ContactRequest,
   CustomizationRequest,
+  FeedbackEntry,
+  FeedbackStatus,
   Notice,
   Order,
   Project,
@@ -33,10 +40,15 @@ export function subscribeCollection<T extends { id: string }>(
   name: string,
   onData: (items: T[]) => void,
   map: (id: string, data: Record<string, unknown>) => T,
+  opts?: { orderField?: string; pageSize?: number },
 ) {
   const db = getFirebaseDb();
   if (!db) return () => undefined;
-  return onSnapshot(collection(db, name), { includeMetadataChanges: true }, (snap) => {
+  const constraints: QueryConstraint[] = [];
+  if (opts?.orderField) constraints.push(orderBy(opts.orderField, "desc"));
+  if (opts?.pageSize) constraints.push(limit(opts.pageSize));
+  const ref = constraints.length ? query(collection(db, name), ...constraints) : collection(db, name);
+  return onSnapshot(ref, (snap) => {
     if (snap.metadata.fromCache) return;
     onData(snap.docs.map((item) => map(item.id, item.data() as Record<string, unknown>)));
   });
@@ -50,7 +62,7 @@ export function subscribeCollection<T extends { id: string }>(
 export function subscribeCatalog(onData: (projects: Project[], posts: BlogPost[]) => void) {
   const db = getFirebaseDb();
   if (!db) return () => undefined;
-  return onSnapshot(collection(db, "projects"), { includeMetadataChanges: true }, (snap) => {
+  return onSnapshot(collection(db, "projects"), (snap) => {
     if (snap.metadata.fromCache) return;
     const docs = snap.docs.map((item) => ({
       id: item.id,
@@ -68,11 +80,14 @@ export function subscribeReviews(onData: (items: Review[]) => void) {
   }));
 }
 
+/** Live window for admin collections — older docs load on demand via fetchOlderDocs. */
+export const ADMIN_PAGE_SIZE = 200;
+
 export function subscribeNotices(onData: (items: Notice[]) => void) {
   return subscribeCollection<Notice>("notices", (items) => onData(sortByDate(items)), (id, data) => ({
     ...(data as unknown as Notice),
     id,
-  }));
+  }), { orderField: "createdAt", pageSize: ADMIN_PAGE_SIZE });
 }
 
 export function subscribeOwned<T extends { id: string; createdAt?: string }>(
@@ -81,19 +96,26 @@ export function subscribeOwned<T extends { id: string; createdAt?: string }>(
   admin: boolean,
   onData: (items: T[]) => void,
   map: (id: string, data: Record<string, unknown>) => T,
+  onError?: (error: unknown) => void,
 ) {
   const db = getFirebaseDb();
   if (!db || !email) {
     onData([]);
     return () => undefined;
   }
+  // Email-scoped queries keep no orderBy — a where+orderBy pair on different
+  // fields would need a composite index. User sets are small; sort client-side.
   const ref = admin
-    ? collection(db, name)
+    ? query(collection(db, name), orderBy("createdAt", "desc"), limit(ADMIN_PAGE_SIZE))
     : query(collection(db, name), where("email", "==", email));
-  return onSnapshot(ref, { includeMetadataChanges: true }, (snap) => {
-    if (snap.metadata.fromCache) return;
-    onData(sortByDate(snap.docs.map((item) => map(item.id, item.data() as Record<string, unknown>))));
-  });
+  return onSnapshot(
+    ref,
+    (snap) => {
+      if (snap.metadata.fromCache) return;
+      onData(sortByDate(snap.docs.map((item) => map(item.id, item.data() as Record<string, unknown>))));
+    },
+    (error) => onError?.(error),
+  );
 }
 
 export function subscribeContacts(email: string | null, admin: boolean, onData: (items: ContactRequest[]) => void) {
@@ -110,11 +132,16 @@ export function subscribeCustomizations(email: string | null, admin: boolean, on
   }));
 }
 
-export function subscribeBlogSubmissions(email: string | null, admin: boolean, onData: (items: BlogSubmission[]) => void) {
+export function subscribeBlogSubmissions(
+  email: string | null,
+  admin: boolean,
+  onData: (items: BlogSubmission[]) => void,
+  onError?: (error: unknown) => void,
+) {
   return subscribeOwned<BlogSubmission>("blogSubmissions", email, admin, onData, (id, data) => ({
     ...(data as unknown as BlogSubmission),
     id,
-  }));
+  }), onError);
 }
 
 export function subscribeOrders(email: string | null, admin: boolean, onData: (items: Order[]) => void) {
@@ -122,6 +149,93 @@ export function subscribeOrders(email: string | null, admin: boolean, onData: (i
     ...(data as unknown as Order),
     id,
   }));
+}
+
+// Feedback is admin-only — guests and regular clients never read it back, so
+// there is no email-scoped variant and the caller must only attach for admins.
+export function subscribeFeedback(onData: (items: FeedbackEntry[]) => void) {
+  return subscribeCollection<FeedbackEntry>("feedback", (items) => onData(sortByDate(items)), (id, data) => ({
+    ...(data as unknown as FeedbackEntry),
+    id,
+  }), { orderField: "createdAt", pageSize: ADMIN_PAGE_SIZE });
+}
+
+/**
+ * One-time read for admin pagination — fetches the page of docs older than the
+ * live window's oldest `createdAt`. Same-field range+order needs no composite
+ * index (`createdAt` is stored as an ISO string everywhere).
+ */
+export async function fetchOlderDocs<T extends { id: string; createdAt?: string }>(
+  name: string,
+  before: string | undefined,
+  pageSize = ADMIN_PAGE_SIZE,
+) {
+  const db = getFirebaseDb();
+  if (!db) return { items: [] as T[], done: true };
+  const constraints: QueryConstraint[] = [orderBy("createdAt", "desc")];
+  if (before) constraints.unshift(where("createdAt", "<", before));
+  constraints.push(limit(pageSize));
+  const snap = await getDocs(query(collection(db, name), ...constraints));
+  return {
+    items: snap.docs.map((item) => ({ ...(item.data() as unknown as T), id: item.id })),
+    done: snap.size < pageSize,
+  };
+}
+
+export interface AdminCounts {
+  contacts: number;
+  customizations: number;
+  orders: number;
+  notices: number;
+  submissions: number;
+  feedbackNew: number;
+}
+
+/** Aggregation reads (~1 doc-charge each) — exact counts without full-collection reads. */
+export async function fetchAdminCounts(): Promise<AdminCounts | null> {
+  const db = getFirebaseDb();
+  if (!db) return null;
+  const count = (name: string, ...constraints: QueryConstraint[]) =>
+    getCountFromServer(
+      constraints.length ? query(collection(db, name), ...constraints) : collection(db, name),
+    ).then((snap) => snap.data().count);
+  const [contacts, customizations, orders, notices, submissions, feedbackNew] = await Promise.all([
+    count("contacts"),
+    count("customizations"),
+    count("orders"),
+    count("notices"),
+    count("blogSubmissions"),
+    count("feedback", where("status", "==", "new")),
+  ]);
+  return { contacts, customizations, orders, notices, submissions, feedbackNew };
+}
+
+/** Exact totals per `status` value via aggregation reads — one count per status. */
+export async function fetchStatusCounts<T extends string>(
+  name: string,
+  statuses: readonly T[],
+): Promise<Record<T, number> | null> {
+  const db = getFirebaseDb();
+  if (!db) return null;
+  const pairs = await Promise.all(
+    statuses.map(async (status) => {
+      const snap = await getCountFromServer(query(collection(db, name), where("status", "==", status)));
+      return [status, snap.data().count] as const;
+    }),
+  );
+  return Object.fromEntries(pairs) as Record<T, number>;
+}
+
+export async function patchFeedbackStatus(id: string, status: FeedbackStatus) {
+  const db = getFirebaseDb();
+  if (!db) throw new Error("Firebase is not configured.");
+  await updateDoc(doc(db, "feedback", id), { status, updatedAt: serverTimestamp() });
+}
+
+export async function deleteFeedbackEntry(id: string) {
+  const db = getFirebaseDb();
+  if (!db) throw new Error("Firebase is not configured.");
+  await deleteDoc(doc(db, "feedback", id));
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -231,7 +345,20 @@ export function saveCustomization(item: CustomizationRequest) {
 }
 
 export function saveBlogSubmission(item: BlogSubmission) {
-  return write("blogSubmissions", item.id, { ...item });
+  const payload = { ...item } as Record<string, unknown>;
+  // Optional fields the contributor cleared (e.g. resubmit wiping rejectReason)
+  // must actually disappear — merge would otherwise keep the stale value.
+  for (const key of ["cover", "phone", "rejectReason", "resubmitNote", "publishedSlug"]) {
+    if (payload[key] === undefined) payload[key] = deleteField();
+  }
+  // Firestore docs max ~1MB — an inline-fallback cover plus a long article can
+  // tip over. Fail loudly instead of writing a doc that silently never lands.
+  if (typeof payload.cover === "string" && payload.cover.startsWith("data:") && payload.cover.length > 900_000) {
+    throw new Error(
+      "The attached cover image is too large to save. Pick a smaller photo or retry the upload on a better connection.",
+    );
+  }
+  return write("blogSubmissions", item.id, payload);
 }
 
 export function saveOrder(item: Order) {

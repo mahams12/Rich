@@ -1,9 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useApp } from "@/components/providers/AppProvider";
 import { Section } from "@/components/ui/Button";
-import { AdminGate, AdminNav } from "../AdminBits";
+import { AdminGate, AdminNav, LoadOlderButton, useOlderItems } from "../AdminBits";
+import { fetchStatusCounts } from "@/lib/firebase/db";
 import { formatDate } from "@/lib/format";
 import type { BlogSubmissionStatus } from "@/types";
 
@@ -20,15 +21,30 @@ const STATUS_CLASS: Record<string, string> = {
 };
 
 export function AdminSubmissionsView() {
-  const { submissions, approveBlogSubmission, rejectBlogSubmission, deleteBlogSubmission } = useApp();
+  const { submissions, approveBlogSubmission, rejectBlogSubmission, deleteBlogSubmission, user, ready } = useApp();
   const [active, setActive] = useState<BlogSubmissionStatus>("pending");
   const [expanded, setExpanded] = useState<string | null>(null);
-  const counts = {
+  const page = useOlderItems("blogSubmissions", submissions);
+
+  // Exact per-status totals via aggregation — the live window is capped, so
+  // client-side filtering alone could undercount older statuses.
+  const [serverCounts, setServerCounts] = useState<Record<BlogSubmissionStatus, number> | null>(null);
+  const isAdmin = ready && user?.role === "admin";
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    fetchStatusCounts("blogSubmissions", ["pending", "approved", "rejected"] as const)
+      .then((next) => { if (!cancelled) setServerCounts(next); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAdmin]);
+
+  const counts = serverCounts ?? {
     pending: submissions.filter((i) => i.status === "pending").length,
     approved: submissions.filter((i) => i.status === "approved").length,
     rejected: submissions.filter((i) => i.status === "rejected").length,
   };
-  const items = submissions.filter((i) => i.status === active);
+  const items = page.items.filter((i) => i.status === active);
 
   return (
     <Section className="max-w-5xl">
@@ -149,6 +165,7 @@ export function AdminSubmissionsView() {
                 ))}
               </div>
             )}
+            <LoadOlderButton hasMore={page.hasMore} loading={page.loading} onClick={page.loadMore} />
           </div>
         </div>
       </AdminGate>

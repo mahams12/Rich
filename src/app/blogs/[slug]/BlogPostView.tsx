@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useMemo } from "react";
-import { recordBlogVisit, rememberBlogNavigation } from "@/lib/blogAnalytics";
+import { recordBlogVisit } from "@/lib/blogAnalytics";
+import { rememberBlogNavigation } from "@/lib/blogNav";
 import { useApp } from "@/components/providers/AppProvider";
 import { Badge, Button, Section } from "@/components/ui/Button";
-import { getBlogPostsWithFallback } from "@/data/posts";
 import { blogCoverSources, sizedCover } from "@/lib/blogCovers";
 import { CoverFrame } from "@/components/blog/CoverFrame";
 import { isStudioAdmin } from "@/lib/admin";
@@ -40,9 +40,8 @@ function renderInlineLinks(value: string) {
 
 export function BlogPostView({ initialPosts }: { initialPosts?: BlogPost[] }) {
   const { slug } = useParams<{ slug: string }>();
-  const { posts, user, catalogReady, ready } = useApp();
-  const effectivePosts = catalogReady || !initialPosts?.length ? posts : initialPosts;
-  const availablePosts = useMemo(() => getBlogPostsWithFallback(effectivePosts), [effectivePosts]);
+  const { publishedPosts, user, catalogReady, ready } = useApp();
+  const availablePosts = catalogReady || !initialPosts?.length ? publishedPosts : initialPosts;
   const post = useMemo(
     () => availablePosts.find((item) => item.slug === slug && !item.deleted),
     [availablePosts, slug],
@@ -56,7 +55,7 @@ export function BlogPostView({ initialPosts }: { initialPosts?: BlogPost[] }) {
   const related = useMemo(() => {
     if (!post) return [];
     const currentTags = new Set((post.tags || []).map((tag) => tag.toLowerCase()));
-    return getBlogPostsWithFallback(effectivePosts)
+    return availablePosts
       .filter((item) => item.id !== post.id && item.status === "published" && !item.deleted)
       .map((item) => ({
         item,
@@ -65,7 +64,7 @@ export function BlogPostView({ initialPosts }: { initialPosts?: BlogPost[] }) {
       .sort((a, b) => b.score - a.score)
       .slice(0, 3)
       .map(({ item }) => item);
-  }, [post, effectivePosts]);
+  }, [post, availablePosts]);
 
   if (!post || (post.status !== "published" && !isStudioAdmin(user))) {
     return (

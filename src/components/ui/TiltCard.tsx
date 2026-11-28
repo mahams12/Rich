@@ -18,6 +18,9 @@ export function TiltCard({
   const target = useRef({ x: 58, y: 42, on: 0 });
   const cur = useRef({ x: 58, y: 42, o: 0, rx: 0, ry: 0 });
   const [view, setView] = useState({ x: 58, y: 42, o: 0, rx: 0, ry: 0 });
+  // Kick the animation loop from event handlers — it stops itself once the
+  // easing settles instead of running a perpetual 60fps setState cycle.
+  const wake = useRef<() => void>(() => undefined);
 
   const move = useCallback((event: React.PointerEvent<HTMLDivElement>) => {
     const node = ref.current;
@@ -28,15 +31,26 @@ export function TiltCard({
       y: ((event.clientY - rect.top) / rect.height) * 100,
       on: 1,
     };
+    wake.current();
   }, []);
 
   const leave = useCallback(() => {
     target.current.on = 0;
+    wake.current();
   }, []);
 
   useEffect(() => {
+    const node = ref.current;
+    if (!node) return;
     let frame = 0;
-    const tick = () => {
+    let visible = false;
+
+    function start() {
+      if (!frame && visible && !document.hidden) frame = requestAnimationFrame(tick);
+    }
+
+    function tick() {
+      frame = 0;
       const t = target.current;
       const c = cur.current;
       c.x += (t.x - c.x) * 0.035;
@@ -47,10 +61,41 @@ export function TiltCard({
       c.ry += (nx - c.ry) * 0.04;
       c.rx += (ny - c.rx) * 0.04;
       setView({ x: c.x, y: c.y, o: c.o, rx: c.rx, ry: c.ry });
-      frame = requestAnimationFrame(tick);
+      // Settled: no pointer target and the smoke has eased back to rest —
+      // stop scheduling frames until the next pointer event or re-entry.
+      const settled =
+        !t.on &&
+        Math.abs(t.x - c.x) < 0.5 &&
+        Math.abs(t.y - c.y) < 0.5 &&
+        Math.abs(0.22 - c.o) < 0.01 &&
+        Math.abs(c.rx) < 0.02 &&
+        Math.abs(c.ry) < 0.02;
+      if (!settled) start();
+    }
+
+    wake.current = start;
+    // Hidden variants (e.g. the mobile hero on desktop) never intersect, so
+    // their loop never starts; scrolled-off cards stop until they re-enter.
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) start();
+    });
+    io.observe(node);
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (frame) cancelAnimationFrame(frame);
+        frame = 0;
+      } else {
+        start();
+      }
     };
-    frame = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(frame);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      io.disconnect();
+      document.removeEventListener("visibilitychange", onVisibility);
+      wake.current = () => undefined;
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [max]);
 
   return (

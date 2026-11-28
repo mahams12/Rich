@@ -1,9 +1,53 @@
 "use client";
 
 import Link from "next/link";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useApp } from "@/components/providers/AppProvider";
 import { Badge, Button, Section } from "@/components/ui/Button";
 import { isPrimaryAdminEmail } from "@/lib/firebase/config";
+import { ADMIN_PAGE_SIZE, fetchAdminCounts, fetchOlderDocs, type AdminCounts } from "@/lib/firebase/db";
+
+/**
+ * Live admin subscriptions only stream the newest ADMIN_PAGE_SIZE docs. This
+ * hook appends older pages on demand (one-time reads) so admin lists stay
+ * complete without unbounded listeners.
+ */
+export function useOlderItems<T extends { id: string; createdAt?: string }>(name: string, liveItems: T[]) {
+  const [older, setOlder] = useState<T[]>([]);
+  const [done, setDone] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const items = useMemo(() => {
+    const seen = new Set(liveItems.map((item) => item.id));
+    return [...liveItems, ...older.filter((item) => !seen.has(item.id))];
+  }, [liveItems, older]);
+  const loadMore = useCallback(async () => {
+    if (loading || done) return;
+    setLoading(true);
+    try {
+      const page = await fetchOlderDocs<T>(name, items[items.length - 1]?.createdAt, ADMIN_PAGE_SIZE);
+      setOlder((current) => [...current, ...page.items]);
+      if (page.done) setDone(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [name, done, items, loading]);
+  const hasMore = !done && liveItems.length >= ADMIN_PAGE_SIZE;
+  return { items, hasMore, loading, loadMore };
+}
+
+export function LoadOlderButton({ hasMore, loading, onClick }: { hasMore: boolean; loading: boolean; onClick: () => void }) {
+  if (!hasMore) return null;
+  return (
+    <button
+      type="button"
+      disabled={loading}
+      onClick={onClick}
+      className="mt-3 rounded-full border border-black/15 px-4 py-2 text-xs font-semibold transition hover:bg-black/[0.04] disabled:cursor-wait disabled:opacity-50"
+    >
+      {loading ? "Loading…" : "Load older entries"}
+    </button>
+  );
+}
 
 export function AdminGate({ children }: { children: React.ReactNode }) {
   const { user, ready } = useApp();
@@ -39,6 +83,7 @@ export function AdminNav() {
     ["/admin/projects", "Projects"],
     ["/admin/blog", "Blog"],
     ["/admin/submissions", "Submissions"],
+    ["/admin/feedback", "Feedback"],
     ["/admin/analytics", "Analytics"],
     ["/admin/notifications", "Notifications"],
     ["/admin/requests", "Requests"],
@@ -55,17 +100,31 @@ export function AdminNav() {
 }
 
 export function AdminHome() {
-  const { projects, posts, contacts, customizations, favourites, notices } = useApp();
+  const { projects, posts, contacts, customizations, favourites, notices, feedback, user, ready } = useApp();
   const published = projects.filter((item) => item.status === "published").length;
   const publishedPosts = posts.filter((item) => item.status === "published").length;
+
+  // Exact totals via aggregation reads — the live collections are capped at
+  // ADMIN_PAGE_SIZE, so ctx lengths would undercount larger collections.
+  const [counts, setCounts] = useState<AdminCounts | null>(null);
+  const isAdmin = ready && user?.role === "admin";
+  useEffect(() => {
+    if (!isAdmin) return;
+    let cancelled = false;
+    fetchAdminCounts()
+      .then((next) => { if (!cancelled) setCounts(next); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [isAdmin]);
 
   const cards = [
     ["Published projects", published],
     ["Published posts", publishedPosts],
-    ["Contact requests", contacts.length],
-    ["Customizations", customizations.length],
+    ["Contact requests", counts ? counts.contacts : contacts.length],
+    ["Customizations", counts ? counts.customizations : customizations.length],
     ["Favourites saved", favourites.length],
-    ["Notifications sent", notices.length],
+    ["Notifications sent", counts ? counts.notices : notices.length],
+    ["New feedback", counts ? counts.feedbackNew : feedback.filter((item) => item.status === "new").length],
   ];
 
   return (

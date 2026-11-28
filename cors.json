@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://novexahub.live", "https://www.novexahub.live", "https://admin.novexahub.live", "http://localhost:3000", "http://localhost:3001"],
+    "method": ["GET", "POST", "PUT", "DELETE", "HEAD", "OPTIONS"],
+    "responseHeader": ["Content-Type", "Content-Range", "Access-Control-Allow-Origin", "x-goog-upload-url", "x-goog-upload-status", "x-goog-upload-command", "x-goog-upload-offset", "ETag", "X-Firebase-Storage-Version", "X-Firebase-Storage-XSRF"],
+    "maxAgeSeconds": 3600
+  }
+]

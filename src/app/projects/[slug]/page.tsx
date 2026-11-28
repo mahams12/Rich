@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { projects as seedProjects } from "@/data/projects";
 import { site } from "@/data/site";
-import { fetchCatalogServer } from "@/lib/firebase/rest";
+import { fetchCatalogDocServer, fetchCatalogServer, fetchCatalogServerFull } from "@/lib/firebase/rest";
 import { ProjectDetailView } from "./ProjectDetailView";
 import type { Project } from "@/types";
 
@@ -19,16 +20,37 @@ async function catalogProjects(): Promise<Project[]> {
   return [...bySlug.values()];
 }
 
+// Slim listing docs drop detail-only fields (features, technologies,
+// customization metadata); hydrate the matched project with its full
+// Firestore document — edge-cached per doc, shared by metadata + page.
+const projectForSlug = cache(async (slug: string): Promise<{ projects: Project[]; project?: Project }> => {
+  const projects = await catalogProjects();
+  const slim = projects.find((item) => item.slug === slug);
+  if (!slim) return { projects };
+
+  const catalog = await fetchCatalogServer();
+  if (!catalog?.remoteProjectIds.includes(slim.id)) return { projects, project: slim };
+
+  const doc = await fetchCatalogDocServer(slim.id);
+  let data = doc?.data;
+  if (!data) {
+    const full = await fetchCatalogServerFull();
+    data = full?.projects.find((item) => item.id === slim.id) as Record<string, unknown> | undefined;
+  }
+  const hydrated: Project = { ...slim, ...(data ?? {}), id: slim.id };
+  return { projects: projects.map((item) => (item.id === slim.id ? hydrated : item)), project: hydrated };
+});
+
 export async function generateStaticParams() {
   return (await catalogProjects()).map((project) => ({ slug: project.slug }));
 }
 
 export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params;
-  const project = (await catalogProjects()).find((item) => item.slug === slug);
+  const { project } = await projectForSlug(slug);
   if (!project) return { title: "Project not found", robots: { index: false, follow: false } };
 
-  const description = project.description.replace(/\\s+/g, " ").trim();
+  const description = (project.description ?? "").replace(/\\s+/g, " ").trim();
   const socialImage =
     project.gallery?.find((image) => typeof image === "string" && image.trim()) ||
     project.cover ||
@@ -39,7 +61,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   return {
     title,
     description,
-    keywords: [...project.tags, ...project.technologies, project.subcategory, "NovexaHub"],
+    keywords: [...(project.tags ?? []), ...(project.technologies ?? []), project.subcategory, "NovexaHub"],
     alternates: { canonical: url },
     robots: { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large" } },
     openGraph: {
@@ -63,8 +85,7 @@ export const dynamic = "force-dynamic";
 
 export default async function ProjectPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const projects = await catalogProjects();
-  const project = projects.find((item) => item.slug === slug);
+  const { projects, project } = await projectForSlug(slug);
   if (!project) notFound();
 
   const projectImage =
@@ -81,7 +102,7 @@ export default async function ProjectPage({ params }: { params: Promise<{ slug: 
         name: project.title,
         description: project.description,
         ...(projectImage ? { image: projectImage } : {}),
-        keywords: [...project.tags, ...project.technologies, project.subcategory],
+        keywords: [...(project.tags ?? []), ...(project.technologies ?? []), project.subcategory],
         mainEntityOfPage: projectUrl,
         brand: { "@type": "Brand", name: site.name },
         creator: { "@type": "Organization", name: site.name, url: site.url },

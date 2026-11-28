@@ -234,6 +234,16 @@ export function subscribeFirebaseUser(
 
   let unsubProfile: (() => void) | undefined;
   let first = true;
+  // The profile snapshot fires on attach and on every doc change; re-emitting an
+  // identical account would hand React a new object and re-run every [user]
+  // effect (detaching all collection listeners). Only emit on real changes.
+  let lastUserJson: string | undefined;
+  const emitUser = (next: UserAccount | null) => {
+    const json = JSON.stringify(next);
+    if (json === lastUserJson) return;
+    lastUserJson = json;
+    onUser(next);
+  };
 
   const finishFirst = () => {
     if (!first) return;
@@ -246,13 +256,13 @@ export function subscribeFirebaseUser(
     unsubProfile = undefined;
     try {
       if (!user) {
-        onUser(null);
+        emitUser(null);
         onProfile([], []);
         return;
       }
       try {
         const account = await ensureProfile(user);
-        onUser(account);
+        emitUser(account);
         unsubProfile = onSnapshot(doc(db, "users", user.uid), (snap) => {
           const data = snap.data();
           onProfile(
@@ -260,7 +270,7 @@ export function subscribeFirebaseUser(
             Array.isArray(data?.readNoticeIds) ? data.readNoticeIds : [],
           );
           if (data?.name || data?.role) {
-            onUser({
+            emitUser({
               ...account,
               name: data.name || account.name,
               role: data.role === "admin" || isAdminEmail(account.email) ? "admin" : "client",
@@ -268,7 +278,7 @@ export function subscribeFirebaseUser(
           }
         });
       } catch {
-        onUser(
+        emitUser(
           toAccount(
             user,
             isAdminEmail(user.email) ? "admin" : "client",

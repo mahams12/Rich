@@ -1,12 +1,14 @@
 "use client";
 
-import { AdminGate, AdminNav } from "../AdminBits";
+import { AdminGate, AdminNav, LoadOlderButton, useOlderItems } from "../AdminBits";
 import { useApp } from "@/components/providers/AppProvider";
 import { Section } from "@/components/ui/Button";
 import { formatDate } from "@/lib/format";
 
 export function AdminRequestsView() {
   const { contacts, customizations, deleteContact, deleteCustomization } = useApp();
+  const contactPage = useOlderItems("contacts", contacts);
+  const customPage = useOlderItems("customizations", customizations);
   return (
     <Section>
       <AdminGate>
@@ -16,7 +18,7 @@ export function AdminRequestsView() {
           <div>
             <h2 className="text-sm uppercase tracking-[0.16em] text-muted">Contact</h2>
             <div className="mt-3 space-y-3">
-              {contacts.map((item) => (
+              {contactPage.items.map((item) => (
                 <article key={item.id} className="glass rounded-3xl p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -36,13 +38,14 @@ export function AdminRequestsView() {
                   <p className="mt-2 text-sm text-muted">{item.message}</p>
                 </article>
               ))}
-              {!contacts.length ? <p className="text-muted">No contact requests.</p> : null}
+              {!contactPage.items.length ? <p className="text-muted">No contact requests.</p> : null}
+              <LoadOlderButton hasMore={contactPage.hasMore} loading={contactPage.loading} onClick={contactPage.loadMore} />
             </div>
           </div>
           <div>
             <h2 className="text-sm uppercase tracking-[0.16em] text-muted">Customizations</h2>
             <div className="mt-3 space-y-3">
-              {customizations.map((item) => (
+              {customPage.items.map((item) => (
                 <article key={item.id} className="glass rounded-3xl p-4">
                   <div className="flex items-start justify-between gap-3">
                     <div>
@@ -62,7 +65,8 @@ export function AdminRequestsView() {
                   <p className="mt-2 text-sm text-muted">{item.words}</p>
                 </article>
               ))}
-              {!customizations.length ? <p className="text-muted">No customization requests.</p> : null}
+              {!customPage.items.length ? <p className="text-muted">No customization requests.</p> : null}
+              <LoadOlderButton hasMore={customPage.hasMore} loading={customPage.loading} onClick={customPage.loadMore} />
             </div>
           </div>
           <div>

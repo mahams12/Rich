@@ -17,7 +17,7 @@ const founders = [
       "Leads product engineering and technical delivery at NovexaHub, working across web platforms, backend systems, integrations and end-to-end software products.",
     email: "mehihamza1@gmail.com",
     profile: "https://hamza-portfolio-livid.vercel.app/",
-    photo: "/founders/hamza-mehdi-avatar.png",
+    photo: "/founders/hamza-mehdi-avatar.webp",
     initials: "HM",
   },
   {
@@ -27,7 +27,7 @@ const founders = [
       "Helps shape digital products from idea to implementation, with a focus on software engineering, product experiences and building practical solutions for users and businesses.",
     email: "maham.inbox@gmail.com",
     profile: "https://maham-profile.vercel.app/",
-    photo: "/founders/maham-saeed-avatar.png",
+    photo: "/founders/maham-saeed-avatar.webp",
     initials: "MS",
   },
 ];
@@ -39,7 +39,7 @@ const team = [
     description:
       "Works across native Android and iOS application development, mobile architecture, platform-specific integrations and performance-focused engineering. Helps turn product requirements into reliable mobile experiences across devices.",
     email: "ahmadmazhar2555@gmail.com",
-    photo: "/founders/ahmad-mazhar-avatar.svg",
+    photo: "/founders/ahmad-mazhar-avatar.webp",
     initials: "AM",
   },
   {
@@ -48,7 +48,7 @@ const team = [
     description:
       "Creates engaging video content for brands and digital platforms, including promotional edits, social media reels, product videos, storytelling and polished visual content designed to capture attention.",
     email: "saeedjazim@gmail.com",
-    photo: "/founders/jazim-saeed-avatar.svg",
+    photo: "/founders/jazim-saeed-avatar.webp",
     initials: "JS",
   },
   {
@@ -57,7 +57,7 @@ const team = [
     description:
       "Builds client relationships and helps businesses find the right digital solution. Focuses on sales coordination, understanding project requirements, communicating value and supporting marketing initiatives that grow the NovexaHub brand.",
     email: "zukhruf@novexahub.live",
-    photo: "/founders/zukhruf-fatima-avatar.svg",
+    photo: "/founders/zukhruf-fatima-avatar.webp",
     initials: "ZF",
   },
   {
@@ -66,7 +66,7 @@ const team = [
     description:
       "Designs intuitive user experiences and builds polished, responsive interfaces, bringing visual design and front-end implementation together.",
     email: "sabaarif2003@gmail.com",
-    photo: "/founders/saba-arif-avatar.svg",
+    photo: "/founders/saba-arif-avatar.webp",
     initials: "SA",
   },
 ];
@@ -83,7 +83,7 @@ function PersonCard({
       <div className="flex items-center gap-4">
         {photo ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={photo} alt={person.name} loading="lazy" className="h-16 w-16 rounded-2xl object-cover ring-1 ring-black/10" />
+          <img src={photo} alt={person.name} loading="lazy" decoding="async" className="h-16 w-16 rounded-2xl object-cover ring-1 ring-black/10" />
         ) : (
           <div aria-hidden="true" className="flex h-16 w-16 items-center justify-center rounded-2xl bg-[#1a1410] text-lg font-bold text-white">{person.initials}</div>
         )}

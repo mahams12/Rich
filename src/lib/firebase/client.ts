@@ -23,7 +23,9 @@ export function getFirebaseApp() {
   if (!options) return null;
   if (!app) {
     app = getApps().length ? getApp() : initializeApp(options);
-    if (typeof window !== "undefined") {
+    // Gate on measurementId — without it getAnalytics() still loads the
+    // ~160KB gtag library and initializes with id=undefined.
+    if (typeof window !== "undefined" && options.measurementId) {
       // Analytics (gtag) is ~160KB of third-party JS — defer it off the load path.
       const schedule =
         "requestIdleCallback" in window

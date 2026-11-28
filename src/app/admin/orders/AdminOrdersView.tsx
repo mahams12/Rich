@@ -1,6 +1,6 @@
 "use client";
 
-import { AdminGate, AdminNav } from "../AdminBits";
+import { AdminGate, AdminNav, LoadOlderButton, useOlderItems } from "../AdminBits";
 import { useApp } from "@/components/providers/AppProvider";
 import { Section } from "@/components/ui/Button";
 import { formatPrice } from "@/lib/format";
@@ -10,14 +10,15 @@ const states: OrderStatus[] = ["pending", "paid", "in-progress", "customization-
 
 export function AdminOrdersView() {
   const { orders, setOrderStatus } = useApp();
+  const page = useOlderItems("orders", orders);
   return (
     <Section>
       <AdminGate>
         <AdminNav />
         <h1 className="display text-3xl">Orders</h1>
         <div className="mt-6 space-y-3">
-          {!orders.length ? <p className="text-muted">No orders yet.</p> : null}
-          {orders.map((order) => (
+          {!page.items.length ? <p className="text-muted">No orders yet.</p> : null}
+          {page.items.map((order) => (
             <article key={order.id} className="glass rounded-3xl p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
@@ -32,6 +33,7 @@ export function AdminOrdersView() {
               </div>
             </article>
           ))}
+          <LoadOlderButton hasMore={page.hasMore} loading={page.loading} onClick={page.loadMore} />
         </div>
       </AdminGate>
     </Section>

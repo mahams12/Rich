@@ -7,10 +7,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { uid } from "@/lib/format";
 import { projects as seedProjects, sortProjectsNewestFirst } from "@/data/projects";
-import { posts as seedPosts, sortPostsNewestFirst } from "@/data/posts";
+import { posts as seedPosts, getBlogPostsWithFallback, sortPostsNewestFirst } from "@/data/posts";
 import {
   SHARED_KEY,
   readSessionUser,
@@ -49,9 +49,12 @@ import {
   saveProject,
   saveReview,
   removeDoc,
+  deleteFeedbackEntry,
+  patchFeedbackStatus,
   subscribeBlogSubmissions,
   subscribeContacts,
   subscribeCustomizations,
+  subscribeFeedback,
   subscribeNotices,
   subscribeOrders,
   subscribeCatalog,
@@ -67,6 +70,8 @@ import type {
   BlogSubmission,
   ContactRequest,
   CustomizationRequest,
+  FeedbackEntry,
+  FeedbackStatus,
   Notice,
   NoticeKind,
   Order,
@@ -109,6 +114,7 @@ function applyShared(shared: SharedState, setters: {
 
 export function AppProviderLive({ children }: { children: React.ReactNode }) {
   const router = useRouter();
+  const pathname = usePathname();
   // Always start null so SSR HTML matches the first client paint (avoids hydration errors).
   const [ready, setReady] = useState(false);
   const [user, setUser] = useState<UserAccount | null>(null);
@@ -120,6 +126,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
   const [contacts, setContacts] = useState<ContactRequest[]>([]);
   const [customizations, setCustomizations] = useState<CustomizationRequest[]>([]);
   const [submissions, setSubmissions] = useState<BlogSubmission[]>([]);
+  const [feedback, setFeedback] = useState<FeedbackEntry[]>([]);
   const [projects, setProjects] = useState<Project[]>(remote ? [] : seedProjects);
   const [posts, setPosts] = useState<BlogPost[]>(remote ? [] : seedPosts);
   const [catalogReady, setCatalogReady] = useState(!remote);
@@ -149,10 +156,10 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       let stopReviews: (() => void) | undefined;
       let cancelled = false;
 
-      // Public catalogue data is independent of auth. Attach after the load
-      // event — the Firestore Listen channel is a hanging stream that keeps
-      // the page's network from going idle and costs main-thread time while
-      // first-paint resources are still settling.
+      // Public catalogue data is independent of auth. Attach at
+      // DOMContentLoaded — the Firestore Listen channel is a hanging stream
+      // that keeps the network busy, but waiting for window.load lets
+      // below-fold images push the catalog out to ~11s on slow connections.
       const attachCatalog = () => {
         stopProjects = subscribeCatalog((nextProjects, nextPosts) => {
           setProjects(nextProjects);
@@ -161,8 +168,8 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
         });
         stopReviews = subscribeReviews(setReviews);
       };
-      if (document.readyState === "complete") attachCatalog();
-      else window.addEventListener("load", attachCatalog, { once: true });
+      if (document.readyState !== "loading") attachCatalog();
+      else document.addEventListener("DOMContentLoaded", attachCatalog, { once: true });
 
       void (async () => {
         // Must finish redirect BEFORE attaching auth listener (Firebase requirement).
@@ -203,7 +210,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
 
       return () => {
         cancelled = true;
-        window.removeEventListener("load", attachCatalog);
+        document.removeEventListener("DOMContentLoaded", attachCatalog);
         stopAuth?.();
         stopProjects?.();
         stopReviews?.();
@@ -228,31 +235,43 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
     setReady(true);
   }, [router]);
 
+  // Admin collection listeners attach ONLY while the signed-in admin is on an
+  // /admin route — public pages never open admin-wide listeners. Everywhere
+  // else (and for regular users) the same collections stay email-scoped, which
+  // is all the user dashboard views consume. Deps are scalars so profile-object
+  // re-emissions don't detach/reatach; `ready` gating avoids attaching with the
+  // cached session's role before the auth token exists (denied listens die).
+  const userEmail = user?.email || null;
+  const adminScope = Boolean(user?.role === "admin" && pathname.startsWith("/admin"));
   useEffect(() => {
-    if (!remote || !user) {
-      if (remote) {
-        setNotices([]);
-        setContacts([]);
-        setCustomizations([]);
-        setSubmissions([]);
-        setOrders([]);
-      }
+    if (!remote || !ready) return;
+    if (!userEmail) {
+      setNotices([]);
+      setContacts([]);
+      setCustomizations([]);
+      setSubmissions([]);
+      setOrders([]);
+      setFeedback([]);
       return;
     }
-    const admin = user.role === "admin";
     const stopNotices = subscribeNotices(setNotices);
-    const stopContacts = subscribeContacts(user.email, admin, setContacts);
-    const stopCustomizations = subscribeCustomizations(user.email, admin, setCustomizations);
-    const stopSubmissions = subscribeBlogSubmissions(user.email, admin, setSubmissions);
-    const stopOrders = subscribeOrders(user.email, admin, setOrders);
+    const stopContacts = subscribeContacts(userEmail, adminScope, setContacts);
+    const stopCustomizations = subscribeCustomizations(userEmail, adminScope, setCustomizations);
+    const stopSubmissions = subscribeBlogSubmissions(userEmail, adminScope, setSubmissions, (error) =>
+      toast("Couldn't sync submissions", firebaseErrorMessage(error)),
+    );
+    const stopOrders = subscribeOrders(userEmail, adminScope, setOrders);
+    const stopFeedback = adminScope ? subscribeFeedback(setFeedback) : undefined;
+    if (!adminScope) setFeedback([]);
     return () => {
       stopNotices();
       stopContacts();
       stopCustomizations();
       stopSubmissions();
       stopOrders();
+      stopFeedback?.();
     };
-  }, [user]);
+  }, [ready, userEmail, adminScope, toast]);
 
   useEffect(() => {
     if (!ready || remote) return;
@@ -595,23 +614,36 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
   );
 
   const submitBlogPost = useCallback(
-    (input: Omit<BlogSubmission, "id" | "createdAt" | "status">) => {
+    async (input: Omit<BlogSubmission, "id" | "createdAt" | "status"> & { id?: string }) => {
       if (!user) {
-        toast("Sign in required", "Login to submit an article.");
-        return false;
+        const error = "Login to submit an article.";
+        toast("Sign in required", error);
+        return { ok: false, error };
       }
       const item: BlogSubmission = {
         ...input,
-        id: uid("sub"),
+        id: input.id ?? uid("sub"),
         status: "pending",
         createdAt: new Date().toISOString(),
       };
-      if (remote) void saveBlogSubmission(item).catch((error) => toast("Could not submit", firebaseErrorMessage(error)));
-      else setSubmissions((current) => [item, ...current]);
+      if (remote) {
+        // Await the write — the form only treats this as success once the
+        // submission actually exists in Firestore, so failures keep the
+        // entered data and can be retried instead of silently vanishing.
+        try {
+          await saveBlogSubmission(item);
+        } catch (error) {
+          const message = firebaseErrorMessage(error);
+          toast("Could not submit", message);
+          return { ok: false, error: message };
+        }
+      } else {
+        setSubmissions((current) => [item, ...current]);
+      }
       void fetch("/api/notify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ type: "blog-submission", title: item.title, by: item.email }) }).catch(() => undefined);
       trackConversion("blog-submission");
       toast("Article submitted", "The studio will review it. Approved articles publish under your name.");
-      return true;
+      return { ok: true };
     },
     [toast, user],
   );
@@ -630,19 +662,22 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
   );
 
   const resubmitBlogSubmission = useCallback(
-    (id: string, input: { title: string; excerpt: string; content: string; tags: string[]; cover?: string; phone?: string; resubmitNote?: string }) => {
+    async (id: string, input: { title: string; excerpt: string; content: string; tags: string[]; cover?: string; phone?: string; resubmitNote?: string }) => {
       const item = submissions.find((entry) => entry.id === id);
-      if (!item) return false;
+      if (!item) return { ok: false, error: "Submission not found — refresh and try again." };
       const next: BlogSubmission = { ...item, ...input, status: "pending", resubmitted: true, rejectReason: undefined };
-      setSubmissions((current) => current.map((entry) => (entry.id === id ? next : entry)));
       if (remote) {
-        void saveBlogSubmission(next)
-          .then(() => toast("Article resubmitted", "The studio will review it again."))
-          .catch((error) => toast("Could not resubmit", firebaseErrorMessage(error)));
-      } else {
-        toast("Article resubmitted", "The studio will review it again.");
+        try {
+          await saveBlogSubmission(next);
+        } catch (error) {
+          const message = firebaseErrorMessage(error);
+          toast("Could not resubmit", message);
+          return { ok: false, error: message };
+        }
       }
-      return true;
+      setSubmissions((current) => current.map((entry) => (entry.id === id ? next : entry)));
+      toast("Article resubmitted", "The studio will review it again.");
+      return { ok: true };
     },
     [toast, submissions],
   );
@@ -901,6 +936,21 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
     else setOrders((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
   }, []);
 
+  const setFeedbackStatus = useCallback((id: string, status: FeedbackStatus) => {
+    if (remote) void patchFeedbackStatus(id, status).catch((error) => toast("Could not update feedback", firebaseErrorMessage(error)));
+    else setFeedback((current) => current.map((item) => (item.id === id ? { ...item, status } : item)));
+  }, [toast]);
+
+  const deleteFeedback = useCallback((id: string) => {
+    if (remote) void deleteFeedbackEntry(id).catch((error) => toast("Could not delete feedback", firebaseErrorMessage(error)));
+    else setFeedback((current) => current.filter((item) => item.id !== id));
+  }, [toast]);
+
+  // Listing views need posts merged with bundled seeds and filtered to
+  // published — compute it once here so `posts` stays the raw remote list
+  // for the admin views and the seed data stays inside this lazy chunk.
+  const publishedPosts = useMemo(() => getBlogPostsWithFallback(posts), [posts]);
+
   const value = useMemo<AppContextValue>(
     () => ({
       ready,
@@ -912,6 +962,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       customizations,
       projects,
       posts,
+      publishedPosts,
       catalogReady,
       reviews,
       notices,
@@ -937,6 +988,9 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       deleteContact,
       deleteCustomization,
       submissions,
+      feedback,
+      setFeedbackStatus,
+      deleteFeedback,
       submitBlogPost,
       approveBlogSubmission,
       deleteBlogSubmission,
@@ -985,6 +1039,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       orders,
       placeOrder,
       posts,
+      publishedPosts,
       projects,
       pushNotice,
       ready,
@@ -1005,6 +1060,9 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       importSeedPosts,
       deletePost,
       setPostStatus,
+      feedback,
+      setFeedbackStatus,
+      deleteFeedback,
       user,
     ],
   );

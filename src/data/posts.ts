@@ -1816,7 +1816,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-11-28T07:03:17.000Z",
     publishedAt: "2026-11-28T07:03:17.000Z",
-  },,
+  },
   {
     id: "b33",
     slug: "website-development-agency-business-buyer-guide",

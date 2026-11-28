@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { collection, limit, onSnapshot, orderBy, query } from "firebase/firestore";
+import { collection, getDocs, limit, orderBy, query, where } from "firebase/firestore";
 import { getFirebaseDb } from "@/lib/firebase/client";
+import { useApp } from "@/components/providers/AppProvider";
+import { isStudioAdmin } from "@/lib/admin";
 import { AdminGate, AdminNav } from "../AdminBits";
 import { Section } from "@/components/ui/Button";
 import type { AnalyticsEvent } from "@/lib/analytics";
@@ -38,6 +40,7 @@ function Table({ title, rows, extra }: { title: string; rows: [string, number][]
 }
 
 export function AnalyticsView() {
+  const { user, ready } = useApp();
   const [events, setEvents] = useState<AnalyticsEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(0);
@@ -48,14 +51,33 @@ export function AnalyticsView() {
     return () => { clearInterval(t); clearTimeout(first); };
   }, []);
 
+  // Bounded one-time reads instead of an open listener: this collection gets a
+  // write on every visitor pageview/heartbeat, so a live query re-delivered the
+  // whole window (up to 3000 docs) to every open admin tab on each event.
+  // Refetched every 60s — "active now"/live feed stay near-realtime.
+  const allowed = ready && isStudioAdmin(user);
   useEffect(() => {
+    if (!allowed) return;
     const db = getFirebaseDb();
     if (!db) return;
-    return onSnapshot(query(collection(db, "analyticsEvents"), orderBy("createdAt", "desc"), limit(3000)), (snap) => {
-      setEvents(snap.docs.map((d) => d.data() as AnalyticsEvent));
-      setLoaded(true);
-    });
-  }, []);
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const since = new Date(Date.now() - 30 * DAY).toISOString();
+        const snap = await getDocs(
+          query(collection(db, "analyticsEvents"), where("createdAt", ">=", since), orderBy("createdAt", "desc"), limit(1000)),
+        );
+        if (cancelled) return;
+        setEvents(snap.docs.map((d) => d.data() as AnalyticsEvent));
+        setLoaded(true);
+      } catch {
+        if (!cancelled) setLoaded(true);
+      }
+    };
+    void load();
+    const t = setInterval(load, 60000);
+    return () => { cancelled = true; clearInterval(t); };
+  }, [allowed]);
 
   const stats = useMemo(() => {
     const at = (e: AnalyticsEvent) => new Date(e.createdAt).getTime();
@@ -93,6 +115,28 @@ export function AnalyticsView() {
       .sort((a, b) => b.sessions - a.sessions || b.pageviews - a.pageviews)
       .slice(0, 25);
 
+    // Resume Studio (/resume-builder) dedicated funnel.
+    const rb = events.filter((e) => e.path === "/resume-builder");
+    const rbPvs = rb.filter((e) => e.kind === "pageview");
+    const rbConv = rb.filter((e) => e.kind === "conversion");
+    const rbBeatSecs = new Map<string, number>();
+    rb.forEach((e) => {
+      if (e.kind === "heartbeat" && e.seconds) rbBeatSecs.set(e.sid, Math.max(rbBeatSecs.get(e.sid) || 0, e.seconds));
+    });
+    const rbAvgSecs = rbBeatSecs.size ? Math.round([...rbBeatSecs.values()].reduce((a, b) => a + b, 0) / rbBeatSecs.size) : 0;
+    const resume = {
+      visitors: new Set(rb.map((e) => e.vid)).size,
+      active: new Set(rb.filter((e) => now - at(e) < 5 * 60000).map((e) => e.sid)).size,
+      today: new Set(rb.filter((e) => now - at(e) < DAY).map((e) => e.vid)).size,
+      pvs: rbPvs.length,
+      avgSecs: rbAvgSecs,
+      conv: rbConv.length,
+      convTypes: count(rbConv, (e) => e.cType),
+      sources: count(rbPvs, sourceOf),
+      devices: count(rb, (e) => e.device),
+      locations: count(rb, (e) => (e.city ? `${e.city}, ${e.country || ""}` : e.country)),
+    };
+
     return {
       active, today, totalVis: uniq((e) => e.vid).size, pvs: pvs.length,
       conv: conv.length, rate: pvs.length ? ((conv.length / pvs.length) * 100).toFixed(1) : "0",
@@ -100,7 +144,7 @@ export function AnalyticsView() {
       campaigns: count(pvs, (e) => e.campaign), devices: count(events, (e) => e.device),
       os: count(events, (e) => e.os), browsers: count(events, (e) => e.browser),
       pages: count(pvs, (e) => e.path), locations: count(events, (e) => (e.city ? `${e.city}, ${e.country || ""}` : e.country)),
-      convTypes: count(conv, (e) => e.cType), returning,
+      convTypes: count(conv, (e) => e.cType), returning, resume,
       live: events.slice(0, 15),
       dc: events.filter((e) => e.dataCenter).length,
     };
@@ -111,7 +155,7 @@ export function AnalyticsView() {
       <AdminGate>
         <AdminNav />
         <h1 className="display text-3xl">Website analytics</h1>
-        <p className="mt-1 text-sm text-muted">Visitor intelligence · bots filtered · locations approximate</p>
+        <p className="mt-1 text-sm text-muted">Visitor intelligence · bots filtered · locations approximate · last 30 days</p>
 
         {!loaded ? (
           <div className="mt-16 flex justify-center"><div className="h-10 w-10 animate-spin rounded-full border-2 border-black/10 border-t-[#a14b30]" /></div>
@@ -133,6 +177,43 @@ export function AnalyticsView() {
               <Table title="Browsers" rows={stats.browsers} />
               <Table title="Locations (approx)" rows={stats.locations} />
               <Table title="Conversions" rows={stats.convTypes} />
+            </div>
+
+            <div className="mt-6 rounded-3xl border border-black/10 bg-card p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-bold uppercase tracking-[0.16em] text-muted">Resume Studio · /resume-builder</p>
+                <span className="rounded-full bg-[#c45c3a]/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.1em] text-[#a14b30]">
+                  {stats.resume.active} active now
+                </span>
+              </div>
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                <div>
+                  <p className="display text-2xl">{stats.resume.visitors}</p>
+                  <p className="text-[11px] font-semibold text-muted">Unique visitors</p>
+                </div>
+                <div>
+                  <p className="display text-2xl">{stats.resume.today}</p>
+                  <p className="text-[11px] font-semibold text-muted">Visitors today</p>
+                </div>
+                <div>
+                  <p className="display text-2xl">{stats.resume.pvs}</p>
+                  <p className="text-[11px] font-semibold text-muted">Pageviews</p>
+                </div>
+                <div>
+                  <p className="display text-2xl">{stats.resume.avgSecs ? `${Math.floor(stats.resume.avgSecs / 60)}m ${stats.resume.avgSecs % 60}s` : "—"}</p>
+                  <p className="text-[11px] font-semibold text-muted">Avg. session engagement</p>
+                </div>
+                <div>
+                  <p className="display text-2xl">{stats.resume.conv}</p>
+                  <p className="text-[11px] font-semibold text-muted">Actions (create / import / export)</p>
+                </div>
+              </div>
+              <div className="mt-4 grid gap-4 border-t border-black/[0.07] pt-4 sm:grid-cols-2 lg:grid-cols-4">
+                <Table title="Resume sources" rows={stats.resume.sources} />
+                <Table title="Resume devices" rows={stats.resume.devices} />
+                <Table title="Resume locations" rows={stats.resume.locations} />
+                <Table title="Resume actions" rows={stats.resume.convTypes} />
+              </div>
             </div>
 
             <div className="mt-6 rounded-3xl border border-black/10 bg-card p-5">

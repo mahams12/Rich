@@ -17,7 +17,7 @@ const founders: Founder[] = [
   {
     name: "Syed Hamza Mehdi",
     role: "Co-founder · Full-Stack Software Engineer",
-    photo: "/founders/hamza-mehdi-avatar.png",
+    photo: "/founders/hamza-mehdi-avatar.webp",
     email: "mehihamza1@gmail.com",
     phone: "+92 304 4319234",
     profile: "https://hamza-portfolio-livid.vercel.app/",
@@ -25,7 +25,7 @@ const founders: Founder[] = [
   {
     name: "Maham Saeed",
     role: "Co-founder · Software Engineer",
-    photo: "/founders/maham-saeed-avatar.png",
+    photo: "/founders/maham-saeed-avatar.webp",
     email: "maham.inbox@gmail.com",
     phone: "+92 309 6557185",
     profile: "https://maham-profile.vercel.app/",
@@ -93,6 +93,7 @@ function FounderCard({ founder, onOpen }: { founder: Founder; onOpen: () => void
         src={founder.photo}
         alt={`${founder.name}, ${founder.role} at NovexaHub`}
         loading="lazy"
+        decoding="async"
         className="mx-auto h-28 w-28 rounded-full object-cover shadow-md ring-4 ring-[#ebe6de] transition duration-300 group-hover:scale-105 sm:h-32 sm:w-32"
       />
       <p className="mt-4 font-semibold">{founder.name}</p>

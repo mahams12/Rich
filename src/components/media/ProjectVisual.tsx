@@ -16,7 +16,7 @@ const moods: Record<VisualMood, string> = {
 };
 
 const FALLBACK_COVER =
-  "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=1400&q=80";
+  "https://images.unsplash.com/photo-1498050108023-c5249f4df085?auto=format&fit=crop&w=900&q=72";
 
 export function ProjectVisual({
   kind,

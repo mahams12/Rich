@@ -4,11 +4,10 @@ import Link from "next/link";
 import { useMemo, useState } from "react";
 import { useApp } from "@/components/providers/AppProvider";
 import { Button, Section } from "@/components/ui/Button";
-import { getBlogPostsWithFallback } from "@/data/posts";
 import { blogCoverSources, sizedCover } from "@/lib/blogCovers";
 import { CoverFrame } from "@/components/blog/CoverFrame";
 import type { BlogPost } from "@/types";
-import { rememberBlogNavigation } from "@/lib/blogAnalytics";
+import { rememberBlogNavigation } from "@/lib/blogNav";
 
 function formatDate(value?: string) {
   if (!value) return "";
@@ -48,11 +47,11 @@ function PostCard({ post, index }: { post: BlogPost; index: number }) {
 }
 
 export function BlogView({ initialPosts }: { initialPosts?: BlogPost[] }) {
-  const { posts, catalogReady } = useApp();
+  const { publishedPosts, catalogReady } = useApp();
   // Server-rendered catalog (if provided) shows immediately; the live snapshot
-  // takes over once the client listener delivers fresher data.
-  const effectivePosts = catalogReady || !initialPosts?.length ? posts : initialPosts;
-  const published = useMemo(() => getBlogPostsWithFallback(effectivePosts), [effectivePosts]);
+  // takes over once the client listener delivers fresher data. Both sides
+  // arrive pre-merged (bundled seeds + published filter applied).
+  const published = catalogReady || !initialPosts?.length ? publishedPosts : initialPosts;
   const [visibleCount, setVisibleCount] = useState(12);
   const loading = !catalogReady && !initialPosts?.length;
   const featured = useMemo(() => published.filter((post) => post.featured).slice(0, 3), [published]);

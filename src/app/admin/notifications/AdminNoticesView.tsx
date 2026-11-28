@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { AdminGate, AdminNav } from "@/app/admin/AdminBits";
+import { AdminGate, AdminNav, LoadOlderButton, useOlderItems } from "@/app/admin/AdminBits";
 import { useApp } from "@/components/providers/AppProvider";
 import { Badge, Button, Field, Section, inputClass } from "@/components/ui/Button";
 import { formatWhen } from "@/lib/format";
@@ -16,6 +16,7 @@ const kinds: Array<{ id: NoticeKind; label: string }> = [
 
 export function AdminNoticesView() {
   const { notices, pushNotice } = useApp();
+  const page = useOlderItems("notices", notices);
   const [kind, setKind] = useState<NoticeKind>("sale");
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -66,7 +67,7 @@ export function AdminNoticesView() {
 
         <h2 className="display mt-10 text-2xl">Sent</h2>
         <div className="mt-4 space-y-3">
-          {notices.length ? notices.map((item) => (
+          {page.items.length ? page.items.map((item) => (
             <article key={item.id} className="rounded-2xl border border-black/10 bg-white p-4">
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a14b30]">
                 {item.kind} · {formatWhen(item.createdAt)}
@@ -75,6 +76,7 @@ export function AdminNoticesView() {
               <p className="mt-1 text-sm text-[#6d655d]">{item.body}</p>
             </article>
           )) : <p className="text-sm text-[#6d655d]">Nothing pushed yet.</p>}
+          <LoadOlderButton hasMore={page.hasMore} loading={page.loading} onClick={page.loadMore} />
         </div>
       </AdminGate>
     </Section>

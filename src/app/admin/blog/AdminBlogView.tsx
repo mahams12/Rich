@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { subscribeBlogVisits, type BlogVisit } from "@/lib/blogAnalytics";
+import { fetchBlogVisits, type BlogVisit } from "@/lib/blogAnalytics";
 import { AdminGate, AdminNav } from "../AdminBits";
 import { useApp } from "@/components/providers/AppProvider";
 import { Button, Section } from "@/components/ui/Button";
@@ -31,15 +31,24 @@ export function AdminBlogView() {
   const [visits, setVisits] = useState<BlogVisit[]>([]);
   const [analyticsReady, setAnalyticsReady] = useState(false);
   const [analyticsError, setAnalyticsError] = useState("");
-  // blogVisits reads require admin claims — subscribe only after Firebase Auth
-  // has confirmed the session (ready), or the listener is denied and dies.
+  // blogVisits reads require admin claims — fetch only after Firebase Auth has
+  // confirmed the session (ready), or the query is denied. Bounded one-time
+  // read: article-open totals don't need a live listener on every mount.
   const analyticsAllowed = firebaseReady && ready && isStudioAdmin(user);
   useEffect(() => {
     if (!analyticsAllowed) return;
-    return subscribeBlogVisits(
-      (next) => { setVisits(next); setAnalyticsReady(true); setAnalyticsError(""); },
-      setAnalyticsError,
-    );
+    let cancelled = false;
+    fetchBlogVisits()
+      .then((next) => {
+        if (cancelled) return;
+        setVisits(next);
+        setAnalyticsReady(true);
+        setAnalyticsError("");
+      })
+      .catch((error) => {
+        if (!cancelled) setAnalyticsError(error?.message || "query failed");
+      });
+    return () => { cancelled = true; };
   }, [analyticsAllowed]);
   const counts = useMemo(() => {
     const result: Record<string, { total: number; blog_listing: number; internal: number; external: number; direct: number }> = {};
@@ -83,9 +92,9 @@ export function AdminBlogView() {
         <section className="mb-7 rounded-3xl border border-black/10 bg-white/50 p-5">
           <div className="flex items-center justify-between gap-3">
             <h2 className="display text-2xl">Blog analytics</h2>
-            <span className="text-xs text-muted">{analyticsReady ? "Live · Firestore" : "Connecting…"}</span>
+            <span className="text-xs text-muted">{analyticsReady ? "Firestore · last 90 days" : "Connecting…"}</span>
           </div>
-          <p className="mt-2 text-sm text-muted">Article opens since tracking started. Not unique visitors; admin views excluded.</p>
+          <p className="mt-2 text-sm text-muted">Article opens over the last 90 days. Not unique visitors; admin views excluded.</p>
           {analyticsError ? <p className="mt-2 text-sm text-rose-700">Analytics unavailable: {analyticsError}. Deploy updated Firestore rules.</p> : null}
           <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-5">
             {([["Article opens", total], ["From blog page", sourceTotal("blog_listing")], ["Other site pages", sourceTotal("internal")], ["External sites", sourceTotal("external")], ["Direct / unknown", sourceTotal("direct")]] as const).map(([label, count]) => (

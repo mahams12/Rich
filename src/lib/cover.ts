@@ -7,7 +7,9 @@ function shot(id: string) {
     throw new Error(`Duplicate cover image: ${id}`);
   }
   used.add(id);
-  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=1400&q=80`;
+  // Cards render ≤ ~450px wide; w=900 covers 2x DPR. Previously w=1400/q=80 —
+  // one carousel cover weighed 698KB.
+  return `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=72`;
 }
 
 export const serviceCovers = {

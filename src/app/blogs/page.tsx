@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
 import { site } from "@/data/site";
 import { fetchCatalogServer } from "@/lib/firebase/rest";
 import { BlogView } from "./BlogView";
@@ -26,5 +27,5 @@ export const dynamic = "force-dynamic";
 
 export default async function BlogPage() {
   const catalog = await fetchCatalogServer();
-  return <BlogView initialPosts={catalog?.posts} />;
+  return <BlogView initialPosts={getBlogPostsWithFallback(catalog?.posts ?? seedPosts)} />;
 }

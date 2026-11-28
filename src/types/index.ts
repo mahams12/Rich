@@ -197,6 +197,30 @@ export interface CustomizationRequest {
   createdAt: string;
 }
 
+export type FeedbackStatus = "new" | "reviewed" | "actioned" | "archived";
+
+export interface FeedbackEntry {
+  id: string;
+  rating?: number;
+  importExperience?: "excellent" | "good" | "average" | "poor";
+  workedWell?: string;
+  problems?: string;
+  suggestions?: string;
+  recommend?: "yes" | "no";
+  email?: string;
+  /** Verified account uid — set server-side from a Firebase ID token, never from client input. */
+  uid?: string;
+  /** Verified account name/email of the token owner. */
+  accountEmail?: string;
+  userType: "authenticated" | "guest";
+  vid?: string;
+  status: FeedbackStatus;
+  source: "resume-builder";
+  country?: string;
+  ipHash?: string;
+  createdAt: string;
+}
+
 export interface Toast {
   id: string;
   title: string;

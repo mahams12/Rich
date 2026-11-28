@@ -1,14 +1,14 @@
 "use client";
 
 import { createContext, useContext } from "react";
-import { projects as seedProjects } from "@/data/projects";
-import { posts as seedPosts } from "@/data/posts";
 import { isFirebaseConfigured } from "@/lib/firebase/config";
 import type {
   BlogPost,
   BlogSubmission,
   ContactRequest,
   CustomizationRequest,
+  FeedbackEntry,
+  FeedbackStatus,
   Notice,
   NoticeKind,
   Order,
@@ -35,6 +35,8 @@ export interface AppContextValue {
   customizations: CustomizationRequest[];
   projects: Project[];
   posts: BlogPost[];
+  /** posts merged with bundled seeds, published-only — what listing views render. */
+  publishedPosts: BlogPost[];
   catalogReady: boolean;
   reviews: Review[];
   notices: Notice[];
@@ -60,11 +62,14 @@ export interface AppContextValue {
   deleteContact: (id: string) => void;
   deleteCustomization: (id: string) => void;
   submissions: BlogSubmission[];
-  submitBlogPost: (input: Omit<BlogSubmission, "id" | "createdAt" | "status">) => boolean;
+  feedback: FeedbackEntry[];
+  setFeedbackStatus: (id: string, status: FeedbackStatus) => void;
+  deleteFeedback: (id: string) => void;
+  submitBlogPost: (input: Omit<BlogSubmission, "id" | "createdAt" | "status"> & { id?: string }) => Promise<{ ok: boolean; error?: string }>;
   approveBlogSubmission: (item: BlogSubmission) => void;
   deleteBlogSubmission: (id: string) => void;
   rejectBlogSubmission: (id: string, reason: string) => void;
-  resubmitBlogSubmission: (id: string, input: { title: string; excerpt: string; content: string; tags: string[]; cover?: string; phone?: string; resubmitNote?: string }) => boolean;
+  resubmitBlogSubmission: (id: string, input: { title: string; excerpt: string; content: string; tags: string[]; cover?: string; phone?: string; resubmitNote?: string }) => Promise<{ ok: boolean; error?: string }>;
   addReview: (input: { projectSlug: string; projectType: string; quote: string; rating: number }) => boolean;
   pushNotice: (input: { kind: NoticeKind; title: string; body: string; href?: string }) => void;
   markNoticeRead: (id: string) => void;
@@ -90,8 +95,13 @@ export const stubAppValue: AppContextValue = {
   orders: [],
   contacts: [],
   customizations: [],
-  projects: isFirebaseConfigured() ? [] : seedProjects,
-  posts: isFirebaseConfigured() ? [] : seedPosts,
+  // Keep this stub free of the bundled seed data — importing it here would
+  // pull ~370KB into every page's initial JS. The live provider supplies
+  // remote data (and merges seeds itself for the no-Firebase dev path) a
+  // frame after mount.
+  projects: [],
+  posts: [],
+  publishedPosts: [],
   catalogReady: !isFirebaseConfigured(),
   reviews: [],
   notices: [],
@@ -117,11 +127,14 @@ export const stubAppValue: AppContextValue = {
   deleteContact: () => undefined,
   deleteCustomization: () => undefined,
   submissions: [],
-  submitBlogPost: () => false,
+  feedback: [],
+  setFeedbackStatus: () => undefined,
+  deleteFeedback: () => undefined,
+  submitBlogPost: asyncNo,
   approveBlogSubmission: () => undefined,
   deleteBlogSubmission: () => undefined,
   rejectBlogSubmission: () => undefined,
-  resubmitBlogSubmission: () => false,
+  resubmitBlogSubmission: asyncNo,
   addReview: () => false,
   pushNotice: () => undefined,
   markNoticeRead: () => undefined,

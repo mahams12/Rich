@@ -4,7 +4,7 @@ import Script from "next/script";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { META_PIXEL_ID, trackMetaPageView } from "@/lib/meta-pixel";
-import { noteInternalPageview } from "@/lib/blogAnalytics";
+import { noteInternalPageview } from "@/lib/blogNav";
 import { hasMarketingConsent } from "@/lib/consent";
 
 export function MetaPixel() {
