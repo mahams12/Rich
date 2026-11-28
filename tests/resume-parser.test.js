@@ -1022,7 +1022,7 @@ test("parenthesized role qualifiers never split title from organization", () => 
     "Jane Doe\nWORK EXPERIENCE\nFull Stack Developer (Project - Based) | Rathisoft Innovation | Sep 2025 – Jan 2026 • Lahore, Pakistan\n• Delivered client website"
   ).resume;
   assert.equal(r.experience.length, 1);
-  assert.equal(r.experience[0].role, "Full Stack Developer (Project - Based)");
+  assert.equal(r.experience[0].role, "Full Stack Developer (Project-Based)");
   assert.equal(r.experience[0].company, "Rathisoft Innovation");
   assert.equal(r.experience[0].location, "Lahore, Pakistan");
 });
@@ -1178,4 +1178,136 @@ test("import → edit → re-sanitize keeps every field association intact", () 
   assert.equal(restored.experience[0].details, "Rewritten bullet by the user");
   assert.equal(restored.projects[0].name, "Edited Site Name");
   assert.equal(restored.education[0].school, "Westlake University");
+});
+
+test("letter-spaced section headings are detected (browser-printed PDFs)", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nE X P E R I E N C E\nEngineer | Acme Corp | 2020 – 2022\n• Built systems\nP R O J E C T S\nSite — React\nS K I L L S\nPython, Go"
+  ).resume;
+  assert.equal(r.experience.length, 1, "letter-spaced EXPERIENCE opens its section");
+  assert.equal(r.experience[0].company, "Acme Corp");
+  assert.equal(r.projects[0]?.name, "Site");
+  assert.ok(r.skills.includes("Python"), "letter-spaced SKILLS routes skill rows");
+});
+
+test("browser print chrome lines are filtered out", () => {
+  const r = parseTextIntoResume(
+    "11/24/26, 8:36 PM | File_Resume\nJane Doe\nWORK EXPERIENCE\nEngineer | Acme Corp | 2020 – 2022\nlocalhost:3000/resume-builder | 1/2"
+  ).resume;
+  assert.equal(r.experience.length, 1);
+  assert.equal(r.experience[0].company, "Acme Corp");
+  assert.ok(!/localhost|8:36/.test(r.experience[0].details || ""), "no print chrome in details");
+});
+
+test("an injected URL before its anchor reattaches to the anchor text", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nEngineer | Acme Corp | 2020 – 2022\n• Shipped https://apps.example.com/ship ToolX to production users"
+  ).resume;
+  assert.ok(/ToolX \(https:\/\/apps\.example\.com\/ship\)/.test(r.experience[0].details || ""),
+    "URL stays bound to the entity it labelled");
+});
+
+test("spaced-hyphen prefix roles with injected URL join into one record", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nCo - Founder | https://acme.example.com/ Acme , Springfield Jan 2025 – Present\n• Built the platform"
+  ).resume;
+  assert.equal(r.experience.length, 1, "Co - Founder is one role, not split records");
+  assert.equal(r.experience[0].role, "Co-Founder");
+  assert.ok(/Acme/.test(r.experience[0].company), "company keeps its URL association");
+  assert.equal(r.experience[0].location, "Springfield");
+  assert.equal(r.experience[0].start, "Jan 2025");
+});
+
+test("compound 'EDUCATION & CERTIFICATIONS' heading splits education and certs", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION & CERTIFICATIONS\nBSc Computer Science | State University | GPA 3.9/4.0 Sep 2018 – Jun 2022\nCertifications: Cloud Basics · Data Analytics (Advanced)"
+  ).resume;
+  assert.equal(r.education.length, 1, "compound heading still opens education");
+  assert.equal(r.education[0].school, "State University");
+  assert.equal(r.education[0].start, "Sep 2018");
+  assert.ok(/GPA 3\.9/.test(r.education[0].details || ""), "GPA preserved in details, not merged into dates");
+  assert.equal(r.certificates.length, 2, "mid-dot separated certs are two records");
+  assert.equal(r.certificates[0].name, "Cloud Basics");
+  assert.equal(r.certificates[1].name, "Data Analytics (Advanced)", "level paren stays in the name");
+});
+
+test("a dated institution line completes a degree-only education record", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\nBSc Computer Science | State University | GPA 3.9/4.0 Sep 2018 – Jun 2022\nIntermediate | Central College Sep 2014 – Jun 2016"
+  ).resume;
+  assert.equal(r.education.length, 2, "degree and dated school stay one record each");
+  assert.equal(r.education[1].degree, "Intermediate");
+  assert.equal(r.education[1].school, "Central College");
+  assert.equal(r.education[1].start, "Sep 2014");
+  assert.equal(r.education[1].end, "Jun 2016");
+});
+
+test("a contribution block yields separate project records with their own links", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nPROJECTS\nMain Project — React\nAlso contributed to\nProj One https://one.example.com (Live): first description.\nProj Two https://two.example.com: second description."
+  ).resume;
+  const names = r.projects.map((p) => p.name);
+  assert.ok(names.includes("Proj One") && names.includes("Proj Two"), "each contribution is its own record");
+  const one = r.projects.find((p) => p.name === "Proj One");
+  const two = r.projects.find((p) => p.name === "Proj Two");
+  assert.ok(one.link.includes("one.example.com"), "links stay with their own project");
+  assert.ok(two.link.includes("two.example.com"));
+  assert.ok(/first description/.test(one.details || ""));
+  assert.ok(/second description/.test(two.details || ""));
+});
+
+test("(url Label) parens go to link and never leak label text into the name", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nPROJECTS\nDataViz, charting tool ( https://viz.example.com GitHub ) | D3, Canvas\nRenders interactive charts."
+  ).resume;
+  assert.equal(r.projects[0].name, "DataViz");
+  assert.ok(/viz\.example\.com/.test(r.projects[0].link || ""));
+  assert.ok(!/GitHub/.test(r.projects[0].name + (r.projects[0].role || "")), "anchor label is chrome, not name text");
+});
+
+test("space-joined skill rows split but keep multi-word products whole", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nSKILLS\nReact Next Vue Angular Google Play Console App Store Connect CI/CD Docker\nPython SQL Redis"
+  ).resume;
+  assert.ok(r.skills.includes("React") && r.skills.includes("Angular"), "single-word tools split");
+  assert.ok(r.skills.includes("Google Play Console"), "multi-word product survives as one skill");
+  assert.ok(r.skills.includes("App Store Connect"));
+  assert.ok(r.skills.includes("CI/CD"));
+  assert.ok(r.skills.includes("Python") && r.skills.includes("Redis"), "short all-shaped rows split too");
+});
+
+test("a paren qualifier in a skills row attaches to its tool", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nSKILLS\nReact Node Firebase (Auth, Firestore, Cloud Functions) MongoDB"
+  ).resume;
+  assert.ok(r.skills.some((s) => /Firebase \(Auth, Firestore/.test(s)), "paren stays with Firebase");
+  assert.ok(!r.skills.some((s) => /^\(Auth/.test(s)), "no orphan paren skill");
+});
+
+test("a wrapped line ending in a spaced hyphen rebinds its compound", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nWORK EXPERIENCE\nEngineer | Acme Corp | 2020 – 2022\n• Ship features with pre -\nrelease checks and live status"
+  ).resume;
+  assert.ok(/pre-release checks/.test(r.experience[0].details || ""), "wrap mid-compound rejoins");
+});
+
+test("camelCase repair joins split products but never real word pairs", () => {
+  const norm = normalizeResumeLines(
+    "Used TensorF low models\nSaaS that publishes daily\nLinkedIn is referenced here"
+  );
+  assert.ok(/TensorFlow/.test(norm[0]), "mid-word split rejoins");
+  assert.ok(/SaaS that/.test(norm[1]), "real word pair stays apart");
+  assert.ok(/LinkedIn is/.test(norm[2]), "camelCase word + 'is' stays apart");
+});
+
+test("an education metric line is never carried into the next record", () => {
+  const r = parseTextIntoResume(
+    "Jane Doe\nEDUCATION\nBSc Computer Science\nState University\nGPA 3.9/4.0 Sep 2018 – Jun 2022\nIntermediate\nCentral College Sep 2014 – Jun 2016"
+  ).resume;
+  assert.equal(r.education.length, 2);
+  assert.equal(r.education[0].degree, "BSc Computer Science");
+  assert.ok(/GPA/.test(r.education[0].details || ""), "GPA stays with its own record");
+  assert.equal(r.education[1].degree, "Intermediate");
+  assert.equal(r.education[1].school, "Central College");
+  assert.ok(!/GPA/.test(JSON.stringify(r.education[1])), "GPA never bleeds into the next record");
 });

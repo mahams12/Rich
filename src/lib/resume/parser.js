@@ -188,7 +188,7 @@ function getValue(record, candidates) {
 const SECTION_PATTERNS = [
   ["summary", /^(professional summary|career summary|summary|profile|career profile|objective|career objective|about me|professional profile|personal profile|profile summary|personal summary|executive summary|professional objective|career overview|overview|professional synopsis)$/i],
   ["experience", /^(professional experience|work experience|employment history|work history|job history|experience|employment|career history|[a-z]{3,15} experience|work experience and internships|employment experience|organisational experience|organizational experience|professional background|career experience|relevant experience|internship experience|employment record|work experience & internships|professional employment|volunteer experience|volunteer work|community service|volunteer history|career experience(?:\s*[/&]\s*job history)?|experience and internships?|experience \/ internships?)$/i],
-  ["education", /^(education|academic background|education and training|qualifications|academic qualifications|education & credentials|education and credentials|education & training|academic credentials|educational background|educational qualifications|academic history|educational history|education history|scholastic record|education & professional training|education and technical proficienc(?:y|ies)|education (?:&|and) technical skills|education (?:&|and) professional development)$/i],
+  ["education", /^(education|academic background|education and training|qualifications|academic qualifications|education & credentials|education and credentials|education & training|academic credentials|educational background|educational qualifications|academic history|educational history|education history|scholastic record|education & professional training|education and technical proficienc(?:y|ies)|education (?:&|and) technical skills|education (?:&|and) professional development|education (?:&|and) certifications?|education (?:&|and) certificates?|education (?:&|and) licenses?|academic (?:&|and) certifications?)$/i],
   ["skills", /^(software\s*(?:&|and)\s*skills|technical skills|core skills|key skills|skills|competencies|core competencies|expertise|technical expertise|skill set|areas of expertise|technical skills and tools|soft skills|hard skills|technical proficiencies?|proficiencies|additional skills|other skills|skills (?:&|and) expertise|areas of knowledge|key competencies|professional skills|technology skills|skills summary|capabilities|computer skills|programming skills|tools? (?:&|and) technologies|special skills|highlights|professional highlights|career highlights|key highlights|summary of qualifications?|qualifications summary|strengths|key strengths|professional strengths|personal strengths|core strengths)$/i],
   // Domain-prefixed skills headings ("HR SKILLS", "IT Skills") — case-sensitive
   // so a lowercase "communication skills" bullet never starts a section.
@@ -285,6 +285,9 @@ const LONE_DATE_POINT_RE = new RegExp("^\\s*(" + DATE_POINT_RE + ")\\s*$", "i");
 // Single-word sub-labels ("Responsibilities", "Key Achievements") inside an
 // entry are formatting, never the employer or a responsibility line.
 const SUB_LABEL_RE = /^(responsibilities|duties|key responsibilities|major responsibilities|job description|description|role|position|key achievements|key qualifications?(?:\s*&\s*responsibilities)?|notable accomplishments?|significant accomplishments?|achievements|profile|overview)\s*:?$/i;
+// Metric-value lines ("GPA 3.45/4.0", "CGPA: 3.9", "Score: 92%") are record
+// metadata — never an employer name or the next record's lead-in.
+const METRIC_LINE_RE = /^(?:g\.?p\.?a\.?|c\.?g\.?p\.?a\.?|score|grade|rank|percentage|percentile|marks?|result|honou?rs?|distinction|magna|summa|cum laude|dean'?s?\s*list|major|minor|concentration|thesis|coursework|relevant coursework|class|division|standing)\b/i;
 
 const ROLE_WORD_RE = /\b(engineer|developer|programmer|designer|manager|analyst|consultant|intern|specialist|coordinator|director|lead|architect|officer|teacher|accountant|technician|administrator|founder|owner|associate|executive|researcher|scientist|product|sales|marketing|support|nurse|doctor|lawyer|editor|operator|supervisor|strategist|representative|assistant|producer|writer|recruiter|trainer|auditor|planner|advisor|adviser|pilot|waiter|waitress|server|bartender|cashier|teller|driver|chef|cook|baker|receptionist|guard|firefighter|paramedic|therapist|dentist|pharmacist|veterinarian|attorney|paralegal|broker|curator|librarian|professor|lecturer|tutor|instructor|journalist|reporter|photographer|illustrator|animator|translator|interpreter|dietitian|surgeon|physician|hygienist|bookkeeper|secretary|welder|carpenter|electrician|plumber|machinist|dispatcher|underwriter|actuary|statistician|economist|geologist|biologist|chemist|physicist|sociologist|psychologist|detective|sergeant|lieutenant|commander|soldier|sailor|steward|usher|porter|mover|packer|stocker|surveyor|appraiser|estimator|adjuster|assembler|installer|janitor|host|hostess|clerk|agent|artist|painter|foreman|laborer|mechanic|advocate|barista|housekeeper|aide|orderly|caregiver|sitter|counselor|counsellor|monitor|marshal|ranger|warden|inspector|examiner|investigator|collector|grader|sorter|seamstress|tailor|barber|cosmetologist|esthetician|masseuse|masseur|hrbp|faculty)\b/i;
 const ACTION_START_RE = /^(painted|illustrated|sculpted|crafted|drew|edited|filmed|photographed|was|were|tasked|built|developed|created|designed|led|managed|worked|responsible|using|used|improved|increased|reduced|delivered|collaborated|consulted|implemented|supported|coordinated|maintained|launched|achieved|conducted|provided|performed|assisted|analyzed|analysed|contributed|automated|deployed|integrated|optimized|optimised|organized|organised|executed|streamlined|oversaw|spearheaded|communicated|ensured|monitored|reviewed|tested|wrote|written|resolved|handled|greeted|addressed|examined|prepared|tracked|accepted|discussed|supervised|arranged|liaised|flew|operated|processed|scheduled|answered|served|cleaned|stocked|inspected|measured|recorded|documented|filed|entered|verified|checked|calculated|estimated|invoiced|billed|collected|reconciled|audited|researched|surveyed|interviewed|recruited|trained|coached|mentored|taught|instructed|presented|facilitated|negotiated|marketed|promoted|sold|generated|expanded|grew|migrated|upgraded|fixed|debugged|refactored|redesigned|prototyped|fabricated|assembled|installed|configured|provisioned|secured|escalated|triaged|diagnosed|repaired|serviced|sampled|evaluated|assessed|rated|graded|inventoried|ordered|purchased|procured|sourced|contracted|licensed|registered|certified|validated|approved|authorized|endorsed|sponsored|advocated|mobilized|enlisted|drilled|stationed|assigned|transferred|rotated|relieved|won|earned|received|awarded|selected|nominated|appointed|completed|graduated|attended|studied|majored|minored|specialized|focused|volunteered|participated|engaged|joined|headed|chaired|administered|orchestrated|planned|programmed|budgeted|forecasted|projected|allocated|distributed|delegated|enabled|mediated|bargained|traded|merchandised|advertised|publicized|positioned|priced|packaged|shipped|dispatched|routed|transported|hauled|moved|carried|conveyed|transmitted|published|printed|issued|released|introduced|announced|declared|voiced|expressed|stated|sustained|upheld|defended|protected|safeguarded|preserved|conserved|saved|rescued|recovered|retrieved|restored|mended|patched|renewed|refreshed|rebuilt|reconstructed|remodeled|renovated|refurbished|overhauled|updated|modernized|enhanced|augmented|boosted|strengthened|fortified|reinforced|bolstered|revamped|reorganized|restructured|ensuring|counsel(?:l)?ed|partnered|drove|directed|guided|transformed|key|significant|major|primary|core|main|other|additional|various|successfully|results-driven|detail-oriented)\b/i;
@@ -313,6 +316,80 @@ const isDegreeLine = (line) => {
   return DEGREE_RE.test(value) || DEGREE_SUFFIX_RE.test(value);
 };
 
+// Letter-spaced display text ("E X P E R I E N C E") is produced by tracked
+// headings and browser print output — each glyph arrives as its own span.
+// Collapse the run, then re-split the blob with a resume/tech vocabulary so
+// section detection and stored text both see real words.
+const DESPACE_WORDS = ("experience education skills skill technical technologies technology tools projects project portfolio summary profile objective "
+  + "certifications certification certificates certificate courses course training languages language interests hobbies activities achievements achievement "
+  + "awards award honors honours references contact publications publication research volunteer volunteering employment work history career academic "
+  + "professional personal details information credentials development extracurricular expertise highlights strengths qualifications competencies "
+  + "capabilities proficiencies overview synopsis executive selected notable major key core additional other links memberships affiliations patents "
+  + "declaration signature licenses license letters recommendations motivation cover letter appendix annex "
+  + "engineer engineering developer development dev design designer designing manager management analyst analysis consultant consulting intern "
+  + "internship specialist coordinator director lead leader architect officer founder cofounder administrator administration assistant associate "
+  + "senior junior principal staff trainee freelance freelancer teacher teaching instructor professor researcher scientist doctor nurse accountant "
+  + "lawyer editor writer producer support operations sales marketing finance hr qa tester recruiter supervisor strategist representative agent "
+  + "pilot driver mechanic technician owner partner member head chief vp "
+  + "full stack front frontend back backend web mobile app apps application applications software hardware system systems network networks cloud "
+  + "security database databases data science machine learning deep vision nlp ai ml ui ux api apis rest graphql sdk ci cd devops sre it iot ar vr "
+  + "saas paas iaas crm erp cms seo agile scrum kanban waterfall tdd bdd microservices serverless blockchain crypto fintech edtech gis bi "
+  + "react reactjs next nextjs angular vue vuejs svelte node nodejs express django flask fastapi spring laravel rails php python java javascript "
+  + "typescript kotlin swift dart flutter golang rust scala ruby perl bash powershell html html5 css css3 sass scss tailwind bootstrap jquery "
+  + "redux mongodb mysql postgresql postgres sqlite redis elasticsearch firebase firestore supabase aws azure gcp docker kubernetes terraform "
+  + "ansible jenkins github gitlab bitbucket git jira figma wordpress shopify linux unix windows macos ios android nginx apache kafka oauth jwt "
+  + "tensorflow pytorch opencv pandas numpy spark hadoop tableau powerbi excel word powerpoint outlook office gsuite "
+  + "and the of in on at to for with by from a an is or using based native cross platform real time driven oriented level end "
+  + "co ex vice pre non re sub multi micro macro semi anti inter intra cross self mid mini pseudo quasi bi tri ultra post per uni omni pro"
+).split(" ").map((word) => word.toUpperCase());
+const DESPACE_WORD_SET = new Set(DESPACE_WORDS);
+const DESPACE_PREFIX = new Set("CO EX VICE PRE NON SUB MULTI MICRO MACRO SEMI ANTI INTER INTRA CROSS SELF MID MINI PSEUDO QUASI BI TRI ULTRA E POST PRO".split(" "));
+
+function despaceCapsLine(line) {
+  const tokens = line.split(/\s+/).filter(Boolean);
+  if (tokens.length < 4) return line;
+  const small = tokens.filter((token) => /^[A-Z]{1,3}[.,'&·+/-]?$/.test(token));
+  if (small.length < 4 || small.length / tokens.length < 0.6) return line;
+  const blob = line.replace(/\s+/g, "");
+  const out = [];
+  let word = "";
+  const pushToken = (token) => {
+    if (!token) return;
+    if (/^[./&+#-]/.test(token) && out.length) out[out.length - 1] += token;
+    else out.push(token);
+  };
+  for (let i = 0; i < blob.length;) {
+    const ch = blob[i];
+    if (/[•·|]/.test(ch)) { pushToken(word); word = ""; out.push(" " + ch + " "); i += 1; continue; }
+    if (!/[A-Z]/.test(ch)) { word += ch; i += 1; continue; }
+    let best = "";
+    for (const candidate of DESPACE_WORD_SET) {
+      if (blob.startsWith(candidate, i) && candidate.length > best.length) best = candidate;
+    }
+    if (best) {
+      if (word && !/[./&+#-]$/.test(word)) { pushToken(word); word = ""; }
+      if (DESPACE_PREFIX.has(best) && !word && i + best.length < blob.length && /[A-Z]/.test(blob[i + best.length])) {
+        word = best + "-";
+      } else {
+        pushToken(word + best);
+        word = "";
+      }
+      i += best.length;
+    } else {
+      word += ch;
+      i += 1;
+    }
+  }
+  pushToken(word);
+  const joined = out.join(" ").replace(/\s+/g, " ").trim();
+  return joined || line;
+}
+
+// Right-hand fragments that commonly tail camelCase product words
+// ("TensorF|low", "Git|Hub", "Java|Script") — joining only on these keeps
+// real word pairs ("SaaS that", "LinkedIn is") untouched.
+const CAMEL_TAIL_RE = /^(?:flow|force|point|cast|script|soft|ware|work|book|mark|hub|lab|low|chain|mind|scape|stack|storm|gate|house|field|code|pad|tube|gram|chat|app|pay|pal|pods|phone|db|sql|lite|base|store|source|forge|bucket|press|brains|charm|igniter|drive|torch|in|card|contact|campaign|response|kit|send|jet|post|gun|wire|magic|mobile|sms|bird|width|search|camp|share|rank|overflow|coder|wars|chef|sandbox|pen|sheets|docs|studio|console|connect|suite|cloud|engine|analytics|meeting|viewer|dog|relic|grid|books|time|desk|top|shop|cart|box|fox|tree|seed|leaf|root|link|vision|sense|works|play|day|ways?|side|note|now|go|run|dev|ops|net|io|ai|os|ex|it)$/i;
+
 export function normalizeResumeLines(source) {
   return String(source || "")
     .replace(/\u0000/g, " ")
@@ -330,6 +407,20 @@ export function normalizeResumeLines(source) {
       // "end - to - end" chains). Uppercase-anchored "Role - Company"
       // separators are untouched.
       .replace(/([a-z]) - ([a-z])/g, "$1-$2")
+      // Hyphenation prefixes keep their hyphen across cases ("Co - Founder"
+      // → "Co-Founder") — the prefix list is what marks these as compounds
+      // rather than "Role - Company" separators.
+      .replace(/\b(co|vice|ex|pre|non|sub|multi|cross|self|inter|intra|mid|mini|micro|macro|semi|anti|pseudo|quasi|bi|tri|ultra|e) - (?=[A-Za-z])/gi, "$1-")
+      // Compound counts in duty lines ("a 2 - engineer team" → "2-engineer")
+      // — digits on the right are left alone so "4 - 5" stays a range.
+      .replace(/(\d) - ([a-z])/g, "$1-$2")
+      // CamelCase words split mid-letters ("TensorF low" → "TensorFlow") —
+      // the left fragment must end lower→upper so "iOS", "USA" and real
+      // Title-Case pairs ("New York") never merge, and the right fragment
+      // must be a known camel tail so real words like "SaaS that" and
+      // "LinkedIn is" never glue.
+      .replace(/\b([A-Za-z]*[a-z][A-Z]) ([a-z]{2,})\b/g, (whole, left, right) =>
+        CAMEL_TAIL_RE.test(right) ? left + right : whole)
       // Years split mid-digits by extraction ("20 22", "202 0") — rejoin
       // when the two halves combine into a plausible 4-digit year.
       .replace(/\b((?:19|20)\d{0,2}) (\d{1,2})\b/g, (whole, left, right) =>
@@ -337,12 +428,38 @@ export function normalizeResumeLines(source) {
       // A lone consonant glued to its word fragment ("b uilt", "d eveloped")
       // — vowels and "a"/"I" are real words and stay separate.
       .replace(/\b([bcdfghjklmnpqrstvwxz]) ([a-z]{2,})\b/g, "$1$2")
-      // Orphaned spacing before punctuation ("sharing ,", "requirements .").
+      // Orphaned spacing before punctuation ("sharing ,", "requirements .")
+      // and inside label punctuation ("( Freelance)", "PostFlow : done").
       .replace(/(\S) ,/g, "$1,")
       .replace(/(\w) \.$/, "$1.")
+      // A short fragment before a spaced hyphen is a split compound
+      // ("AI - tools", "e - commerce") — a long word keeps its dash.
+      .replace(/\b([A-Za-z]{1,3}) - (?=[a-z]{2,}\b)/g, "$1-")
+      .replace(/\(\s+/g, "(")
+      .replace(/\s+\)/g, ")")
+      // Inside parens a spaced hyphen is a compound qualifier, never a
+      // separator ("(Project - Based)", "(on - site)").
+      .replace(/\(([^()]{1,60})\)/g, (whole, inner) =>
+        "(" + inner.replace(/([A-Za-z]) - ([A-Za-z])/g, "$1-$2") + ")")
+      .replace(/(\w) :/g, "$1:")
+      // An injected link URL sits before its visible anchor text
+      // ("https://x SafeApp to ship" → "Shipped SafeApp (https://x) …") —
+      // reattach it so the URL stays bound to the entity it labelled. Inside
+      // "( url Label )" the paren already groups them — reattaching would
+      // nest parens and defeat label stripping.
+      .replace(/(https?:\/\/[^\s|),]+) +((?:[A-Z0-9][^\s,;:()|]*)(?: +[A-Z0-9][^\s,;:()|]*){0,3})/g,
+        (whole, url, anchor, offset, str) =>
+          str.lastIndexOf("(", offset) > str.lastIndexOf(")", offset)
+            ? whole
+            : anchor + " (" + url + ")")
       .replace(/^[•●▪◦‣*·\-–—~»›▸‹]\s*/, "").trim())
+    .map((line) => despaceCapsLine(line))
     .filter((line) => line
       && !/^(page\s+)?\d+\s*(of\s+\d+)?$/i.test(line)
+      // Browser print chrome — "11/24/26, 8:36 PM | File_Resume" headers and
+      // "host/path | 1/2" footers carry no resume content.
+      && !/^\d{1,2}\/\d{1,2}\/\d{2,4},\s+\d{1,2}:\d{2}\s*[ap]\.?m\.?\b/i.test(line)
+      && !/(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|(?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d+)?(?:\/[^\s|]*)?\s*\|?\s*\d{1,3}\s*\/\s*\d{1,3}\s*$/i.test(line)
       // Template footers, boilerplate, dot-leader artifacts and personal-data
       // labels carry no resume content.
       && !/©|\bcopyright\b|\ball rights reserved\b/i.test(line)
@@ -584,7 +701,11 @@ export function splitResumeSections(lines) {
           // wrapped continuation, not a new heading: "TRAINING | Carnegie
           // Mellon University" inside Education is the school's line, not a
           // credentials claim ("TRAINING" is also a certificates alias).
-          const eduContent = current === "education" && (INSTITUTION_RE.test(content) || isDegreeLine(content)
+          // An explicit credential label ("Certifications: UI/UX for
+          // Beginners · Python (Intermediate)") inside Education claims its
+          // section even when the items carry degree-shaped words.
+          const explicitCert = possible.key === "certificates" && /^(?:certifications?|certificates?|credentials?)\s*$/i.test(delimiter[1].trim());
+          const eduContent = current === "education" && !explicitCert && (INSTITUTION_RE.test(content) || isDegreeLine(content)
             // "TRAINING" inside Education is the wrapped tail of "EDUCATION
             // AND TRAINING" — the content is a school line, not credentials.
             || /^training$/i.test(delimiter[1].trim()));
@@ -810,6 +931,9 @@ const TRAILING_COUNTRY_RE = /^(.*?)[\s,/|•·-]*?([A-Z][A-Za-z'.]+(?:\s+[A-Z][A
 const PLACE_BLOCK_SINGLE = /^(airport|university|college|school|institute|academy|center|centre|building|tower|plaza|suite|floor|hospital|clinic|church|temple|mosque|library|museum|stadium|arena|station|terminal|harbor|port)$/i;
 const PLACE_BLOCK_ANY = /\b(inc|llc|llp|ltd|plc|pty|gmbh|sarl|co|l\.l\.[cp]|l\.t\.d|corporation|company|enterprises?|holdings?|partners?|associates?|industries|technologies|solutions|systems|services|consulting|labs|studios|ventures?|capital|global|international|worldwide|brothers|sons|group|works|media|networks?|communications|trading|logistics|motors?|pharma(?:ceuticals?)?|airlines?|airways?|hotels?|resorts?|insurance|realty|properties|construction|manufacturing|software|digital|creative|designs?|engineering|analytics|intelligence|robotics|security|financial|exchange|bank(?:ing)?|bancorp|corp\.?|incorporate[ds]?)\b/i;
 const isBlockedPlace = (text) => PLACE_BLOCK_SINGLE.test(String(text || "").trim()) || PLACE_BLOCK_ANY.test(text);
+// Vocabulary that can tail an org/degree line after a comma but is never a
+// city ("Deloitte, Senior", "Program, MBA", "Acme, Remote").
+const TRAILING_CITY_BLOCK = /^(?:senior|junior|lead|principal|staff|head|chief|intern|internship|trainee|associate|assistant|executive|manager|director|officer|founder|cofounder|co-founder|degree|diploma|bs|ms|ba|ma|mba|phd|bsc|msc|btech|mtech|gpa|cgpa|remote|hybrid|onsite|freelance|contract|part|full|time|present|current|inc|llc|ltd|corp|co|plc|gmbh)$/i;
 // Corporate vocabulary that marks an organization name — used to keep the
 // "name" half of a "name + description" line ("United Bank Limited with…").
 const ORG_WORD_RE = /\b(inc|llc|llp|ltd|plc|pty|gmbh|sarl|co\.?|l\.l\.[cp]|corporations?|compan(?:y|ies)|enterprises?|holdings?|groups?|industries|technologies|systems|solutions|services|labs?|studios?|partners?|associates?|consulting|consultants|global|international|worldwide|ventures?|capital|bank(?:ing)?|bancorp|corp\b|financial|exchange|trading|logistics|motors?|foods?|pharma(?:ceuticals?)?|airlines?|airways?|hotels?|resorts?|media|networks?|communications|health(?:care)?|energy|insurance|realty|properties|construction|manufacturing|software|digital|creative|designs?|engineering|analytics|intelligence|robotics|security|foundation|institute|university|college|academy|school|hospital|clinic|center|centre|authority|agency|bureau|department|ministry|commission|council|federal|national|state|city|county|municipal)\b/i;
@@ -821,7 +945,16 @@ export function extractTrailingLocation(text) {
     match = value.match(TRAILING_COUNTRY_RE);
     if (match && !COUNTRY_RE.test(match[3].trim())) match = null;
   }
-  if (!match) return { text: value, location: "" };
+  if (!match) {
+    // "Acme Corp, Lahore" — a comma-separated bare city tail carries no state
+    // or country but is still the entry's location.
+    const cityTail = value.match(/^(.*?),\s*([A-Z][A-Za-z'.]{2,})$/);
+    if (cityTail && cityTail[1].trim() && !isBlockedPlace(cityTail[2]) && !TRAILING_CITY_BLOCK.test(cityTail[2])
+      && !/(?:^|[\s-])(?:of|for|the|at|in|on|de|di|and|&|to)$/i.test(cityTail[1].trim())) {
+      return { text: cityTail[1].trim().replace(/[\s,/|•·-]+$/g, ""), location: cityTail[2] };
+    }
+    return { text: value, location: "" };
+  }
   const remainder = match[1].trim();
   // Whole function words only — "Knewton"/"Amazon" end with "on" but aren't
   // a name that grammatically continues into the trailing place.
@@ -966,13 +1099,54 @@ function collectSkillItems(lines) {
     }
     joined.push(value);
   });
+  // A skill row separated by spaces instead of delimiters ("React.js
+  // Next.js TypeScript") — re-split when no token reads as a prose
+  // function word. "strong communication and teamwork" never splits.
+  const PROSE_TOKEN_RE = /^(?:and|the|of|for|with|to|in|on|at|by|or|a|an|is|are|was|were|be|been|has|have|had|using|via|into|from|over|under|per|vs|versus|etc|as|so|such|like|than|then|that|this|these|those|it|its|we|our|you|your|they|their|he|she|his|her|them|us|me|i|my|but|not|no|all|any|some|each|every|both|either|neither|more|most|less|least|very|too|also|just|only|even|still|yet|already|always|never|often|about|between|among|within|without|during|before|after|while|when|where|why|how|what|which|who|if|unless|until|though|because|since|despite|through|across|around|behind|beyond|near|off|out|up|down|here|there|now|today|soon|later|ago)\.?$/i;
+  // Lowercase tool/domain words are name-shaped tokens too — without this
+  // list "python java react" would fail the capitalized-shape check.
+  const SKILL_LOWER_RE = /^(?:frontend|backend|fullstack|full-stack|devops|web|mobile|api|apis|rest|graphql|sql|nosql|orm|ui|ux|css|html|xml|json|yaml|yml|bash|zsh|sh|vim|git|svn|linux|unix|ios|android|macos|windows|jquery|nodejs|nextjs|reactjs|vuejs|tailwind|bootstrap|webpack|vite|npm|yarn|pnpm|docker|kubernetes|k8s|aws|azure|gcp|firebase|supabase|vercel|netlify|heroku|mongodb|postgresql|mysql|sqlite|redis|elasticsearch|kafka|rabbitmq|grpc|oauth|jwt|saml|sso|seo|sem|cms|crm|erp|saas|paas|iaas|etl|ci|cd|tdd|bdd|mvc|mvvm|agile|scrum|kanban|jira|confluence|figma|sketch|zeplin|photoshop|illustrator|premiere|blender|unity|unreal|autocad|matlab|opencv|tensorflow|pytorch|keras|sklearn|pandas|numpy|scipy|matplotlib|seaborn|tableau|powerbi|excel|vba|sap|salesforce|shopify|wordpress|webflow|drupal|magento|woocommerce|strapi|python|java|javascript|typescript|rust|golang|ruby|php|perl|swift|kotlin|scala|clojure|haskell|erlang|elixir|dart|lua|julia|powershell|react|vue|angular|svelte|next|nuxt|express|django|flask|laravel|spring|rails|fastapi|node|deno|bun|redux|zustand|mobx|gatsby|astro|remix|three|d3|chart|highcharts|leaflet|mapbox|stripe|paypal|razorpay|twilio|sendgrid|mailchimp|cloudinary|algolia|prisma|sequelize|mongoose|typeorm|drizzle|supabase|trpc|axios|lodash|moment|dayjs|webpack|babel|eslint|prettier|jest|vitest|mocha|cypress|playwright|selenium|puppeteer|storybook|husky|nginx|apache|postman|swagger|openapi|grpc|websocket|socketio|pwa|spa|ssr|ssg|isr|csr)$/i;
+  // Multi-word products/subjects survive the space split as one skill.
+  const SKILL_COMPOUND_RE = /\b(google play console|app store connect|play store|app store|google play|google cloud|google analytics|google ads|google workspace|google maps|google sheets|google docs|visual studio code|visual studio|android studio|machine learning|deep learning|big data|data science|data analysis|data engineering|data structures|web development|mobile development|front end|back end|full stack|object oriented|test driven|version control|problem solving|time management|project management|power bi|ms office|ms word|ms excel|ms powerpoint|rest apis?|graphql api|open ai|hugging face|natural language processing|computer vision|cloud computing|unit testing|integration testing|user experience|user interface|responsive design|network security|information security|operating systems|distributed systems|design patterns|quality assurance|business analysis|digital marketing|social media|search engine optimization|adobe photoshop|adobe illustrator|adobe premiere|adobe xd|final cut|new relic|sap abap|ms dynamics|speech recognition|reinforcement learning|transfer learning|feature engineering|exploratory data analysis|continuous integration|continuous deployment|ci cd|api gateway|load balanc(?:er|ing)|reverse proxy|single sign[- ]on|role based|event driven|domain driven|test automation|regression testing|performance testing|penetration testing|threat modeling|incident response|disaster recovery|high availability|fault tolerance|edge computing|server side|client side|state management|content management|customer relationship|supply chain|human resources|public relations|market research|financial analysis|risk management|business development|account management|technical support|customer service|sales support|data entry|data mining|data warehousing|data modeling|data visualization|predictive modeling|statistical analysis|a\/b testing|growth hacking|email marketing|content marketing|brand management|product management|product development|agile methodologies|scrum master|sprint planning|code review|pair programming|mob programming|design sprints?|user research|usability testing|wireframing|prototyping|information architecture|interaction design|visual design|motion graphics|graphic design|ui\/ux|ux research|design systems?|design thinking|lean startup|business intelligence|etl pipelines?|data pipelines?|real time|batch processing|stream processing|message queues?|service oriented|micro frontends?|design tokens?|component libraries|style guides?|accessibility standards?|web standards?|browser compatibility|cross browser|mobile first|responsive web|progressive enhancement|graceful degradation|site reliability|platform engineering|infrastructure as code|configuration management|secrets management|identity management|access control|threat detection|vulnerability assessment|security auditing|compliance management|governance frameworks?|it service|help desk|technical documentation|knowledge management|change management|release management|vendor management|stakeholder management|requirements gathering|use cases?|user stories|acceptance criteria|backlog grooming|roadmap planning|competitive analysis|market positioning|pricing strategy|revenue modeling|financial modeling|budget forecasting|cost optimization|resource allocation|capacity planning|performance tuning|memory management|cache optimization|query optimization|index tuning|schema design|database design|normalization|denormalization|data migration|legacy systems?|system integration|middleware development|enterprise architecture|solution architecture|technical architecture|cloud architecture|security architecture|network architecture|application architecture)\b/gi;
   const items = [];
   joined.forEach((line) => {
     if (groupLabel.test(line)) return;
     const value = line.replace(categoryPrefix, "").trim();
     splitOutsideParentheses(value).forEach((item) => {
-      const clean = item.replace(/^[•●▪◦‣*·\-–—~»›▸‹.'‘’“”"«»[\]{_]+\s*/, "")
+      let clean = item.replace(/^[•●▪◦‣*·\-–—~»›▸‹.'‘’“”"«»[\]{_]+\s*/, "")
         .replace(/\s+[\d©®™*•●○◯★☆◦‣_]+$/, "").trim();
+      const rowTokens = clean.split(/\s+/).filter(Boolean);
+      const proseHit = rowTokens.some((token) => PROSE_TOKEN_RE.test(token.replace(/[(),;:.]+$/, "")));
+      const allSkillShaped = rowTokens.every((token) =>
+        /^[A-Z0-9(+#]/.test(token) || SKILL_LOWER_RE.test(token) || /[/.+#]/.test(token));
+      // For 3–8 word rows require real tool evidence — most tokens carry a
+      // punctuated tool form, an acronym, or a known tool word — so
+      // "Python Dart Redux Tailwind" splits but "High Performance
+      // Computing" and "Managing Multiple Scrum Teams" stay whole.
+      const toolish = rowTokens.filter((token) =>
+        SKILL_LOWER_RE.test(token) || /[/.+#]/.test(token) || /^[A-Z]{2,6}\d*$/.test(token));
+      const toolRow = allSkillShaped && toolish.length / rowTokens.length >= 0.6;
+      if (rowTokens.length >= 3 && !proseHit && (rowTokens.length > 8 || toolRow)) {
+        // Multi-word products would be shredded by a space split ("Google
+        // Play Console", "Visual Studio Code") — protect them behind a
+        // sentinel so each survives as one skill.
+        const protectedRow = clean.replace(SKILL_COMPOUND_RE, (match) => match.replace(/\s/g, ""));
+        const spaceItems = splitOutsideParentheses(protectedRow, /\s+/).map((token) => token.replace(//g, " "));
+        if (spaceItems.length > 1) {
+          spaceItems.forEach((sub) => {
+            const subClean = sub.replace(/^[•●▪◦‣*·\-–—~»›▸‹.'‘’“”"«»[\]{_]+\s*/, "").trim();
+            if (!subClean) return;
+            // A bare "(X, Y)" qualifier belongs to the tool before it —
+            // "Firebase (Auth, Firestore, Cloud Functions)".
+            if (/^\(.*\)$/.test(subClean) && items.length) {
+              items[items.length - 1] += " " + subClean;
+              return;
+            }
+            if (subClean.length < 72) items.push(subClean);
+          });
+          return;
+        }
+      }
       const words = clean.split(/\s+/).filter(Boolean).length;
       // Pronoun-led or period-terminated multi-word items are sentences, not
       // skill tokens ("We believe in continuous learning and growth.").
@@ -1012,6 +1186,66 @@ export function extractSkillItems(lines) {
 // can be merged into the Languages section instead of silently dropped.
 export function extractSkillLanguageItems(lines) {
   return dedupeItems(collectSkillItems(lines).filter(isLanguageEntry)).slice(0, 12);
+}
+
+// Link-label chrome — the anchor words of hyperlink groups in exported CVs
+// ("GitHub", "Google Play", "Live", "App Store"). A line or trailing
+// sentence made only of these is print residue, not content.
+const LINK_LABEL_TOKENS = new Set(("github gitlab bitbucket google play store app apple live demo site website link links url video apk ios android web repo repository source docs documentation npm pypi chrome extension hosted deployed deployment download portfolio case study try it view open click here prod production pages vercel netlify heroku firebase codepen codesandbox figma youtube vimeo and the it its playstore appstore app-store play-store googleplay chrome-web-store").split(" "));
+function isAllLinkLabels(text) {
+  const tokens = String(text || "").replace(/[()[\]{}]/g, " ").split(/[\s,+|/&•·]+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => LINK_LABEL_TOKENS.has(token.toLowerCase().replace(/[.,;:!?]+$/, "")));
+}
+// True hyperlink anchors — a name made only of these is residue, but
+// web-generic nouns ("site", "app", "store") are excluded because real
+// project names legitimately contain them.
+const ANCHOR_LABEL_TOKENS = new Set(("github gitlab bitbucket live demo website link links url video apk repo repository source docs documentation npm pypi hosted deployed deployment download codepen codesandbox youtube vimeo vercel netlify heroku portfolio").split(" "));
+function isAllAnchorLabels(text) {
+  const tokens = String(text || "").replace(/[()[\]{}]/g, " ").split(/[\s,+|/&•·]+/).filter(Boolean);
+  return tokens.length > 0 && tokens.every((token) => ANCHOR_LABEL_TOKENS.has(token.toLowerCase().replace(/[.,;:!?]+$/, "")));
+}
+const URL_ANY_RE = /https?:\/\/[^\s|,;)]+/gi;
+// Clause punctuation glued to a URL tail ("https://x.com:") is not part of
+// the link — split it off so "Name url: description" still parses.
+function splitUrlPunct(raw) {
+  const url = String(raw || "").replace(/[,;:.!?\]}>'"»›]+$/, "");
+  return { url, tail: String(raw || "").slice(url.length) };
+}
+// "( https://x Label )" groups carry a URL plus its anchor label — pull the
+// URLs into links and drop the label parens. Bare label parens naming a
+// link on the same line are chrome too; real parens like "(PGE)" survive.
+function extractLineLinks(text) {
+  const links = [];
+  let rest = String(text || "");
+  rest = rest.replace(/\(([^()]*)\)/g, (whole, inner) => {
+    const urls = (inner.match(URL_ANY_RE) || []).map((raw) => splitUrlPunct(raw).url);
+    if (urls.length) { links.push(...urls); return " "; }
+    return isAllLinkLabels(inner) ? " " : whole;
+  });
+  rest = rest.replace(URL_ANY_RE, (raw) => {
+    const { url, tail } = splitUrlPunct(raw);
+    links.push(url);
+    return " " + tail + " ";
+  });
+  return { links, text: rest.replace(/\s+/g, " ").replace(/\s+([,;:.!?])/g, "$1").trim() };
+}
+// A sentence at the end of a description made only of link labels
+// ("… shipped. GitHub Google Play App Store") is the anchor residue of the
+// URLs already captured — strip it, keep real prose untouched.
+function stripTrailingLinkLabels(text) {
+  let out = String(text || "");
+  for (;;) {
+    const match = out.match(/^(.*?)([.!?:;|•·]\s*)([^.!?:;|•·]+)$/);
+    if (!match) break;
+    const tail = match[3].trim();
+    if (!tail || !isAllLinkLabels(tail)) break;
+    out = (match[1] + match[2]).trim();
+    if (!match[1].trim()) { out = ""; break; }
+  }
+  return out;
+}
+function safeHostname(url) {
+  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
 }
 
 function parseSimpleList(lines, splitInline = false, limit = 30) {
@@ -1055,11 +1289,15 @@ function isLikelyEntryTitle(line, kind) {
     // A wrapped description line is not a name — real project names start
     // with a capital or digit and never with a past-tense work verb.
     if (/^[a-z(]/.test(value)) return false;
-    if (/^(?:built|developed|created|designed|implemented|used|using|incorporated|utilized|adopted|leveraged|employed|delivered|worked|helped|assisted|led|managed|collaborated|mobile app live|flutter\/firebase app|saas that|live real estate website|ai-tools marketplace with)\b/i.test(value)) return false;
+    if (/^(?:built|developed|created|designed|implemented|used|using|incorporated|utilized|adopted|leveraged|employed|delivered|worked|helped|assisted|led|managed|collaborated)\b/i.test(value)) return false;
     // Lowercase prose connectors mark a wrapped description, not a title:
     // "Personal site with blog engine" vs the name "Portfolio Site".
-    if (/ (?:with|using|via|that|which|featuring|including|while|where|because|for) /.test(value)) return false;
-    if (/\b(?:that publishes|live on google play|with ai mood|with admin|end-to-end|meta review pending|contributed; in development|github|google play|app store|tmdb apis?|spotify apis?|youtube apis?)\b/i.test(value)) return false;
+    if (/ (?:with|using|via|that|which|featuring|including|while|where|because|for|of|on|in|to|at|from|by|into|or|a|an|the|and|as|is|are|was|were|be|been|has|have|had) /.test(value)) return false;
+    // A line made only of link ANCHOR words ("GitHub Live", "Repo Demo") is
+    // print residue of hyperlinks, never a project name. The strict anchor
+    // set excludes web-generic nouns so real names like "Portfolio Site"
+    // and "App Store Clone" survive.
+    if (isAllAnchorLabels(value)) return false;
     return value.length <= 100 && !/^https?:\/\//i.test(value);
   }
   const words = value.split(/\s+/).filter(Boolean).length;
@@ -1221,7 +1459,18 @@ function parseEntryBlocks(lines, kind) {
       const titleRest = isLikelyEntryTitle(rest, kind);
       const orgLike = !titleRest && ORG_WORD_RE.test(rest) && rest.split(/\s+/).length <= 6 && !/^[a-z]/.test(rest) && !ACTION_START_RE.test(rest);
       if (rest && !extractDateRange(rest) && (titleRest || orgLike)) {
-        if (titleRest && current.length) flush();
+        // Education records split as "degree line → dated institution line"
+        // ("Intermediate" then "Punjab Group of Colleges Sep 2019 – Jun 2021")
+        // or the reverse — the dated tail completes the open group instead
+        // of starting a new record.
+        const eduCompletesTail = kind === "education" && titleRest
+          && ((INSTITUTION_RE.test(rest) && !isDegreeLine(rest)
+                && currentText().some((item) => isDegreeLine(item))
+                && !currentText().some((item) => INSTITUTION_RE.test(item) && !isDegreeLine(item)))
+              || (isDegreeLine(rest)
+                && currentText().some((item) => INSTITUTION_RE.test(item) && !isDegreeLine(item))
+                && !currentText().some((item) => isDegreeLine(item))));
+        if (titleRest && current.length && !eduCompletesTail) flush();
         const parsed = extractDateRange(line);
         current.push({ type: "date", start: parsed.start, end: parsed.end });
         current.push(rest);
@@ -1276,6 +1525,7 @@ function parseEntryBlocks(lines, kind) {
       return tail && !eduTailIsSchool()
         && !isLikelyEntryTitle(tail, kind)
         && !isPurePlaceLine(tail)
+        && !METRIC_LINE_RE.test(tail)
         && !ACTION_START_RE.test(tail)
         && !THIRD_PERSON_START_RE.test(tail)
         && !SUB_LABEL_RE.test(tail)
@@ -1382,6 +1632,7 @@ function parseEntryBlocks(lines, kind) {
       !extractDateRange(line) &&
       !LONE_DATE_POINT_RE.test(line) &&
       !/^(remote|hybrid|on[- ]site|full[- ]time|part[- ]time)$/i.test(line) &&
+      !METRIC_LINE_RE.test(line) &&
       !/^https?:\/\//i.test(line) &&
       // "U.A.E Exchange is a leading and trusted global money transfer brand"
       // is a company description, not the company name itself.
@@ -1541,7 +1792,11 @@ function parseEntryBlocks(lines, kind) {
     const details = remaining.reduce((joined, line) => {
       const prev = joined[joined.length - 1];
       const prevOpen = prev && !/[.!?:;)\]}"'%»›]\s*$/.test(prev);
-      if (prev && prevOpen && (/^[a-z]/.test(line) || /(?:,|;|and|or|of|the|to|in|for|with|by|on|at|as|&|an?|into|via|using)\s*$/i.test(prev))) {
+      // A trailing plain hyphen is a wrap mid-compound ("…with pre -" +
+      // "publish checks") — rebind it instead of leaving "pre - publish".
+      if (prev && /[A-Za-z]\s*-$/.test(prev) && /^[A-Za-z]/.test(line)) {
+        joined[joined.length - 1] = prev.replace(/\s*-$/, "-") + line;
+      } else if (prev && prevOpen && (/^[a-z]/.test(line) || /(?:,|;|and|or|of|the|to|in|for|with|by|on|at|as|&|an?|into|via|using)\s*$/i.test(prev))) {
         joined[joined.length - 1] = prev + " " + line;
       } else {
         joined.push(line);
@@ -1678,7 +1933,7 @@ function parseEntryBlocks(lines, kind) {
           const FIELD_RE = /\b(sciences?|arts?|engineering|technology|studies|commerce|business|administration|management|computers?|math(?:ematics)?|physics|economics|finance|accounting|law|medicine|nursing|education|history|literature|languages?|philosophy|psychology|sociology|biology|chemistry|design|music|fine|liberal|humanities|communications?|marketing|architecture|statistics|informatics|systems|information|humanities|telecommunications?|electronics?|mechanical|civil|electrical)\b/i;
           if (tail.location) {
             location = tail.location;
-            if (tail.text && FIELD_RE.test(tail.text) && !ACTION_START_RE.test(tail.text) && !ACTION_START3_RE.test(tail.text)) degree = degree ? degree + ", " + tail.text : tail.text;
+            if (tail.text && FIELD_RE.test(tail.text) && !ACTION_START_RE.test(tail.text) && !THIRD_PERSON_START_RE.test(tail.text)) degree = degree ? degree + ", " + tail.text : tail.text;
           } else if (!isDegreeLine(organization) && !/\d/.test(organization)) {
             // A non-institution leftover is the credential or field of study
             // ("Computer Science", "Airline Career Pilot Program").
@@ -1815,8 +2070,6 @@ function parseProjectEntries(lines) {
   const clean = (lines || []).map((line) => String(line || "").trim()).filter(Boolean);
   const projects = [];
   let current = null;
-  let alsoBuilt = false;
-  let alsoBuiltBuffer = "";
   let skipLighthouseMetrics = false;
 
   const flush = () => {
@@ -1830,45 +2083,21 @@ function parseProjectEntries(lines) {
     current = null;
   };
 
-  const flushAlsoBuilt = () => {
-    if (!alsoBuiltBuffer.trim()) return;
-    splitOutsideParentheses(alsoBuiltBuffer, /[,;]+/).forEach((entry) => {
-      const value = entry.trim().replace(/[.]$/, "");
-      if (!value) return;
-      const status = value.match(/^(.*?)(\s*\((?:contributed|in development|under development)[^)]*\))$/i);
-      const core = (status ? status[1] : value).trim();
-      // "https://novexahub.live/ Novexahub" — the URL is the link, the trailing
-      // label is the project name.
-      const urls = core.match(/https?:\/\/\S+|(?:www\.)?(?:github|gitlab)\.com\/\S+/gi) || [];
-      const name = core
-        .replace(/https?:\/\/\S+|(?:www\.)?(?:github|gitlab)\.com\/\S+/gi, " ")
-        .replace(/\s*[|]\s*/g, " ")
-        .replace(/\s+/g, " ")
-        .trim();
-      if (!name || /^lighthouse averages?\b/i.test(name)) return;
-      projects.push({
-        name,
-        role: "",
-        link: urls.join(" | "),
-        details: status ? status[2].replace(/^\s*\(/, "").replace(/\)$/, "") : "",
-      });
-    });
-    alsoBuiltBuffer = "";
-    alsoBuilt = false;
-  };
-
   const appendDetailsAndLinks = (line) => {
     if (!current || !line) return;
-    const urls = line.match(/https?:\/\/[^\s|]+|(?:www\.)?github\.com\/[^\s|]+|(?:www\.)?gitlab\.com\/[^\s|]+/ig) || [];
+    const urls = (line.match(/https?:\/\/[^\s|]+|(?:www\.)?github\.com\/[^\s|]+|(?:www\.)?gitlab\.com\/[^\s|]+/ig) || [])
+      .map((raw) => splitUrlPunct(raw).url);
     if (urls.length) {
       current.link = [current.link, ...urls].filter(Boolean).join(" | ");
       const withoutUrls = line
         .replace(/https?:\/\/[^\s|]+|(?:www\.)?github\.com\/[^\s|]+|(?:www\.)?gitlab\.com\/[^\s|]+/ig, "")
         .replace(/\s*\|\s*/g, " ")
         .trim();
-      if (withoutUrls) current.details.push(withoutUrls);
+      const cleaned = current.link ? stripTrailingLinkLabels(withoutUrls) : withoutUrls;
+      if (cleaned && /[A-Za-z0-9]/.test(cleaned) && !isAllLinkLabels(cleaned)) current.details.push(cleaned);
     } else {
-      current.details.push(line);
+      const cleaned = current.link ? stripTrailingLinkLabels(line) : line;
+      if (cleaned && /[A-Za-z0-9]/.test(cleaned) && !isAllLinkLabels(cleaned)) current.details.push(cleaned);
     }
   };
 
@@ -1877,20 +2106,50 @@ function parseProjectEntries(lines) {
     const words = name.split(/\s+/).filter(Boolean).length;
     if (name.length < 2 || name.length > 90 || words > 9) return false;
     if (/^[a-z(]/.test(name)) return false;
-    if (/^(?:lighthouse|performance|accessibility|best practices|seo|also built|and|or)\b/i.test(name)) return false;
+    if (/^(?:lighthouse|performance|accessibility|best practices|seo|also built|also contributed|and|or)\b/i.test(name)) return false;
     // A lone contribution label ("Creator", "Team Lead") is the project's
     // role, never a new project.
     if (/^(?:creator|developer|designer|contributor|collaborator|owner|lead|team lead|co-author|author|member|solo|personal|volunteer|founder|maintainer)\b\.?$/i.test(name)) return false;
     if (/^(?:built|developed|created|designed|implemented|utilized|incorporated|worked|helped|assisted|led|managed|used|using|collaborated|delivered|designed and developed)\b/i.test(name)) return false;
     // Lowercase prose connectors mark a wrapped description, not a name.
-    if (/ (?:with|using|via|that|which|featuring|including|while|where|because|for) /.test(name)) return false;
+    if (/ (?:with|using|via|that|which|featuring|including|while|where|because|for|of|on|in|to|at|from|by|into|or|a|an|the|and|as|is|are|was|were|be|been|has|have|had) /.test(name)) return false;
     if (/@|https?|www\.|\.com\b|[.!?]$/.test(name)) return false;
     // "CLIENT:" / "COMPANY:" — a lone all-caps label prefixes the employer,
     // it is not itself a project name.
     if (/^[A-Z]{4,}$/.test(name)) return false;
     if (/\.\s+[A-Z]/.test(name)) return false;
     if (/,\s*(?:[A-Z]{2}|STATE|ST|CITY|COUNTRY)\s*$/i.test(name)) return false;
+    if (isAllAnchorLabels(name)) return false;
     return true;
+  };
+
+  let contribBuffer = "";
+  let contribMode = false;
+  let lastContrib = null;
+  const flushContrib = () => {
+    if (!contribBuffer.trim()) return;
+    splitOutsideParentheses(contribBuffer, /[,;]+/).forEach((entry) => {
+      const value = entry.trim().replace(/[.]$/, "");
+      if (!value) return;
+      const status = value.match(/^(.*?)(\s*\((?:contributed|in development|under development)[^)]*\))$/i);
+      const core = (status ? status[1] : value).trim();
+      // "https://x Label" — the URL is the link, the label is the name.
+      const urls = core.match(URL_ANY_RE) || [];
+      const name = core
+        .replace(URL_ANY_RE, " ")
+        .replace(/\s*\|\s*/g, " ")
+        .replace(/\s+/g, " ")
+        .trim();
+      if (!name || /^lighthouse averages?\b/i.test(name)) return;
+      lastContrib = {
+        name,
+        role: "",
+        link: urls.join(" | "),
+        details: status ? status[2].replace(/^\s*\(/, "").replace(/\)$/, "") : "",
+      };
+      projects.push(lastContrib);
+    });
+    contribBuffer = "";
   };
 
   clean.forEach((rawLine) => {
@@ -1898,13 +2157,16 @@ function parseProjectEntries(lines) {
     const line = rawLine.replace(/^[•●▪◦‣*·]\s*/, "").trim();
     if (!line) return;
 
-    const alsoBuiltHeading = line.match(/^also\s+built\s*:?[ \t]*(.*)$/i);
-    if (alsoBuiltHeading) {
+    // "Also contributed to" / "Other projects" / "Also built:" — a
+    // contribution label opens a run of compact project records, each line
+    // its own project ("Name url ( labels ): description").
+    const contribHead = line.match(/^(also\s+(?:built|developed|created|designed|worked\s+on|contributed(?:\s+to)?|shipped|helped\s+(?:build|develop|create))|contributed\s+to|worked\s+on|other\s+projects?|additional\s+projects?|more\s+projects?|further\s+projects?|selected\s+contributions?)\s*:?[ \t]*(.*)$/i);
+    if (contribHead) {
       flush();
-      flushAlsoBuilt();
+      flushContrib();
       skipLighthouseMetrics = false;
-      alsoBuilt = true;
-      alsoBuiltBuffer = alsoBuiltHeading[1].trim();
+      contribMode = true;
+      contribBuffer = contribHead[2].trim();
       return;
     }
 
@@ -1921,10 +2183,71 @@ function parseProjectEntries(lines) {
     }
     if (skipLighthouseMetrics) return;
 
-    // "Also built" is a terminal comma-separated list. Collect every wrapped
-    // line until the end of this already-isolated Projects section.
-    if (alsoBuilt) {
-      alsoBuiltBuffer = [alsoBuiltBuffer, line].filter(Boolean).join(" ");
+    if (contribMode) {
+      const extracted = extractLineLinks(line);
+      const descSplit = extracted.text.match(/^(.{2,90}?)\s*[:：]\s*(.+)$/);
+      if (extracted.links.length || descSplit) {
+        flushContrib();
+        const nameText = descSplit ? descSplit[1] : extracted.text;
+        const name = nameText.replace(/[,:;|]+$/, "").trim();
+        const detail = descSplit ? stripTrailingLinkLabels(descSplit[2]) : "";
+        if (!name && !extracted.links.length) return;
+        lastContrib = {
+          name: name || safeHostname(extracted.links[0]),
+          role: "",
+          link: extracted.links.join(" | "),
+          details: detail || "",
+        };
+        projects.push(lastContrib);
+        return;
+      }
+      // A wrapped continuation of the previous contributed record attaches
+      // to it; otherwise the line joins the bare-name list buffer.
+      if (lastContrib && /^[a-z(]/.test(line)) {
+        lastContrib.details = [lastContrib.details, stripTrailingLinkLabels(line)].filter(Boolean).join(" ");
+        return;
+      }
+      contribBuffer = [contribBuffer, line].filter(Boolean).join(" ");
+      return;
+    }
+
+    // A standalone contribution label under a project name is its role:
+    // "Cryptocurrency Price Tracker / Creator / • Incorporated API calls…".
+    if (current && /^(?:creator|developer|designer|contributor|collaborator|owner|lead|team lead|co-author|author|member|solo|personal|volunteer|founder|maintainer)\b\.?$/i.test(line)) {
+      if (!current.role) current.role = line;
+      return;
+    }
+
+    // URLs and "( url Label )" groups ride inside project lines — pull them
+    // into links first so name/tech/description parse on clean text.
+    const extracted = extractLineLinks(line);
+    if (extracted.links.length) {
+      const cells = extracted.text.split(/\s*\|\s*/).map((cell) => cell.trim()).filter(Boolean);
+      const head = cells.shift() || "";
+      // "Name, Subtitle" — the subtitle carries into role when it is real
+      // text, never when it is a corporate suffix.
+      const subMatch = head.match(/^([^,;]{2,50}?),\s*(.{4,80})$/);
+      const subtitle = subMatch && !/^(?:inc|llc|ltd|corp|co|plc|gmbh|pty|jr|sr|ii|iii|iv)\.?$/i.test(subMatch[2]) ? subMatch[2].trim() : "";
+      const nameCandidate = subtitle ? subMatch[1].trim() : head;
+      if (nameCandidate && isLikelyEntryTitle(nameCandidate, "project")) {
+        flush();
+        current = { name: nameCandidate, role: subtitle, link: extracted.links.join(" | "), details: [] };
+        cells.forEach((cell) => {
+          if (/^(?:19|20)\d{2}x?(?:\s*[-–—]\s*(?:(?:19|20)\d{2}x?|present|current))?$/i.test(cell)) current.details.push(cell);
+          else current.role = [current.role, cell].filter(Boolean).join(" — ");
+        });
+        return;
+      }
+      if (current) {
+        current.link = [current.link, ...extracted.links].filter(Boolean).join(" | ");
+        const leftover = stripTrailingLinkLabels(extracted.text);
+        if (leftover && /[A-Za-z0-9]/.test(leftover) && !isAllLinkLabels(leftover)) current.details.push(leftover);
+        return;
+      }
+      // A URL line with no open project and no name-shaped text is a
+      // standalone contribution link — keep it separate, hostname as name.
+      const host = safeHostname(extracted.links[0]);
+      if (host) projects.push({ name: host, role: "", link: extracted.links.join(" | "), details: "" });
       return;
     }
 
@@ -1970,7 +2293,8 @@ function parseProjectEntries(lines) {
       const roleParts = [];
       const dateParts = [];
       restCells.forEach((cell) => {
-        const urls = cell.match(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig) || [];
+        const urls = (cell.match(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig) || [])
+          .map((raw) => splitUrlPunct(raw).url);
         if (urls.length) {
           linkParts.push(...urls);
           const leftover = cell.replace(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig, "").trim();
@@ -1994,7 +2318,7 @@ function parseProjectEntries(lines) {
   });
 
   flush();
-  flushAlsoBuilt();
+  flushContrib();
 
   // De-duplicate accidental repeated headings while preserving source order.
   const seen = new Set();
@@ -2271,7 +2595,11 @@ export function parseTextIntoResume(source, existing = {}, meta = {}) {
   // Wrapped certificate rows merge into one credential: a line that is only a
   // date, only a place, starts lowercase, or completes an open parenthesis
   // continues the previous certificate.
-  const certLines = (sections.certificates || []).map((line) => line.trim()).filter(Boolean);
+  // "Certifications: UI/UX for Beginners · Python (Intermediate)" — middot
+  // and bullet separators delimit distinct credentials on one line.
+  const certLines = (sections.certificates || [])
+    .flatMap((line) => splitOutsideParentheses(line, /\s*[·•]\s*/))
+    .map((line) => line.trim()).filter(Boolean);
   // "Certification in …" rows that landed inside an Education section are
   // credentials, not degrees — reclassify them where they belong.
   const eduCertSpill = education.filter((entry) => /^(?:on[- ]?going\s+)?certifications?\b/i.test(entry.degree || "") && !entry.school);
@@ -2318,9 +2646,12 @@ export function parseTextIntoResume(source, existing = {}, meta = {}) {
     const urlMatch = name.match(/https?:\/\/\S+|www\.\S+/i);
     const link = urlMatch ? urlMatch[0] : "";
     if (urlMatch) name = name.replace(urlMatch[0], " ").trim();
-    // "AWS Certified DevOps — Amazon Web Services" / "PMP (PMI)".
+    // "AWS Certified DevOps — Amazon Web Services" / "PMP (PMI)" — but a
+    // level/edition paren ("Python (Intermediate)", "AWS (v2)") belongs to
+    // the credential name, not the issuing body.
     const issuerSplit = name.match(/^(.+?)\s+[—–-]\s+(.+)$/) || name.match(/^(.+?)\s*\(([^()]{3,60})\)\s*$/);
-    if (issuerSplit && !/^\d/.test(issuerSplit[2])) {
+    if (issuerSplit && !/^\d/.test(issuerSplit[2])
+      && !/^(?:beginners?|intermediate|advanced|expert|basic|elementary|proficient|native|fluent|intro(?:ductory)?|foundation(?:al)?|fundamentals?|essentials?|professional|associate|specialist|level\s*\w+|part\s*\w+|i{1,3}|iv|vi{0,3}|x|vol(?:ume)?\.?\s*\w+|edition|ed\.?|ver(?:sion)?\.?\s*\w+|v\d+|module\s*\w+|series|track|exam|course|badge|recertification|renewal|update|upgrade|refresher)$/i.test(issuerSplit[2].trim())) {
       name = issuerSplit[1].trim();
       issuer = issuer ? issuer + " " + issuerSplit[2].trim() : issuerSplit[2].trim();
     }
