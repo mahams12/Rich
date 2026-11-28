@@ -22,9 +22,11 @@ const STATUS_CLASS: Record<string, string> = {
 function EditResubmitForm({ item, onDone }: { item: BlogSubmission; onDone: () => void }) {
   const { resubmitBlogSubmission } = useApp();
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
 
-  function submit(e: FormEvent<HTMLFormElement>) {
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (saving) return;
     const data = new FormData(e.currentTarget);
     const next = {
       title: String(data.get("title") || "").trim(),
@@ -41,7 +43,12 @@ function EditResubmitForm({ item, onDone }: { item: BlogSubmission; onDone: () =
       setError("Title needs 10+ characters, summary 30+, article body 200+.");
       return;
     }
-    if (resubmitBlogSubmission(item.id, { ...next, cover: item.cover, phone: item.phone })) onDone();
+    setSaving(true);
+    setError("");
+    const result = await resubmitBlogSubmission(item.id, { ...next, cover: item.cover, phone: item.phone });
+    setSaving(false);
+    if (result.ok) onDone();
+    else setError(result.error || "Could not resubmit — your edits are preserved, try again.");
   }
 
   return (
@@ -63,7 +70,7 @@ function EditResubmitForm({ item, onDone }: { item: BlogSubmission; onDone: () =
       </Field>
       {error ? <p className="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{error}</p> : null}
       <div className="flex gap-3">
-        <Button type="submit">Resubmit for review</Button>
+        <Button type="submit" disabled={saving}>{saving ? "Resubmitting…" : "Resubmit for review"}</Button>
         <Button type="button" variant="ghost" onClick={onDone}>Cancel</Button>
       </div>
     </form>

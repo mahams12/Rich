@@ -41,7 +41,35 @@ export function firebaseErrorMessage(error: unknown) {
     case "auth/internal-error":
       return "Google sign-in failed. Try again, or use email/password.";
     case "permission-denied":
-      return "Firebase permission denied. Deploy the Firestore rules for this project.";
+      return "You don't have permission to do that. Log out, sign back in, and try again.";
+    case "unauthenticated":
+      return "Your sign-in session expired. Log out, sign back in, and try again.";
+    case "unavailable":
+    case "deadline-exceeded":
+      return "The connection to the server timed out. Check your network and try again.";
+    case "resource-exhausted":
+      return "Too many requests right now. Wait a moment and try again.";
+    case "storage/object-not-found":
+    case "storage/bucket-not-found":
+    case "storage/project-not-found":
+      return "The storage destination isn't set up for this project yet. Contact the studio.";
+    case "storage/quota-exceeded":
+      return "Storage quota exceeded. Contact the studio.";
+    case "storage/unauthenticated":
+      return "Your sign-in session expired. Log out, sign back in, and try again.";
+    case "storage/unauthorized":
+      return "You don't have permission to upload there. Log out, sign back in, and try again.";
+    case "storage/retry-limit-exceeded":
+      return "The upload kept failing on a weak connection. Try again on a better network.";
+    case "storage/stalled":
+      return "The upload made no progress — your network may be blocking Firebase Storage. Try again on a different connection.";
+    case "storage/canceled":
+      return "Upload cancelled.";
+    case "storage/invalid-checksum":
+    case "storage/server-file-wrong-size":
+      return "The upload was corrupted on the way. Try again.";
+    case "storage/unknown":
+      return "The upload failed for an unknown reason. Try again.";
     default:
       if (error instanceof FirebaseError) {
         return `${error.message} (${error.code})`;
