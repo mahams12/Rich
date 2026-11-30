@@ -2166,7 +2166,7 @@ export default function ResumeBuilder() {
                             <Field label="Email" value={profile.email} onChange={(value) => updateProfile("email", value)} type="email" />
                             <Field label="Phone" value={profile.phone} onChange={(value) => updateProfile("phone", value)} />
                             <Field label="City / location" value={profile.location} onChange={(value) => updateProfile("location", value)} />
-                            <Field label="Website / portfolio" value={profile.website} onChange={(value) => updateProfile("website", value)} />
+                            <Field label="Portfolio link" value={profile.website} onChange={(value) => updateProfile("website", value)} />
                             <Field label="LinkedIn URL" value={profile.linkedin} onChange={(value) => updateProfile("linkedin", value)} />
                             <Field label="GitHub profile URL" value={profile.github || ""} onChange={(value) => updateProfile("github", value)} placeholder="https://github.com/your-username" />
                             <Field label="Professional summary" value={profile.summary} onChange={(value) => updateProfile("summary", value)} multiline placeholder="A focused 2–4 line introduction about your experience and strengths." />
