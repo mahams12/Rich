@@ -2,6 +2,7 @@
 // This module has no DOM or React dependencies so it can be unit-tested in Node
 // and reused by the browser importer (PDF.js, Mammoth, CSV, JSON).
 import { STOP_WORDS, analyzeJobDescription } from "./keywords.js";
+import { autoLinkLabel } from "./builder-utils.js";
 
 export { STOP_WORDS };
 
@@ -391,7 +392,7 @@ function despaceCapsLine(line) {
 const CAMEL_TAIL_RE = /^(?:flow|force|point|cast|script|soft|ware|work|book|mark|hub|lab|low|chain|mind|scape|stack|storm|gate|house|field|code|pad|tube|gram|chat|app|pay|pal|pods|phone|db|sql|lite|base|store|source|forge|bucket|press|brains|charm|igniter|drive|torch|in|card|contact|campaign|response|kit|send|jet|post|gun|wire|magic|mobile|sms|bird|width|search|camp|share|rank|overflow|coder|wars|chef|sandbox|pen|sheets|docs|studio|console|connect|suite|cloud|engine|analytics|meeting|viewer|dog|relic|grid|books|time|desk|top|shop|cart|box|fox|tree|seed|leaf|root|link|vision|sense|works|play|day|ways?|side|note|now|go|run|dev|ops|net|io|ai|os|ex|it)$/i;
 
 export function normalizeResumeLines(source) {
-  return String(source || "")
+  const rawLines = String(source || "")
     .replace(/\u0000/g, " ")
     .replace(/\u00ad/g, "")
     .replace(/\u00a0/g, " ")
@@ -400,7 +401,23 @@ export function normalizeResumeLines(source) {
     .replace(/\t+/g, " | ")
     .replace(/\f/g, "\n")
     .replace(/\r/g, "\n")
-    .split("\n")
+    .split("\n");
+  // Rejoin URLs broken at the wrap boundary — a line ending on an open URL
+  // tail ("…/repo-", "…/details?id=") merges a single url-shaped fragment
+  // from the next line. Prose lines have spaces and never qualify.
+  const lines = [];
+  rawLines.forEach((raw) => {
+    const frag = raw.trim();
+    const prev = lines[lines.length - 1];
+    if (prev !== undefined
+      && /https?:\/\/[^\s|,;)]+[\/\-_~?&=%]\s*$/i.test(prev)
+      && /^[a-z0-9][a-z0-9\-._~%/?&=+#:]{0,80}$/i.test(frag)) {
+      lines[lines.length - 1] = prev.replace(/\s*$/, "") + frag;
+      return;
+    }
+    lines.push(raw);
+  });
+  return lines
     .map((line) => line.replace(/\s+/g, " ")
       // PDF/OCR spacing damage — repair before any structural parsing:
       // lowercase words split at their hyphen ("hands - on" → "hands-on",
@@ -449,7 +466,11 @@ export function normalizeResumeLines(source) {
       // nest parens and defeat label stripping.
       .replace(/(https?:\/\/[^\s|),]+) +((?:[A-Z0-9][^\s,;:()|]*)(?: +[A-Z0-9][^\s,;:()|]*){0,3})/g,
         (whole, url, anchor, offset, str) =>
-          str.lastIndexOf("(", offset) > str.lastIndexOf(")", offset)
+          // An anchor run that ends flush against the NEXT URL is that
+          // link's lead label ("…app Live App Store https://y"), not this
+          // one's anchor text — leave the order alone.
+          /^\s+(?:https?:\/\/|www\.[a-z0-9]|(?:www\.)?(?:github|gitlab)\.com\/)/i.test(str.slice(offset + whole.length))
+          || str.lastIndexOf("(", offset) > str.lastIndexOf(")", offset)
             ? whole
             : anchor + " (" + url + ")")
       .replace(/^[•●▪◦‣*·\-–—~»›▸‹]\s*/, "").trim())
@@ -1191,7 +1212,7 @@ export function extractSkillLanguageItems(lines) {
 // Link-label chrome — the anchor words of hyperlink groups in exported CVs
 // ("GitHub", "Google Play", "Live", "App Store"). A line or trailing
 // sentence made only of these is print residue, not content.
-const LINK_LABEL_TOKENS = new Set(("github gitlab bitbucket google play store app apple live demo site website link links url video apk ios android web repo repository source docs documentation npm pypi chrome extension hosted deployed deployment download portfolio case study try it view open click here prod production pages vercel netlify heroku firebase codepen codesandbox figma youtube vimeo and the it its playstore appstore app-store play-store googleplay chrome-web-store").split(" "));
+const LINK_LABEL_TOKENS = new Set(("github gitlab bitbucket google play store app apple live demo site website link links url video apk ios android web repo repository source docs documentation npm pypi chrome extension hosted deployed deployment download portfolio case study try it view open click here prod production pages vercel netlify heroku firebase codepen codesandbox figma youtube vimeo and the it its playstore appstore app-store play-store googleplay chrome-web-store campaign fundraiser research paper survey article blog publication press media gallery design designs mockup wireframe prototype landing hugo medium substack behance dribbble notion pdf slides presentation deck podcast").split(" "));
 function isAllLinkLabels(text) {
   const tokens = String(text || "").replace(/[()[\]{}]/g, " ").split(/[\s,+|/&•·]+/).filter(Boolean);
   return tokens.length > 0 && tokens.every((token) => LINK_LABEL_TOKENS.has(token.toLowerCase().replace(/[.,;:!?]+$/, "")));
@@ -1204,29 +1225,138 @@ function isAllAnchorLabels(text) {
   const tokens = String(text || "").replace(/[()[\]{}]/g, " ").split(/[\s,+|/&•·]+/).filter(Boolean);
   return tokens.length > 0 && tokens.every((token) => ANCHOR_LABEL_TOKENS.has(token.toLowerCase().replace(/[.,;:!?]+$/, "")));
 }
-const URL_ANY_RE = /https?:\/\/[^\s|,;)]+/gi;
+const URL_ANY_SRC = "https?:\\/\\/[^\\s|,;)]+|(?:www\\.)?(?:github|gitlab)\\.com\\/[^\\s|,)]+|www\\.[a-z0-9][a-z0-9.-]*\\.[a-z]{2,}(?:\\/[^\\s|,),;]*)?";
+const URL_ANY_RE = new RegExp(URL_ANY_SRC, "gi");
 // Clause punctuation glued to a URL tail ("https://x.com:") is not part of
 // the link — split it off so "Name url: description" still parses.
 function splitUrlPunct(raw) {
   const url = String(raw || "").replace(/[,;:.!?\]}>'"»›]+$/, "");
   return { url, tail: String(raw || "").slice(url.length) };
 }
+const isLinkLabelTok = (token) => LINK_LABEL_TOKENS.has(token.toLowerCase().replace(/[.,;:!?]+$/, ""));
+const isAnchorLabelTok = (token) => ANCHOR_LABEL_TOKENS.has(token.toLowerCase().replace(/[.,;:!?]+$/, ""));
+// Pair each URL span (ordered [{index, length}] into `text`) with an adjacent
+// anchor-label run — a trailing run wins ("…/repo GitHub"), else a leading
+// one ("GitHub https://x"). A run must contain a strong anchor token (the
+// ANCHOR set) so glue words alone ("the", "and") never become labels, and
+// real text ("… SafeApp", a project name) stays out of labels entirely.
+// Consumed label runs report labelStart/labelEnd so callers can blank them
+// out of the surviving text — labels belong to links, not to names.
+function pairLinkLabels(text, spans) {
+  return spans.map((span, i) => {
+    const { url } = splitUrlPunct(text.slice(span.index, span.index + span.length));
+    // Forward run — consecutive label tokens after the URL.
+    let cursor = span.index + span.length + (text.slice(span.index + span.length).match(/^\s*/) || [""])[0].length;
+    const limit = Math.min(text.length, cursor + 80);
+    const run = [];
+    while (cursor < limit) {
+      const m = text.slice(cursor).match(/^\S+/);
+      if (!m || !isLinkLabelTok(m[0])) break;
+      run.push({ tok: m[0], start: cursor, end: cursor + m[0].length });
+      cursor += m[0].length + (text.slice(cursor + m[0].length).match(/^\s*/) || [""])[0].length;
+    }
+    if (run.some((t) => isAnchorLabelTok(t.tok))) {
+      let kept = run;
+      // A run flush against the next URL is partly that URL's lead anchor —
+      // "…app Live App Store https://y" labels this link "Live" and leaves
+      // "App Store" beside the link it names.
+      const next = spans[i + 1];
+      if (next != null && /^\s*$/.test(text.slice(run[run.length - 1].end, next.index))) {
+        const firstStrong = run.findIndex((t) => isAnchorLabelTok(t.tok));
+        kept = run.slice(0, firstStrong + 1);
+      }
+      return { url, label: kept.map((t) => t.tok).join(" "), labelStart: kept[0].start, labelEnd: kept[kept.length - 1].end };
+    }
+    // Backward lead walk — consecutive label tokens before the URL.
+    const beforeRaw = text.slice(0, span.index);
+    let end = beforeRaw.length - (beforeRaw.match(/\s*$/) || [""])[0].length;
+    const lead = [];
+    while (end > Math.max(0, beforeRaw.length - 90) && lead.length < 8) {
+      const m = beforeRaw.slice(0, end).match(/\S+$/);
+      if (!m || !isLinkLabelTok(m[0])) break;
+      const start = end - m[0].length;
+      lead.unshift({ tok: m[0], start, end });
+      end = start - (beforeRaw.slice(0, start).match(/\s*$/) || [""])[0].length;
+    }
+    if (lead.some((t) => isAnchorLabelTok(t.tok))) {
+      return { url, label: lead.map((t) => t.tok).join(" "), labelStart: lead[0].start, labelEnd: lead[lead.length - 1].end };
+    }
+    return { url, label: "" };
+  });
+}
+
 // "( https://x Label )" groups carry a URL plus its anchor label — pull the
 // URLs into links and drop the label parens. Bare label parens naming a
 // link on the same line are chrome too; real parens like "(PGE)" survive.
+// Returns links as {url, label} in source order — label "" falls back to
+// autoLinkLabel later. Paren-held URLs are marked in place (\u0000n\u0000) so
+// they interleave correctly with bare URLs in the emitted order.
 function extractLineLinks(text) {
-  const links = [];
+  const parenLinks = [];
   let rest = String(text || "");
-  rest = rest.replace(/\(([^()]*)\)/g, (whole, inner) => {
-    const urls = (inner.match(URL_ANY_RE) || []).map((raw) => splitUrlPunct(raw).url);
-    if (urls.length) { links.push(...urls); return " "; }
-    return isAllLinkLabels(inner) ? " " : whole;
+  // A paren may follow its anchor ("GitHub (https://x)") — an all-label run
+  // immediately before it is that link's label and leaves the text with the
+  // paren; a non-label run ("SafeApp (https://x)") is the project name and
+  // stays. A label-only paren after a URL is that URL's label — unwrap it so
+  // the label run pairs to the URL in the bare pass ("…/demo ( Live Demo )").
+  rest = rest.replace(/((?:[\w+.-]+\s+){0,4})\(([^()]*)\)/g, (whole, lead, inner, offset) => {
+    const innerUrls = [];
+    const labelText = inner
+      .replace(URL_ANY_RE, (raw) => { innerUrls.push(splitUrlPunct(raw).url); return " "; })
+      .replace(/[|,;•·]+/g, " ").replace(/\s+/g, " ").trim();
+    if (innerUrls.length) {
+      // The label may sit inside the paren ("( url GitHub )") or be a label
+      // run at the lead's tail ("repo GitHub (url)" — the URL residue word
+      // keeps the URL whole, only the label tail is consumed).
+      let label = labelText;
+      let keptLead = lead || "";
+      if (!label) {
+        const leadTokens = String(lead || "").trim().split(/\s+/).filter(Boolean);
+        const run = [];
+        let i = leadTokens.length;
+        while (i > 0 && isLinkLabelTok(leadTokens[i - 1])) { run.unshift(leadTokens[i - 1]); i--; }
+        if (run.some(isAnchorLabelTok)) {
+          label = run.join(" ");
+          keptLead = leadTokens.slice(0, i).join(" ");
+          if (keptLead) keptLead += " ";
+        }
+      }
+      const start = parenLinks.length;
+      // One label anchors every URL the paren holds.
+      innerUrls.forEach((url, i) => parenLinks.push({ url, label: i === 0 ? label : "" }));
+      const marks = innerUrls.map((_, i) => `\u0000${start + i}\u0000`).join(" ");
+      return keptLead + marks + " ";
+    }
+    if (isAllLinkLabels(inner)) {
+      // A label-only paren right after a URL is that URL's label — unwrap so
+      // the label run pairs in the bare pass; elsewhere it is chrome.
+      const urlBefore = new RegExp("(?:" + URL_ANY_SRC + ")\\s*$", "i").test(rest.slice(0, offset) + lead);
+      return urlBefore ? lead + inner.trim() + " " : lead + " ";
+    }
+    return whole;
   });
-  rest = rest.replace(URL_ANY_RE, (raw) => {
-    const { url, tail } = splitUrlPunct(raw);
-    links.push(url);
-    return " " + tail + " ";
+  const spans = [];
+  const order = [];
+  const markerOrUrl = new RegExp("\\u0000(\\d+)\\u0000|" + URL_ANY_SRC, "gi");
+  rest.replace(markerOrUrl, (raw, idx, ...args) => {
+    if (idx !== undefined) order.push({ paren: +idx });
+    else {
+      order.push({ bare: spans.length });
+      spans.push({ index: args[args.length - 2], length: splitUrlPunct(raw).url.length });
+    }
+    return raw;
   });
+  const bare = pairLinkLabels(rest, spans);
+  // Blank URLs, markers and consumed label runs out of the surviving text.
+  const ranges = [];
+  spans.forEach((s) => ranges.push([s.index, s.index + s.length]));
+  bare.forEach((b) => { if (b.labelStart != null) ranges.push([b.labelStart, b.labelEnd]); });
+  ranges.sort((a, b) => a[0] - b[0]);
+  let stripped = "";
+  let pos = 0;
+  ranges.forEach(([s, e]) => { stripped += rest.slice(pos, s) + " "; pos = e; });
+  rest = (stripped + rest.slice(pos)).replace(/\u0000\d+\u0000/g, " ");
+  const links = order.map((entry) => (entry.paren !== undefined ? parenLinks[entry.paren] : bare[entry.bare]));
   return { links, text: rest.replace(/\s+/g, " ").replace(/\s+([,;:.!?])/g, "$1").trim() };
 }
 // A sentence at the end of a description made only of link labels
@@ -1245,8 +1375,12 @@ function stripTrailingLinkLabels(text) {
   return out;
 }
 function safeHostname(url) {
-  try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return ""; }
+  try {
+    const raw = String(url || "");
+    return new URL(/^https?:\/\//i.test(raw) ? raw : "https://" + raw).hostname.replace(/^www\./, "");
+  } catch { return ""; }
 }
+
 
 function parseSimpleList(lines, splitInline = false, limit = 30) {
   const output = [];
@@ -2066,18 +2200,54 @@ function parseEntryBlocks(lines, kind) {
   });
 }
 
+// Finalize a collected [{url,label}] list into the stored shape: deduped
+// links[] with autoLinkLabel fallbacks + the legacy " | "-joined `link`
+// mirror the keyword matcher and older consumers still read.
+function finishProjectLinks(entries) {
+  const seen = new Set();
+  const links = [];
+  (entries || []).forEach((entry) => {
+    const url = String(entry?.url || entry || "").trim();
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    const label = String(entry?.label || "").trim();
+    links.push({ url, label: label || autoLinkLabel(url, "Live Project") });
+  });
+  return { links, link: links.map((entry) => entry.url).join(" | ") };
+}
+
 function parseProjectEntries(lines) {
   const clean = (lines || []).map((line) => String(line || "").trim()).filter(Boolean);
   const projects = [];
   let current = null;
   let skipLighthouseMetrics = false;
+  // URL-only lines with no open project ride forward — links printed above
+  // a title attach to the project that follows them; leftovers emit as a
+  // hostname-named record at the end.
+  let pendingLinks = [];
+  let pendingDetails = [];
+  const flushPending = () => {
+    if (!pendingLinks.length && !pendingDetails.length) return;
+    const host = safeHostname(pendingLinks[0]?.url);
+    const details = pendingDetails.join("\n").trim();
+    if (host || details) projects.push({ name: host || "Links", role: "", ...finishProjectLinks(pendingLinks), details });
+    pendingLinks = [];
+    pendingDetails = [];
+  };
+  const openPending = () => {
+    const links = pendingLinks;
+    const details = pendingDetails;
+    pendingLinks = [];
+    pendingDetails = [];
+    return { links, details };
+  };
 
   const flush = () => {
     if (current && (current.name || current.details.length)) {
       const name = String(current.name || "").trim();
       const details = current.details.join("\n").trim();
       if (name && !/^lighthouse averages?\b/i.test(name)) {
-        projects.push({ name, role: current.role || "", link: current.link || "", details });
+        projects.push({ name, role: current.role || "", ...finishProjectLinks(current.links), details });
       }
     }
     current = null;
@@ -2085,20 +2255,13 @@ function parseProjectEntries(lines) {
 
   const appendDetailsAndLinks = (line) => {
     if (!current || !line) return;
-    const urls = (line.match(/https?:\/\/[^\s|]+|(?:www\.)?github\.com\/[^\s|]+|(?:www\.)?gitlab\.com\/[^\s|]+/ig) || [])
-      .map((raw) => splitUrlPunct(raw).url);
-    if (urls.length) {
-      current.link = [current.link, ...urls].filter(Boolean).join(" | ");
-      const withoutUrls = line
-        .replace(/https?:\/\/[^\s|]+|(?:www\.)?github\.com\/[^\s|]+|(?:www\.)?gitlab\.com\/[^\s|]+/ig, "")
-        .replace(/\s*\|\s*/g, " ")
-        .trim();
-      const cleaned = current.link ? stripTrailingLinkLabels(withoutUrls) : withoutUrls;
-      if (cleaned && /[A-Za-z0-9]/.test(cleaned) && !isAllLinkLabels(cleaned)) current.details.push(cleaned);
-    } else {
-      const cleaned = current.link ? stripTrailingLinkLabels(line) : line;
-      if (cleaned && /[A-Za-z0-9]/.test(cleaned) && !isAllLinkLabels(cleaned)) current.details.push(cleaned);
-    }
+    const extracted = extractLineLinks(line);
+    extracted.links.forEach((entry) => current.links.push(entry));
+    const withoutUrls = extracted.links.length
+      ? extracted.text.replace(/\s*\|\s*/g, " ").trim()
+      : extracted.text;
+    const cleaned = current.links.length ? stripTrailingLinkLabels(withoutUrls) : withoutUrls;
+    if (cleaned && /[A-Za-z0-9]/.test(cleaned) && !isAllLinkLabels(cleaned)) current.details.push(cleaned);
   };
 
   const isProjectName = (value) => {
@@ -2134,17 +2297,19 @@ function parseProjectEntries(lines) {
       const status = value.match(/^(.*?)(\s*\((?:contributed|in development|under development)[^)]*\))$/i);
       const core = (status ? status[1] : value).trim();
       // "https://x Label" — the URL is the link, the label is the name.
-      const urls = core.match(URL_ANY_RE) || [];
-      const name = core
-        .replace(URL_ANY_RE, " ")
+      const extracted = extractLineLinks(core);
+      const name = extracted.text
         .replace(/\s*\|\s*/g, " ")
         .replace(/\s+/g, " ")
+        .trim()
+        .replace(/[,:;|]+$/, "")
         .trim();
-      if (!name || /^lighthouse averages?\b/i.test(name)) return;
+      if (!name && !extracted.links.length) return;
+      if (/^lighthouse averages?\b/i.test(name)) return;
       lastContrib = {
-        name,
+        name: name || safeHostname(extracted.links[0]?.url),
         role: "",
-        link: urls.join(" | "),
+        ...finishProjectLinks(extracted.links),
         details: status ? status[2].replace(/^\s*\(/, "").replace(/\)$/, "") : "",
       };
       projects.push(lastContrib);
@@ -2164,6 +2329,7 @@ function parseProjectEntries(lines) {
     if (contribHead) {
       flush();
       flushContrib();
+      flushPending();
       skipLighthouseMetrics = false;
       contribMode = true;
       contribBuffer = contribHead[2].trim();
@@ -2188,14 +2354,16 @@ function parseProjectEntries(lines) {
       const descSplit = extracted.text.match(/^(.{2,90}?)\s*[:：]\s*(.+)$/);
       if (extracted.links.length || descSplit) {
         flushContrib();
-        const nameText = descSplit ? descSplit[1] : extracted.text;
-        const name = nameText.replace(/[,:;|]+$/, "").trim();
-        const detail = descSplit ? stripTrailingLinkLabels(descSplit[2]) : "";
+        const headText = descSplit ? descSplit[1] : extracted.text;
+        const dashParts = headText.split(/\s*—\s*|\s+–\s+/).map((part) => part.trim()).filter(Boolean);
+        const name = (dashParts.shift() || "").replace(/[,:;|]+$/, "").trim();
+        const detail = stripTrailingLinkLabels([descSplit ? descSplit[2] : "", ...dashParts]
+          .filter(Boolean).join(" — ").trim());
         if (!name && !extracted.links.length) return;
         lastContrib = {
-          name: name || safeHostname(extracted.links[0]),
+          name: name || safeHostname(extracted.links[0]?.url),
           role: "",
-          link: extracted.links.join(" | "),
+          ...finishProjectLinks(extracted.links),
           details: detail || "",
         };
         projects.push(lastContrib);
@@ -2223,7 +2391,31 @@ function parseProjectEntries(lines) {
     const extracted = extractLineLinks(line);
     if (extracted.links.length) {
       const cells = extracted.text.split(/\s*\|\s*/).map((cell) => cell.trim()).filter(Boolean);
-      const head = cells.shift() || "";
+      const headRaw = cells.shift() || "";
+      // A pure link row under an open project ("https://x ( Campaign )") —
+      // the leftover text is all anchor chrome; attach to the open record
+      // instead of opening a project named after a label.
+      if (current && !cells.length && isAllLinkLabels(headRaw)) {
+        extracted.links.forEach((entry) => current.links.push(entry));
+        return;
+      }
+      // "Name: description" in the head cell — the colon prefix is the
+      // project name even though the line carried a URL; the after-colon
+      // text is its description.
+      const colonSplit = headRaw.match(/^([^:：]{2,90})\s*[:：]\s*(.+)$/);
+      const colonName = colonSplit ? colonSplit[1].trim() : "";
+      if (colonName && isProjectName(colonName)) {
+        flush();
+        const pending = openPending();
+        current = { name: colonName, role: "", links: [...pending.links, ...extracted.links], details: pending.details };
+        appendDetailsAndLinks(colonSplit[2].trim());
+        cells.forEach((cell) => appendDetailsAndLinks(cell));
+        return;
+      }
+      // "Name — stack" in the head cell — the stack tail is role, not name.
+      const headParts = headRaw.split(/\s*—\s*|\s+–\s+/).map((part) => part.trim()).filter(Boolean);
+      const head = headParts.shift() || "";
+      cells.unshift(...headParts);
       // "Name, Subtitle" — the subtitle carries into role when it is real
       // text, never when it is a corporate suffix.
       const subMatch = head.match(/^([^,;]{2,50}?),\s*(.{4,80})$/);
@@ -2231,23 +2423,25 @@ function parseProjectEntries(lines) {
       const nameCandidate = subtitle ? subMatch[1].trim() : head;
       if (nameCandidate && isLikelyEntryTitle(nameCandidate, "project")) {
         flush();
-        current = { name: nameCandidate, role: subtitle, link: extracted.links.join(" | "), details: [] };
+        const pending = openPending();
+        current = { name: nameCandidate, role: subtitle, links: [...pending.links, ...extracted.links], details: pending.details };
         cells.forEach((cell) => {
           if (/^(?:19|20)\d{2}x?(?:\s*[-–—]\s*(?:(?:19|20)\d{2}x?|present|current))?$/i.test(cell)) current.details.push(cell);
-          else current.role = [current.role, cell].filter(Boolean).join(" — ");
+          else if (!isAllLinkLabels(cell)) current.role = [current.role, cell].filter(Boolean).join(" — ");
         });
         return;
       }
       if (current) {
-        current.link = [current.link, ...extracted.links].filter(Boolean).join(" | ");
+        extracted.links.forEach((entry) => current.links.push(entry));
         const leftover = stripTrailingLinkLabels(extracted.text);
         if (leftover && /[A-Za-z0-9]/.test(leftover) && !isAllLinkLabels(leftover)) current.details.push(leftover);
         return;
       }
-      // A URL line with no open project and no name-shaped text is a
-      // standalone contribution link — keep it separate, hostname as name.
-      const host = safeHostname(extracted.links[0]);
-      if (host) projects.push({ name: host, role: "", link: extracted.links.join(" | "), details: "" });
+      // A URL line with no open project and no name-shaped text rides
+      // forward — it labels the project the next title opens.
+      pendingLinks.push(...extracted.links);
+      const pendingLeft = stripTrailingLinkLabels(extracted.text);
+      if (pendingLeft && /[A-Za-z0-9]/.test(pendingLeft) && !isAllLinkLabels(pendingLeft)) pendingDetails.push(pendingLeft);
       return;
     }
 
@@ -2264,7 +2458,8 @@ function parseProjectEntries(lines) {
     const inline = line.match(/^([^:：]{2,90})\s*[:：]\s*(.+)$/);
     if (inline && isProjectName(inline[1])) {
       flush();
-      current = { name: inline[1].trim(), role: "", link: "", details: [] };
+      const pending = openPending();
+      current = { name: inline[1].trim(), role: "", links: pending.links, details: pending.details };
       appendDetailsAndLinks(inline[2].trim());
       return;
     }
@@ -2293,23 +2488,23 @@ function parseProjectEntries(lines) {
       const roleParts = [];
       const dateParts = [];
       restCells.forEach((cell) => {
-        const urls = (cell.match(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig) || [])
-          .map((raw) => splitUrlPunct(raw).url);
-        if (urls.length) {
-          linkParts.push(...urls);
-          const leftover = cell.replace(/https?:\/\/[^\s|]+|(?:www\.)?(?:github|gitlab)\.com\/[^\s|]+/ig, "").trim();
-          if (leftover) roleParts.push(leftover);
+        const cellLinks = extractLineLinks(cell);
+        if (cellLinks.links.length) {
+          cellLinks.links.forEach((entry) => linkParts.push(entry));
+          const leftover = cellLinks.text;
+          if (leftover && !isAllLinkLabels(leftover)) roleParts.push(leftover);
         } else if (/^(?:19|20)\d{2}x?(?:\s*[-–—]\s*(?:(?:19|20)\d{2}x?|present|current))?$/i.test(cell.trim())) {
           dateParts.push(cell.trim());
         } else {
           roleParts.push(cell);
         }
       });
+      const pending = openPending();
       current = {
         name: possibleTitle,
         role: roleParts.join(" — ").trim(),
-        link: linkParts.join(" | "),
-        details: dateParts,
+        links: [...pending.links, ...linkParts],
+        details: [...pending.details, ...dateParts],
       };
       return;
     }
@@ -2319,6 +2514,7 @@ function parseProjectEntries(lines) {
 
   flush();
   flushContrib();
+  flushPending();
 
   // De-duplicate accidental repeated headings while preserving source order.
   const seen = new Set();
