@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+<title id="title">Ecommerce development services — complete store build</title>
+<desc id="desc">NovexaHub editorial illustration showing a storefront, product catalogue, checkout and order fulfilment connected in one commerce workflow.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111318"/><stop offset="1" stop-color="#24242b"/></linearGradient>
+  <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9b38"/><stop offset="1" stop-color="#f05a24"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#000" flood-opacity=".35"/></filter>
+</defs>
+<rect width="1200" height="675" fill="url(#bg)"/>
+<circle cx="1040" cy="80" r="230" fill="#f36b2b" opacity=".08"/><circle cx="120" cy="610" r="260" fill="#f36b2b" opacity=".06"/>
+<g opacity=".13" stroke="#fff" stroke-width="1"><path d="M0 135H1200M0 270H1200M0 405H1200M0 540H1200"/><path d="M150 0V675M300 0V675M450 0V675M600 0V675M750 0V675M900 0V675M1050 0V675"/></g>
+<g font-family="Arial,Helvetica,sans-serif">
+ <text x="76" y="88" fill="#ff9b38" font-size="22" font-weight="700" letter-spacing="5">NOVEXAHUB / COMMERCE</text>
+ <text x="76" y="178" fill="#fff" font-size="57" font-weight="700">Build the whole</text>
+ <text x="76" y="245" fill="#fff" font-size="57" font-weight="700">store, not just</text>
+ <text x="76" y="312" fill="#ff9b38" font-size="57" font-weight="700">the storefront.</text>
+ <text x="80" y="370" fill="#c8c8cf" font-size="22">Products • Checkout • Fulfilment • Growth</text>
+ <g filter="url(#shadow)">
+  <rect x="720" y="130" width="395" height="405" rx="24" fill="#f7f6f2"/>
+  <rect x="720" y="130" width="395" height="58" rx="24" fill="#fff"/>
+  <path d="M720 164V188H1115V164" fill="#fff"/>
+  <circle cx="752" cy="159" r="6" fill="#f26b2d"/><circle cx="774" cy="159" r="6" fill="#e6e3df"/><circle cx="796" cy="159" r="6" fill="#e6e3df"/>
+  <rect x="750" y="215" width="335" height="42" rx="10" fill="#ecebe7"/>
+  <rect x="750" y="277" width="150" height="164" rx="14" fill="#e6e2dc"/>
+  <rect x="917" y="277" width="168" height="164" rx="14" fill="#eeeae4"/>
+  <rect x="767" y="295" width="116" height="86" rx="10" fill="url(#orange)" opacity=".95"/>
+  <path d="M797 355L824 310L853 355Z" fill="#fff" opacity=".8"/>
+  <rect x="934" y="295" width="134" height="86" rx="10" fill="#d7d1c8"/>
+  <rect x="950" y="311" width="102" height="54" rx="8" fill="#f8f6f2"/>
+  <rect x="767" y="394" width="80" height="8" rx="4" fill="#777"/><rect x="934" y="394" width="94" height="8" rx="4" fill="#777"/>
+  <rect x="750" y="461" width="335" height="48" rx="12" fill="url(#orange)"/>
+  <text x="917" y="492" text-anchor="middle" fill="#fff" font-size="18" font-weight="700">CHECKOUT → ORDER</text>
+ </g>
+ <g stroke="#ff9b38" stroke-width="3" fill="none" opacity=".95"><path d="M650 270H700"/><path d="M685 255L700 270L685 285"/></g>
+ <text x="76" y="585" fill="#8f9098" font-size="18" letter-spacing="2">E-COMMERCE DEVELOPMENT SERVICES</text>
+ <text x="76" y="624" fill="#fff" font-size="20" font-weight="700">novexahub.live</text>
+</g></svg>
