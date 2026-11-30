@@ -1,6 +1,6 @@
 import localFont from "next/font/local";
 import type { Metadata } from "next";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { preconnect } from "react-dom";
 import { MetaPixel } from "@/components/analytics/MetaPixel";
 import { Tracker } from "@/components/analytics/Tracker";
@@ -116,7 +116,7 @@ const jsonLd = {
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: { children: ReactNode }) {
   preconnect("https://firestore.googleapis.com");
   preconnect("https://firebasestorage.googleapis.com");
   preconnect("https://images.unsplash.com");
