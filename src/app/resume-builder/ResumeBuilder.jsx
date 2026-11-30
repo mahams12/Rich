@@ -18,6 +18,20 @@ import {
 } from "@/lib/resume/parser";
 import { analyzeJobDescription, matchKeywordsToResume, normalizeTermText, termVariants, displayTerm, keywordPriorityReason, extractResumeKeywords, canonicalTerm, isLexiconTerm, keywordSub, dedupeTerms, stripSkillLabel, SUBCATEGORY_ORDER, SUBCATEGORY_LABELS } from "@/lib/resume/keywords";
 import { buildOptimizationPlan, applyOptimizationPlan, resolveJdEntries } from "@/lib/resume/optimize";
+import {
+  applyLinks,
+  autoLinkLabel,
+  cleanCommaList,
+  educationLevel,
+  educationMeta,
+  formatPercentage,
+  itemLinks,
+  linkLabel,
+  normalizeResumeUrl,
+  parseCommaList,
+  sameCommaItems,
+  wordDiff,
+} from "@/lib/resume/builder-utils";
 import { Icon } from "@/components/ui/Icon";
 import { Badge } from "@/components/ui/Button";
 import { trackConversion } from "@/components/analytics/Tracker";
@@ -115,10 +129,10 @@ const FAQ_ITEMS = [
   { q: "Can I keep more than one resume?", a: "Yes — the workspace holds multiple resumes, each with its own template and design settings. Tailor a version per role and switch between them instantly." },
 ];
 
-const emptyExperience = { role: "", company: "", location: "", start: "", end: "", details: "" };
-const emptyEducation = { degree: "", school: "", location: "", start: "", end: "", details: "" };
-const emptyProject = { name: "", role: "", link: "", details: "" };
-const emptyCertificate = { name: "", issuer: "", date: "", link: "" };
+const emptyExperience = { role: "", company: "", location: "", start: "", end: "", details: "", link: "", links: [] };
+const emptyEducation = { degree: "", school: "", location: "", start: "", end: "", details: "", level: "", gpa: "", gpaScale: "", marks: "", totalMarks: "", grade: "" };
+const emptyProject = { name: "", role: "", link: "", links: [], details: "" };
+const emptyCertificate = { name: "", issuer: "", date: "", link: "", links: [] };
 
 const TEMPLATE_PREVIEW = starterResume("template-preview");
 
@@ -647,9 +661,21 @@ function ResumePreview({ resume, compact }) {
   const photoPosition = design.photoPosition || (sidebarTemplates ? "sidebar" : "header");
   const photoClass = "rb-resume-photo rb-photo-" + (design.photoShape || "circle");
   const avatarText = String(profile.fullName || "Your Name").split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
-  const contactItems = [profile.email, profile.phone, profile.location, profile.website, profile.linkedin, profile.github ? "GitHub: " + profile.github : ""].filter(Boolean);
-  const headerContactItems = template === "professional" ? [profile.email, profile.phone].filter(Boolean) : contactItems;
-  const professionalAsideItems = [profile.location, profile.website, profile.linkedin, profile.github ? "GitHub: " + profile.github : ""].filter(Boolean);
+  // Profile links render as labelled chips (the label is clickable, the raw
+  // URL stays in the title attribute) instead of long raw URLs.
+  const profileLinkNodes = [
+    { url: profile.website, fallback: "Personal Website" },
+    { url: profile.linkedin, fallback: "LinkedIn Profile" },
+    { url: profile.github, fallback: "GitHub Profile" },
+  ].filter((entry) => String(entry.url || "").trim())
+    .map((entry, index) => <LinkChip key={"plink-" + index} entry={entry} fallback={entry.fallback} />);
+  const contactNodes = [profile.email, profile.phone, profile.location].filter(Boolean)
+    .map((text, index) => <span key={"contact-" + index}>{text}</span>).concat(profileLinkNodes);
+  const headerContactNodes = template === "professional"
+    ? [profile.email, profile.phone].filter(Boolean).map((text, index) => <span key={"hc-" + index}>{text}</span>)
+    : contactNodes;
+  const professionalAsideNodes = [profile.location].filter(Boolean)
+    .map((text, index) => <span key={"pa-" + index}>{text}</span>).concat(profileLinkNodes);
 
   const sectionNodes = {
     profile: profile.summary ? (
@@ -666,6 +692,9 @@ function ResumePreview({ resume, compact }) {
               <span>{[item.start, item.end].filter(Boolean).join(" – ")}</span>
             </div>
             <div className="rb-resume-subline">{[item.company, item.location].filter(Boolean).join(" · ")}</div>
+            {itemLinks(item).length ? (
+              <div className="rb-resume-links">{itemLinks(item).map((entry, linkIndex) => <LinkChip key={"xlink-" + linkIndex} entry={entry} fallback="Company Website" />)}</div>
+            ) : null}
             {item.details ? <p>{item.details}</p> : null}
           </div>
         ))}
@@ -680,6 +709,7 @@ function ResumePreview({ resume, compact }) {
               <span>{[item.start, item.end].filter(Boolean).join(" – ")}</span>
             </div>
             <div className="rb-resume-subline">{[item.school, item.location].filter(Boolean).join(" · ")}</div>
+            {educationMeta(item).length ? <div className="rb-resume-subline">{educationMeta(item).join(" · ")}</div> : null}
             {item.details ? <p>{item.details}</p> : null}
           </div>
         ))}
@@ -690,7 +720,9 @@ function ResumePreview({ resume, compact }) {
         {resume.projects.filter((item) => item.name || item.details).map((item, index) => (
           <div className="rb-resume-entry" key={"project-" + index}>
             <div className="rb-resume-entry-top"><strong>{item.name}</strong><span>{item.role}</span></div>
-            {item.link ? <div className="rb-resume-subline">{item.link}</div> : null}
+            {itemLinks(item).length ? (
+              <div className="rb-resume-links">{itemLinks(item).map((entry, linkIndex) => <LinkChip key={"plink-" + linkIndex} entry={entry} fallback="Live Project" />)}</div>
+            ) : null}
             {item.details ? <p>{item.details}</p> : null}
           </div>
         ))}
@@ -709,6 +741,9 @@ function ResumePreview({ resume, compact }) {
           <div className="rb-resume-entry" key={"cert-" + index}>
             <div className="rb-resume-entry-top"><strong>{item.name}</strong><span>{item.date}</span></div>
             <div className="rb-resume-subline">{item.issuer}</div>
+            {itemLinks(item).length ? (
+              <div className="rb-resume-links">{itemLinks(item).map((entry, linkIndex) => <LinkChip key={"clink-" + linkIndex} entry={entry} fallback="Certification Link" />)}</div>
+            ) : null}
           </div>
         ))}
       </ResumeSection>
@@ -744,7 +779,7 @@ function ResumePreview({ resume, compact }) {
       <div className="rb-resume-heading-copy">
         <h1>{profile.fullName || "Your Name"}</h1>
         {profile.headline ? <p className="rb-resume-headline">{profile.headline}</p> : null}
-        {!sidebarTemplates ? <div className="rb-resume-contact">{headerContactItems.join("  •  ")}</div> : null}
+        {!sidebarTemplates ? <div className="rb-resume-contact">{headerContactNodes.map((node, index) => <span key={"hcn-" + index}>{index ? "  •  " : ""}{node}</span>)}</div> : null}
       </div>
       {template === "professional" && showPhoto && photoPosition !== "header"
         ? <img className={photoClass} src={profile.photo} alt="" />
@@ -759,9 +794,9 @@ function ResumePreview({ resume, compact }) {
         <h2>{profile.fullName || "Your Name"}</h2>
         {profile.headline ? <p className="rb-sidebar-role">{profile.headline}</p> : null}
       </> : null}
-      {contactItems.length ? (
+      {contactNodes.length ? (
         <div className="rb-sidebar-contact">
-          {contactItems.map((item, index) => <span key={index}>{item}</span>)}
+          {contactNodes.map((node, index) => <span key={"sc-" + index}>{node}</span>)}
         </div>
       ) : null}
       {resume.languages?.filter(Boolean).length ? (
@@ -783,8 +818,14 @@ function ResumePreview({ resume, compact }) {
     "--resume-section-gap": design.spacing === "compact" ? "13px" : design.spacing === "spacious" ? "27px" : "20px",
     "--resume-sidebar-width": (Number(design.sidebarWidth) || 34) + "%",
   };
-  const professionalMainSections = ["profile", "experience", "education", "projects", "certificates"].map((id) => sectionNodes[id]).filter(Boolean);
-  const professionalAsideSections = ["skills", "languages", "interests"].map((id) => sectionNodes[id]).filter(Boolean);
+  // The professional layout keeps its two-column design but each column must
+  // still follow the user's sectionOrder — reordering has to show everywhere.
+  const professionalMainIds = new Set(["profile", "experience", "education", "projects", "certificates", "achievements"]);
+  const professionalAsideIds = new Set(["skills", "languages", "interests"]);
+  const professionalMainSections = [...new Set([...requestedOrder, ...defaultOrder])]
+    .filter((id) => professionalMainIds.has(id)).map((id) => sectionNodes[id]).filter(Boolean);
+  const professionalAsideSections = [...new Set([...requestedOrder, ...defaultOrder])]
+    .filter((id) => professionalAsideIds.has(id)).map((id) => sectionNodes[id]).filter(Boolean);
 
   return (
     <article
@@ -802,7 +843,7 @@ function ResumePreview({ resume, compact }) {
         <div className="rb-professional-body">
           <div className="rb-professional-main">{professionalMainSections}</div>
           <aside className="rb-professional-aside">
-            <section><h3>Personal details</h3>{professionalAsideItems.map((item, index) => <span key={index}>{item}</span>)}</section>
+            <section><h3>Personal details</h3>{professionalAsideNodes.map((node, index) => <span key={"pan-" + index}>{node}</span>)}</section>
             {professionalAsideSections}
           </aside>
         </div>
@@ -823,6 +864,99 @@ function Field({ label, value, onChange, placeholder, multiline, type }) {
         : <input className={inputCls} type={type || "text"} value={value || ""} onChange={(event) => onChange(event.target.value)} placeholder={placeholder || label} />}
     </label>
   );
+}
+
+// Comma-separated list input (skills, languages). A raw `value.split(",")`
+// pipeline eats a trailing comma the moment it is typed — the controlled value
+// rewrites without it and the next word merges ("English,Urdu" → "EnglishUrdu").
+// `draft` keeps exactly what the user typed; the stored array only ever holds
+// cleaned items, and it updates only when the typed items actually change.
+function CommaListField({ label, value, onChange, placeholder, multiline }) {
+  const [draft, setDraft] = useState(null);
+  const text = draft ?? cleanCommaList(value).join(", ");
+  const handle = (typed) => {
+    setDraft(typed);
+    const items = parseCommaList(typed);
+    if (!sameCommaItems(items, value)) onChange(cleanCommaList(items));
+  };
+  return (
+    <label className={"block" + (multiline ? " sm:col-span-2" : "")}>
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">{label}</span>
+      {multiline
+        ? <textarea className={inputCls} value={text} onChange={(event) => handle(event.target.value)} onBlur={() => setDraft(null)} placeholder={placeholder || label} rows={4} />
+        : <input className={inputCls} type="text" value={text} onChange={(event) => handle(event.target.value)} onBlur={() => setDraft(null)} placeholder={placeholder || label} />}
+    </label>
+  );
+}
+
+// Editable link rows for a resume item — one URL + label per row, removable,
+// with an auto-suggested label shown when the user hasn't typed one. Stored as
+// item.links[]; the legacy item.link string stays a " | "-joined mirror.
+// `draft` keeps rows visible while a URL is being edited (a cleared URL must
+// not make the row disappear mid-typing); storage only holds rows with a URL.
+function LinksField({ item, onChange, fallback }) {
+  const [draft, setDraft] = useState(null);
+  const stored = draft ?? itemLinks(item);
+  // An item with no links still shows one empty row — the first link should
+  // never need an "Add link" click to appear.
+  const rows = stored.length ? stored : [{ url: "", label: "" }];
+  const commit = (next) => {
+    setDraft(next);
+    onChange(applyLinks(item, next));
+  };
+  const setRow = (index, key, val) => commit(rows.map((row, i) => i === index ? { ...row, [key]: val } : row));
+  return (
+    <div className="sm:col-span-2">
+      <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">Links</span>
+      <div className="space-y-2">
+        {rows.map((row, index) => {
+          const check = row.url ? normalizeResumeUrl(row.url) : null;
+          return (
+            <div key={index} className="flex flex-col gap-1.5 sm:flex-row sm:items-start">
+              <div className="min-w-0 flex-1">
+                <input
+                  className={inputCls + (check && !check.ok ? " border-[#c45c3a]/60" : "")}
+                  value={row.url}
+                  onChange={(event) => setRow(index, "url", event.target.value)}
+                  onBlur={() => setDraft(null)}
+                  placeholder="https://…"
+                  inputMode="url"
+                />
+                {check && !check.ok ? <span className="mt-1 block text-[11px] text-[#a14b30]">This does not look like a valid URL — it will show as plain text in the preview.</span> : null}
+              </div>
+              <input
+                className={inputCls + " sm:w-44"}
+                value={row.label}
+                onChange={(event) => setRow(index, "label", event.target.value)}
+                onBlur={() => setDraft(null)}
+                placeholder={row.url ? autoLinkLabel(row.url, fallback) : "Link label"}
+              />
+              <button type="button" onClick={() => commit(rows.filter((_, i) => i !== index))} aria-label="Remove link" className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-black/10 text-sm text-[#a14b30] hover:bg-[#f3efe8]">×</button>
+            </div>
+          );
+        })}
+      </div>
+      <button type="button" onClick={() => commit([...rows, { url: "", label: "" }])} className="mt-2 rounded-lg border border-dashed border-black/15 px-3 py-1.5 text-xs font-semibold text-[#6d655d] hover:border-[#c45c3a]/40 hover:text-[#a14b30]">+ Add link</button>
+      <p className="mt-1.5 text-[11px] text-muted">Leave the label blank to use the suggested one. Labels keep the original URL — clicking them opens it in a new tab.</p>
+    </div>
+  );
+}
+
+// A labelled link chip used in document previews. Invalid URLs render as plain
+// text instead of a dead anchor.
+function LinkChip({ entry, fallback }) {
+  const check = normalizeResumeUrl(entry?.url);
+  const text = linkLabel(entry, fallback);
+  if (!check.ok) return <span>{text}</span>;
+  return <a className="rb-link-chip" href={check.url} target="_blank" rel="noopener noreferrer" title={check.url}>{text}</a>;
+}
+
+// Word-level diff segments for the optimization review — changed tokens get a
+// colored mark so a single swapped verb stays visible inside a long sentence.
+function DiffSegments({ segments, markClass }) {
+  return segments.map((segment, index) => segment.changed
+    ? <mark key={index} className={markClass}>{segment.text}</mark>
+    : <span key={index}>{segment.text}</span>);
 }
 
 function FormSection({ num, title, hint, open, children, headerBefore, headerAfter, className, ...rest }) {
@@ -1087,17 +1221,37 @@ export default function ResumeBuilder() {
     return () => document.body.classList.remove("rb-full-resume-editor");
   }, [view]);
 
+  // Debounced autosave with an honest status. `savedSnapshot` holds what is
+  // known to be in storage — the hydration echo and no-change effect runs are
+  // skipped so "Saved" only shows after a real write completes.
+  const savedSnapshot = useRef({ resumes: null, activeId: null });
+  const resumesRef = useRef(resumes);
+  const activeIdRef = useRef(activeId);
+  const saveTimer = useRef(null);
+  const [saveState, setSaveState] = useState("idle"); // idle | saving | saved | failed
+  useEffect(() => {
+    resumesRef.current = resumes;
+    activeIdRef.current = activeId;
+  }, [resumes, activeId]);
+
   useEffect(() => {
     // Restore saved resumes and honour deep links such as ?view=editor after
     // mount, so the server-rendered page stays identical for every visitor.
     const id = window.setTimeout(() => {
       try {
         const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null");
-        if (Array.isArray(stored) && stored.length) {
-          const clean = stored.map(safeResume).filter(Boolean);
+        // v2 shape { resumes, activeId } — the plain-array v1 payload still reads.
+        const list = Array.isArray(stored) ? stored : stored?.resumes;
+        if (Array.isArray(list) && list.length) {
+          const clean = list.map(safeResume).filter(Boolean);
           if (clean.length) {
             setResumes(clean);
-            setActiveId(clean[0].id);
+            // Reopen the resume that was being edited, not blindly the first —
+            // with multiple resumes this is what made edits look "unsaved".
+            const storedActive = !Array.isArray(stored) && typeof stored?.activeId === "string" ? stored.activeId : "";
+            const restoredActive = clean.some((resume) => resume.id === storedActive) ? storedActive : clean[0].id;
+            setActiveId(restoredActive);
+            savedSnapshot.current = { resumes: clean, activeId: restoredActive };
           }
         }
       } catch { /* keep the starter resume if saved data is unavailable */ }
@@ -1111,10 +1265,42 @@ export default function ResumeBuilder() {
   }, []);
 
   useEffect(() => {
-    if (!mounted) return;
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(resumes)); }
-    catch { window.setTimeout(() => setToast("Browser storage is full. Remove a large photo or export a backup."), 0); }
-  }, [resumes, mounted]);
+    if (!mounted) return undefined;
+    const snap = savedSnapshot.current;
+    if (resumes === snap.resumes && activeId === snap.activeId) return undefined;
+    setSaveState("saving");
+    window.clearTimeout(saveTimer.current);
+    saveTimer.current = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ resumes: resumesRef.current, activeId: activeIdRef.current }));
+        savedSnapshot.current = { resumes: resumesRef.current, activeId: activeIdRef.current };
+        setSaveState("saved");
+      } catch {
+        setSaveState("failed");
+        setToast("Could not save to browser storage — remove a large photo or export a backup.");
+      }
+    }, 500);
+    return () => window.clearTimeout(saveTimer.current);
+  }, [resumes, activeId, mounted]);
+
+  // Flush a pending autosave when the page is closed mid-debounce.
+  useEffect(() => {
+    if (!mounted) return undefined;
+    const flush = () => {
+      const snap = savedSnapshot.current;
+      if (resumesRef.current === snap.resumes && activeIdRef.current === snap.activeId) return;
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ resumes: resumesRef.current, activeId: activeIdRef.current }));
+      } catch { /* nothing more to do on unload */ }
+    };
+    window.addEventListener("beforeunload", flush);
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("beforeunload", flush);
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, [mounted]);
 
   useEffect(() => {
     if (!toast) return undefined;
@@ -1123,7 +1309,14 @@ export default function ResumeBuilder() {
   }, [toast]);
 
   const updateCurrent = useCallback((updater) => {
-    setResumes((all) => all.map((resume) => resume.id === activeId ? updater(resume) : resume));
+    // Resolve the target the same way `current` is rendered — by activeId with
+    // a fallback to the first resume — so an id mismatch can never make edits
+    // silently no-op.
+    setResumes((all) => {
+      const target = all.find((resume) => resume.id === activeId) || all[0];
+      if (!target) return all;
+      return all.map((resume) => resume.id === target.id ? updater(resume) : resume);
+    });
   }, [activeId]);
 
   const updateProfile = (key, value) => updateCurrent((resume) => ({ ...resume, profile: { ...resume.profile, [key]: value } }));
@@ -1220,9 +1413,8 @@ export default function ResumeBuilder() {
         ...(resume.design || {}),
         photoPosition: sideTemplate ? "sidebar" : "header",
       },
-      sectionOrder: template.id === "vertical"
-        ? ["education", "experience", "projects", "profile", "skills", "certificates", "interests", "languages"]
-        : resume.sectionOrder,
+      // Keep the user's sectionOrder — a template switch must not silently
+      // undo a custom reorder.
     }));
     setToast(template.name + " applied to your live resume.");
   };
@@ -1230,6 +1422,10 @@ export default function ResumeBuilder() {
   const updateListItem = (section, index, key, value) => updateCurrent((resume) => ({
     ...resume,
     [section]: resume[section].map((item, itemIndex) => itemIndex === index ? { ...item, [key]: value } : item),
+  }));
+  const updateItem = (section, index, nextItem) => updateCurrent((resume) => ({
+    ...resume,
+    [section]: resume[section].map((item, itemIndex) => itemIndex === index ? nextItem : item),
   }));
   const updateSimpleItem = (section, index, value) => updateCurrent((resume) => ({
     ...resume,
@@ -1861,6 +2057,13 @@ export default function ResumeBuilder() {
                           value={current.title || ""}
                           onChange={(event) => updateCurrent((resume) => ({ ...resume, title: event.target.value }))}
                         />
+                        <span
+                          role="status"
+                          aria-live="polite"
+                          className={"hidden shrink-0 items-center gap-1 text-[11px] font-semibold sm:inline-flex " + (saveState === "failed" ? "text-red-600" : saveState === "saving" ? "text-ink/50" : "text-emerald-700")}
+                        >
+                          {saveState === "saving" ? "Saving…" : saveState === "failed" ? "Save failed — will retry on next edit" : saveState === "saved" ? "Saved" : ""}
+                        </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
                         <button type="button" className={btnSmall} onClick={openImport}><Icon name="download" className="h-3.5 w-3.5" /> Import</button>
@@ -2002,6 +2205,7 @@ export default function ResumeBuilder() {
                                     <Field label="End date" value={item.end} onChange={(value) => updateListItem("experience", index, "end", value)} />
                                   </div>
                                   <Field label="Achievements and responsibilities" value={item.details} onChange={(value) => updateListItem("experience", index, "details", value)} multiline />
+                                  <LinksField item={item} onChange={(nextItem) => updateItem("experience", index, nextItem)} fallback="Company Website" />
                                 </div>
                               </div>
                             ))}
@@ -2029,6 +2233,30 @@ export default function ResumeBuilder() {
                                     <Field label="Start" value={item.start} onChange={(value) => updateListItem("education", index, "start", value)} />
                                     <Field label="End" value={item.end} onChange={(value) => updateListItem("education", index, "end", value)} />
                                   </div>
+                                  <label className="block">
+                                    <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">Level</span>
+                                    <select className={inputCls} value={item.level || ""} onChange={(event) => updateListItem("education", index, "level", event.target.value)}>
+                                      <option value="">Auto — detect from degree</option>
+                                      <option value="university">University degree (BS, MS, PhD…)</option>
+                                      <option value="school">School / college (matric, intermediate…)</option>
+                                    </select>
+                                  </label>
+                                  {educationLevel(item) === "university" ? (
+                                    <div className="grid grid-cols-2 gap-3">
+                                      <Field label="GPA / CGPA" value={item.gpa} onChange={(value) => updateListItem("education", index, "gpa", value)} placeholder="3.45" />
+                                      <Field label="Grading scale" value={item.gpaScale} onChange={(value) => updateListItem("education", index, "gpaScale", value)} placeholder="4.0" />
+                                    </div>
+                                  ) : (
+                                    <div className="sm:col-span-2 grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                      <Field label="Marks obtained" value={item.marks} onChange={(value) => updateListItem("education", index, "marks", value)} placeholder="980" />
+                                      <Field label="Total marks" value={item.totalMarks} onChange={(value) => updateListItem("education", index, "totalMarks", value)} placeholder="1100" />
+                                      <label className="block">
+                                        <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">Percentage</span>
+                                        <span className={inputCls + " flex items-center bg-[#f3efe8] text-[#6d655d]"}>{formatPercentage(item.marks, item.totalMarks) || "—"}</span>
+                                      </label>
+                                      <Field label="Grade" value={item.grade} onChange={(value) => updateListItem("education", index, "grade", value)} placeholder="A+" />
+                                    </div>
+                                  )}
                                   <Field label="Additional details" value={item.details} onChange={(value) => updateListItem("education", index, "details", value)} multiline />
                                 </div>
                               </div>
@@ -2052,7 +2280,7 @@ export default function ResumeBuilder() {
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                                   <Field label="Project name" value={item.name} onChange={(value) => updateListItem("projects", index, "name", value)} />
                                   <Field label="Your role" value={item.role} onChange={(value) => updateListItem("projects", index, "role", value)} />
-                                  <Field label="Project link" value={item.link} onChange={(value) => updateListItem("projects", index, "link", value)} />
+                                  <LinksField item={item} onChange={(nextItem) => updateItem("projects", index, nextItem)} fallback="Live Project" />
                                   <Field label="What you built / achieved" value={item.details} onChange={(value) => updateListItem("projects", index, "details", value)} multiline />
                                 </div>
                               </div>
@@ -2064,8 +2292,8 @@ export default function ResumeBuilder() {
                             skillsLang: (
                               <FormSection {...shell} title="Skills and languages" hint="Tools, strengths and spoken languages">
                           <div className="grid gap-3.5">
-                            <Field label="Skills (separate with commas)" value={current.skills.join(", ")} onChange={(value) => updateCurrent((resume) => ({ ...resume, skills: value.split(",").map((item) => item.trim()).filter(Boolean) }))} multiline placeholder="React, JavaScript, communication..." />
-                            <Field label="Languages (separate with commas)" value={current.languages.join(", ")} onChange={(value) => updateCurrent((resume) => ({ ...resume, languages: value.split(",").map((item) => item.trim()).filter(Boolean) }))} />
+                            <CommaListField label="Skills (separate with commas)" value={current.skills} onChange={(items) => updateCurrent((resume) => ({ ...resume, skills: items }))} multiline placeholder="React, JavaScript, communication..." />
+                            <CommaListField label="Languages (separate with commas)" value={current.languages} onChange={(items) => updateCurrent((resume) => ({ ...resume, languages: items }))} placeholder="English, Urdu, Punjabi..." />
                           </div>
                               </FormSection>
                             ),
@@ -2085,7 +2313,7 @@ export default function ResumeBuilder() {
                                   <Field label="Certificate" value={item.name} onChange={(value) => updateListItem("certificates", index, "name", value)} />
                                   <Field label="Issuer" value={item.issuer} onChange={(value) => updateListItem("certificates", index, "issuer", value)} />
                                   <Field label="Date" value={item.date} onChange={(value) => updateListItem("certificates", index, "date", value)} />
-                                  <Field label="Credential link" value={item.link} onChange={(value) => updateListItem("certificates", index, "link", value)} />
+                                  <LinksField item={item} onChange={(nextItem) => updateItem("certificates", index, nextItem)} fallback="Certification Link" />
                                 </div>
                               </div>
                             ))}
@@ -2339,7 +2567,13 @@ export default function ResumeBuilder() {
                                 </div>
                                 <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
                                   {optimizePlan.changes.map((ch) => {
+                                    const original = ch.original ?? ch.before ?? "";
+                                    const suggested = ch.suggested ?? ch.after ?? "";
+                                    // A suggestion must change something — never show unchanged
+                                    // content as if it were an improvement.
+                                    if (!suggested || suggested === original) return null;
                                     const checked = !optimizeSelected || optimizeSelected.has(ch.id);
+                                    const diff = wordDiff(original, suggested);
                                     return (
                                       <label key={ch.id} className={"block cursor-pointer rounded-xl border p-3.5 transition " + (checked ? "border-[#c45c3a]/40 bg-[#fdf9f6]" : "border-black/10 bg-white opacity-60")}>
                                         <span className="flex items-start gap-2.5">
@@ -2349,19 +2583,21 @@ export default function ResumeBuilder() {
                                               <span className="text-xs font-bold text-ink">{ch.label}</span>
                                               <span className="rounded-full bg-[#f3efe8] px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] text-[#6d655d]">{ch.section}</span>
                                             </span>
-                                            {(ch.original ?? ch.before) ? (
-                                              <span className="mt-1.5 block">
-                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Original</span>
-                                                <span className="mt-0.5 block whitespace-pre-line text-[11px] leading-relaxed text-muted">{ch.original ?? ch.before}</span>
+                                            <span className="mt-2 grid gap-2 sm:grid-cols-2">
+                                              {original ? (
+                                                <span className="block rounded-lg bg-[#f7f3ec] p-2.5">
+                                                  <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Original</span>
+                                                  <span className="mt-0.5 block whitespace-pre-line text-[11px] leading-relaxed text-muted"><DiffSegments segments={diff.before} markClass="rb-diff-del" /></span>
+                                                </span>
+                                              ) : null}
+                                              <span className={"block rounded-lg bg-emerald-50/70 p-2.5" + (original ? "" : " sm:col-span-2")}>
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-700">Suggested</span>
+                                                <span className="mt-0.5 block whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink"><DiffSegments segments={diff.after} markClass="rb-diff-add" /></span>
                                               </span>
-                                            ) : null}
-                                            <span className="mt-1.5 block">
-                                              <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-700">Suggested</span>
-                                              <span className="mt-0.5 block whitespace-pre-line text-[11px] font-medium leading-relaxed text-ink">{ch.suggested ?? ch.after}</span>
                                             </span>
                                             {ch.why?.length ? (
                                               <span className="mt-1.5 block">
-                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Why</span>
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Why this helps</span>
                                                 <span className="mt-0.5 block text-[10px] leading-relaxed text-muted">{ch.why.map((w, i) => <span key={i} className="mr-1.5 inline-block rounded bg-[#f3efe8] px-1.5 py-0.5">{w}</span>)}</span>
                                               </span>
                                             ) : null}
@@ -2372,9 +2608,9 @@ export default function ResumeBuilder() {
                                               </span>
                                             ) : null}
                                             {ch.evidence ? (
-                                              <span className="mt-1.5 block">
-                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-muted">Evidence</span>
-                                                <span className="mt-0.5 block whitespace-pre-line text-[10px] italic leading-relaxed text-muted">{ch.evidence}</span>
+                                              <span className="mt-1.5 block rounded-lg border-l-2 border-emerald-500/60 bg-emerald-50/40 py-1 pl-2.5">
+                                                <span className="text-[9px] font-bold uppercase tracking-[0.1em] text-emerald-700">Evidence — from your resume</span>
+                                                <span className="mt-0.5 block whitespace-pre-line text-[10px] italic leading-relaxed text-ink/70">{ch.evidence}</span>
                                               </span>
                                             ) : null}
                                           </span>

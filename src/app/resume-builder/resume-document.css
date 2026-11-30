@@ -35,6 +35,22 @@
 
 .rb-resume-subline { margin-top:2px; color:var(--resume-accent); font-size:9px; font-weight:600; overflow-wrap:anywhere; }
 
+/* Labelled link chips — a clean clickable label replaces long raw URLs in the
+   document preview. Printed output keeps the label text only. */
+.rb-resume-links { margin-top:3px; display:flex; flex-wrap:wrap; gap:4px; }
+
+.rb-link-chip { display:inline-block; color:var(--resume-accent); font-size:9px; font-weight:600; text-decoration:underline; text-decoration-style:dotted; text-underline-offset:2px; overflow-wrap:anywhere; }
+
+.rb-link-chip::after { content:" ↗"; font-size:8px; text-decoration:none; }
+
+.rb-resume-contact .rb-link-chip, .rb-sidebar-contact .rb-link-chip, .rb-professional-aside .rb-link-chip { color:inherit; }
+
+/* Optimization review word-level diff — removed words strike through red on
+   the original side, added/changed words highlight green on the suggested. */
+.rb-diff-del { background:#fbe4e0; color:#a0341f; text-decoration:line-through; text-decoration-color:#c05a44; border-radius:2px; padding:0 1px; }
+
+.rb-diff-add { background:#d9f0e3; color:#146c3f; border-radius:2px; padding:0 1px; }
+
 .rb-resume-entry p { margin-top:5px; }
 
 .rb-resume-skill-list { line-height:1.9 !important; }
