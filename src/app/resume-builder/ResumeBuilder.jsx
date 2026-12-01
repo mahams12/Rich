@@ -666,7 +666,10 @@ function ResumePreview({ resume, compact }) {
   // Profile links render as labelled chips (the label is clickable, the raw
   // URL stays in the title attribute) instead of long raw URLs.
   const profileLinkNodes = [
-    { url: profile.website, fallback: "Personal Website" },
+    // The portfolio field has a fixed meaning — its chip always reads
+    // "Portfolio Link" instead of host-guessing (a *.vercel.app portfolio
+    // must not render as "Live Demo").
+    { url: profile.website, label: "Portfolio Link", fallback: "Portfolio Link" },
     { url: profile.linkedin, fallback: "LinkedIn Profile" },
     { url: profile.github, fallback: "GitHub Profile" },
   ].filter((entry) => String(entry.url || "").trim())
