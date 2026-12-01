@@ -2,6 +2,7 @@ import type { BlogPost } from "@/types";
 
 // Curated local covers take precedence over stale or invalid stored URLs.
 const fallbackCovers: Record<string, string> = {
+  "software-maintenance-and-support-services-business-guide": "/blog-covers/software-maintenance-and-support-services-business-guide.svg",
   "custom-software-development-pakistan-beyond-spreadsheets": "/blog-covers/custom-software-development-pakistan-beyond-spreadsheets.svg",
   "ai-workflow-automation-services-business-guide": "/blog-covers/ai-workflow-automation-services-business-guide.svg",
   "website-accessibility-checklist-pakistani-businesses": "/blog-covers/website-accessibility-checklist-pakistani-businesses.svg",

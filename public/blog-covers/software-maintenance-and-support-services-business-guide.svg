@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+  <title id="title">Software Maintenance and Support — NovexaHub Journal</title>
+  <desc id="desc">NovexaHub branded editorial cover about keeping business software reliable after launch.</desc>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17110e"/><stop offset="1" stop-color="#302019"/></linearGradient>
+    <linearGradient id="glow" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#c45c3a"/><stop offset="1" stop-color="#f29a65"/></linearGradient>
+    <pattern id="grid" width="56" height="56" patternUnits="userSpaceOnUse"><path d="M56 0H0V56" fill="none" stroke="#fff" stroke-opacity=".05"/></pattern>
+  </defs>
+  <rect width="1600" height="900" fill="url(#bg)"/>
+  <rect width="1600" height="900" fill="url(#grid)"/>
+  <text x="112" y="126" fill="#d4c6ba" font-family="Arial,Helvetica,sans-serif" font-size="27" font-weight="700" letter-spacing="7">NOVEXAHUB JOURNAL</text>
+  <rect x="112" y="150" width="116" height="10" rx="5" fill="#c45c3a"/>
+  <text x="112" y="265" fill="#f29a65" font-family="Arial,Helvetica,sans-serif" font-size="24" font-weight="700" letter-spacing="6">PRODUCT OPERATIONS</text>
+  <text x="112" y="395" fill="#f7efe6" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="800" letter-spacing="-2">SOFTWARE</text>
+  <text x="112" y="495" fill="#f7efe6" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="800" letter-spacing="-2">MAINTENANCE</text>
+  <text x="112" y="595" fill="#f7efe6" font-family="Arial,Helvetica,sans-serif" font-size="82" font-weight="800" letter-spacing="-2">&amp; SUPPORT</text>
+  <text x="116" y="666" fill="#d4c6ba" font-family="Arial,Helvetica,sans-serif" font-size="30">Keep business applications dependable after launch.</text>
+  <g transform="translate(1240 450)">
+    <circle r="260" fill="#c45c3a" opacity=".11"/>
+    <circle r="222" fill="none" stroke="url(#glow)" stroke-width="4" opacity=".9"/>
+    <circle r="166" fill="none" stroke="#f4e9dc" stroke-opacity=".3" stroke-width="3"/>
+    <path d="M-142 45 0-205 142 45Z" fill="url(#glow)" opacity=".88"/>
+    <path d="M-66 25 0-90 66 25Z" fill="#17110e"/>
+    <path d="M-72 125 0 178 72 125" fill="none" stroke="#f7efe6" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+    <circle cx="0" cy="0" r="18" fill="#f7efe6"/>
+    <path d="M-290 0H-240M240 0H290M0-290V-240M0 240V290" stroke="#f29a65" stroke-width="5" stroke-linecap="round" opacity=".8"/>
+  </g>
+  <path d="M112 742H440" stroke="#c45c3a" stroke-width="3"/>
+  <text x="112" y="812" fill="#e9b18f" font-family="Arial,Helvetica,sans-serif" font-size="25" font-weight="700" letter-spacing="6">NOVEXAHUB.LIVE</text>
+  <text x="1488" y="812" text-anchor="end" fill="#d4c6ba" font-family="Arial,Helvetica,sans-serif" font-size="22" letter-spacing="4">JOURNAL / 2026</text>
+</svg>
