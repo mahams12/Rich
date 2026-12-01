@@ -5,23 +5,23 @@
 
 .rb-live-preview { position:sticky; top:15px; min-width:0; overflow:hidden; border:1px solid #e6e2d9; border-radius:8px; background:#efede7; }
 
-.rb-resume-sheet { width:794px; min-height:1122px; margin:0 auto; padding:58px 59px; background:#fff; color:#232724; box-shadow:0 7px 26px rgba(30,34,30,.12); font-family:Arial,Helvetica,sans-serif; font-size:11px; line-height:1.45; }
+.rb-resume-sheet { width:794px; min-height:1122px; margin:0 auto; padding:58px 59px; background:#fff; color:#232724; box-shadow:0 7px 26px rgba(30,34,30,.12); font-family:Arial,Helvetica,sans-serif; font-size:calc(11px * var(--resume-font-scale,1)); line-height:1.45; }
 
 .rb-resume-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:18px; padding-bottom:19px; border-bottom:3px solid var(--resume-accent); }
 
-.rb-resume-heading h1 { margin:0; color:var(--resume-accent); font-size:29px; line-height:1.15; font-weight:800; letter-spacing:-.04em; text-transform:uppercase; }
+.rb-resume-heading h1 { margin:0; color:var(--resume-accent); font-size:calc(29px * var(--resume-font-scale,1)); line-height:1.15; font-weight:800; letter-spacing:-.04em; text-transform:uppercase; }
 
-.rb-resume-headline { margin:5px 0 0; color:#606b64; font-size:12px; font-weight:700; }
+.rb-resume-headline { margin:5px 0 0; color:#606b64; font-size:calc(12px * var(--resume-font-scale,1)); font-weight:700; }
 
-.rb-resume-contact { margin-top:10px; color:#5f655f; font-size:9px; line-height:1.8; overflow-wrap:anywhere; }
+.rb-resume-contact { margin-top:10px; color:#5f655f; font-size:calc(9px * var(--resume-font-scale,1)); line-height:1.8; overflow-wrap:anywhere; }
 
 .rb-resume-photo { width:66px; height:66px; flex:none; object-fit:cover; border-radius:4px; }
 
 .rb-resume-section { margin-top:21px; break-inside:avoid; }
 
-.rb-resume-section h3 { margin:0 0 9px; padding-bottom:5px; border-bottom:1px solid #e6e8e3; color:var(--resume-accent); font-size:12px; font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
+.rb-resume-section h3 { margin:0 0 9px; padding-bottom:5px; border-bottom:1px solid #e6e8e3; color:var(--resume-accent); font-size:calc(12px * var(--resume-font-scale,1)); font-weight:800; letter-spacing:.05em; text-transform:uppercase; }
 
-.rb-resume-section p { margin:0; color:#383e39; font-size:10px; line-height:1.62; white-space:pre-line; overflow-wrap:anywhere; }
+.rb-resume-section p { margin:0; color:#383e39; font-size:calc(10px * var(--resume-font-scale,1)); line-height:1.62; white-space:pre-line; overflow-wrap:anywhere; }
 
 .rb-resume-entry { margin-top:11px; break-inside:avoid; }
 
@@ -29,19 +29,19 @@
 
 .rb-resume-entry-top { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
 
-.rb-resume-entry-top strong { color:#292f2b; font-size:10px; }
+.rb-resume-entry-top strong { color:#292f2b; font-size:calc(10px * var(--resume-font-scale,1)); }
 
-.rb-resume-entry-top span { flex:none; color:#69716a; font-size:9px; text-align:right; }
+.rb-resume-entry-top span { flex:none; color:#69716a; font-size:calc(9px * var(--resume-font-scale,1)); text-align:right; }
 
-.rb-resume-subline { margin-top:2px; color:var(--resume-accent); font-size:9px; font-weight:600; overflow-wrap:anywhere; }
+.rb-resume-subline { margin-top:2px; color:var(--resume-accent); font-size:calc(9px * var(--resume-font-scale,1)); font-weight:600; overflow-wrap:anywhere; }
 
 /* Labelled link chips — a clean clickable label replaces long raw URLs in the
    document preview. Printed output keeps the label text only. */
 .rb-resume-links { margin-top:3px; display:flex; flex-wrap:wrap; gap:4px; }
 
-.rb-link-chip { display:inline-block; color:var(--resume-accent); font-size:9px; font-weight:600; text-decoration:underline; text-decoration-style:dotted; text-underline-offset:2px; overflow-wrap:anywhere; }
+.rb-link-chip { display:inline-block; color:var(--resume-accent); font-size:calc(9px * var(--resume-font-scale,1)); font-weight:600; text-decoration:underline; text-decoration-style:dotted; text-underline-offset:2px; overflow-wrap:anywhere; }
 
-.rb-link-chip::after { content:" ↗"; font-size:8px; text-decoration:none; }
+.rb-link-chip::after { content:" ↗"; font-size:calc(8px * var(--resume-font-scale,1)); text-decoration:none; }
 
 .rb-resume-contact .rb-link-chip, .rb-sidebar-contact .rb-link-chip, .rb-professional-aside .rb-link-chip { color:inherit; }
 
@@ -67,27 +67,27 @@
 
 .rb-template-minimal .rb-resume-heading { border-bottom:1px solid #e8e8e8; }
 
-.rb-template-minimal .rb-resume-heading h1 { color:#202521; font-size:32px; font-weight:650; }
+.rb-template-minimal .rb-resume-heading h1 { color:#202521; font-size:calc(32px * var(--resume-font-scale,1)); font-weight:650; }
 
-.rb-template-minimal .rb-resume-section h3 { border:0; color:#242925; font-size:10px; letter-spacing:.16em; }
+.rb-template-minimal .rb-resume-section h3 { border:0; color:#242925; font-size:calc(10px * var(--resume-font-scale,1)); letter-spacing:.16em; }
 
 .rb-template-executive { display:grid; grid-template-columns:190px 1fr; gap:28px; padding:0; }
 
 .rb-template-executive .rb-resume-sidebar { padding:52px 22px; background:#263f38; color:#fff; }
 
-.rb-template-executive .rb-resume-sidebar h2 { margin:18px 0 4px; font-size:19px; line-height:1.2; overflow-wrap:anywhere; }
+.rb-template-executive .rb-resume-sidebar h2 { margin:18px 0 4px; font-size:calc(19px * var(--resume-font-scale,1)); line-height:1.2; overflow-wrap:anywhere; }
 
 .rb-template-executive .rb-sidebar-photo { width:88px; height:88px; border:3px solid rgba(255,255,255,.3); border-radius:50%; }
 
-.rb-template-executive .rb-sidebar-role { color:#d3b9a8; font-size:10px; }
+.rb-template-executive .rb-sidebar-role { color:#d3b9a8; font-size:calc(10px * var(--resume-font-scale,1)); }
 
-.rb-template-executive .rb-sidebar-contact { display:grid; gap:8px; margin-top:22px; color:#e2e8e3; font-size:8px; overflow-wrap:anywhere; }
+.rb-template-executive .rb-sidebar-contact { display:grid; gap:8px; margin-top:22px; color:#e2e8e3; font-size:calc(8px * var(--resume-font-scale,1)); overflow-wrap:anywhere; }
 
 .rb-template-executive .rb-sidebar-block { margin-top:24px; }
 
-.rb-template-executive .rb-sidebar-block h3 { color:#e5a17f; font-size:9px; text-transform:uppercase; letter-spacing:.12em; }
+.rb-template-executive .rb-sidebar-block h3 { color:#e5a17f; font-size:calc(9px * var(--resume-font-scale,1)); text-transform:uppercase; letter-spacing:.12em; }
 
-.rb-template-executive .rb-sidebar-block p { color:#e4eae5; font-size:9px; line-height:1.7; }
+.rb-template-executive .rb-sidebar-block p { color:#e4eae5; font-size:calc(9px * var(--resume-font-scale,1)); line-height:1.7; }
 
 .rb-template-executive .rb-resume-main { padding:52px 28px 52px 0; }
 
@@ -107,13 +107,13 @@
 
 .rb-template-tech .rb-resume-section:nth-of-type(4) { background:#f4f7fb; padding:10px; }
 
-.rb-template-compact { padding:43px 49px; font-size:10px; }
+.rb-template-compact { padding:43px 49px; font-size:calc(10px * var(--resume-font-scale,1)); }
 
-.rb-template-compact .rb-resume-heading h1 { font-size:25px; }
+.rb-template-compact .rb-resume-heading h1 { font-size:calc(25px * var(--resume-font-scale,1)); }
 
 .rb-template-compact .rb-resume-section { margin-top:14px; }
 
-.rb-template-compact .rb-resume-section h3 { margin-bottom:6px; font-size:10px; }
+.rb-template-compact .rb-resume-section h3 { margin-bottom:6px; font-size:calc(10px * var(--resume-font-scale,1)); }
 
 .rb-template-compact .rb-resume-entry { margin-top:7px; }
 
@@ -121,19 +121,19 @@
 
 @media (max-width:800px) {.rb-live-preview { position:static; }}
 
-@media (max-width:560px) {.rb-resume-sheet { width:100%; min-height:0; padding:25px 23px; font-size:9px; }
-.rb-resume-heading h1 { font-size:20px; }
-.rb-resume-contact { font-size:7px; }
+@media (max-width:560px) {.rb-resume-sheet { width:100%; min-height:0; padding:25px 23px; font-size:calc(9px * var(--resume-font-scale,1)); }
+.rb-resume-heading h1 { font-size:calc(20px * var(--resume-font-scale,1)); }
+.rb-resume-contact { font-size:calc(7px * var(--resume-font-scale,1)); }
 .rb-resume-photo { width:48px; height:48px; }
 .rb-resume-section { margin-top:14px; }
-.rb-resume-section h3 { font-size:9px; }
-.rb-resume-section p { font-size:8px; }
-.rb-resume-entry-top strong { font-size:8px; }
-.rb-resume-entry-top span, .rb-resume-subline { font-size:7px; }
+.rb-resume-section h3 { font-size:calc(9px * var(--resume-font-scale,1)); }
+.rb-resume-section p { font-size:calc(8px * var(--resume-font-scale,1)); }
+.rb-resume-entry-top strong { font-size:calc(8px * var(--resume-font-scale,1)); }
+.rb-resume-entry-top span, .rb-resume-subline { font-size:calc(7px * var(--resume-font-scale,1)); }
 .rb-template-executive { grid-template-columns:125px 1fr; gap:13px; }
 .rb-template-executive .rb-resume-sidebar { padding:25px 12px; }
-.rb-template-executive .rb-resume-sidebar h2 { font-size:14px; }
-.rb-template-executive .rb-sidebar-contact, .rb-template-executive .rb-sidebar-block p { font-size:7px; }
+.rb-template-executive .rb-resume-sidebar h2 { font-size:calc(14px * var(--resume-font-scale,1)); }
+.rb-template-executive .rb-sidebar-contact, .rb-template-executive .rb-sidebar-block p { font-size:calc(7px * var(--resume-font-scale,1)); }
 .rb-template-executive .rb-resume-main { padding:25px 15px 25px 0; }}
 
 @media print {.rb-template-executive { padding:0 !important; grid-template-columns:54mm 1fr !important; gap:7mm !important; }
@@ -184,19 +184,19 @@
 
 .rb-template-atelier .rb-resume-heading { padding-bottom:23px; border:0; }
 
-.rb-template-atelier .rb-resume-heading h1 { color:#242824; font-family:Georgia,"Times New Roman",serif; font-size:35px; font-weight:500; letter-spacing:-.045em; text-transform:none; }
+.rb-template-atelier .rb-resume-heading h1 { color:#242824; font-family:Georgia,"Times New Roman",serif; font-size:calc(35px * var(--resume-font-scale,1)); font-weight:500; letter-spacing:-.045em; text-transform:none; }
 
-.rb-template-atelier .rb-resume-headline { color:#a84f36; font-size:10px; font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
+.rb-template-atelier .rb-resume-headline { color:#a84f36; font-size:calc(10px * var(--resume-font-scale,1)); font-weight:800; letter-spacing:.14em; text-transform:uppercase; }
 
-.rb-template-atelier .rb-resume-contact { color:#71756e; font-size:8px; }
+.rb-template-atelier .rb-resume-contact { color:#71756e; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-atelier .rb-resume-section { margin-top:23px; }
 
-.rb-template-atelier .rb-resume-section h3 { border:0; color:#a84f36; font-size:9px; letter-spacing:.19em; }
+.rb-template-atelier .rb-resume-section h3 { border:0; color:#a84f36; font-size:calc(9px * var(--resume-font-scale,1)); letter-spacing:.19em; }
 
 .rb-template-atelier .rb-resume-entry { margin-top:13px; }
 
-.rb-template-atelier .rb-resume-entry-top strong { font-size:11px; }
+.rb-template-atelier .rb-resume-entry-top strong { font-size:calc(11px * var(--resume-font-scale,1)); }
 
 .rb-template-atelier .rb-resume-subline { color:#70766e; font-weight:700; }
 
@@ -215,15 +215,15 @@
   border-bottom:1px solid #222b25;
 }
 
-.rb-template-swiss .rb-resume-heading h1 { color:#222b25; font-size:31px; font-weight:850; letter-spacing:-.065em; text-transform:uppercase; }
+.rb-template-swiss .rb-resume-heading h1 { color:#222b25; font-size:calc(31px * var(--resume-font-scale,1)); font-weight:850; letter-spacing:-.065em; text-transform:uppercase; }
 
-.rb-template-swiss .rb-resume-headline { color:#d04b32; font-size:10px; font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
+.rb-template-swiss .rb-resume-headline { color:#d04b32; font-size:calc(10px * var(--resume-font-scale,1)); font-weight:800; letter-spacing:.08em; text-transform:uppercase; }
 
-.rb-template-swiss .rb-resume-contact { margin-top:12px; color:#747a73; font-size:8px; }
+.rb-template-swiss .rb-resume-contact { margin-top:12px; color:#747a73; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-swiss .rb-resume-section { display:grid; grid-template-columns:130px 1fr; gap:18px; margin-top:22px; }
 
-.rb-template-swiss .rb-resume-section h3 { padding:2px 0 0; border:0; color:#d04b32; font-size:8px; letter-spacing:.16em; }
+.rb-template-swiss .rb-resume-section h3 { padding:2px 0 0; border:0; color:#d04b32; font-size:calc(8px * var(--resume-font-scale,1)); letter-spacing:.16em; }
 
 .rb-template-swiss .rb-resume-section > p,
 .rb-template-swiss .rb-resume-section > .rb-resume-entry,
@@ -231,7 +231,7 @@
 
 .rb-template-swiss .rb-resume-entry { margin-top:0; margin-bottom:13px; }
 
-.rb-template-swiss .rb-resume-entry-top strong { font-size:10px; }
+.rb-template-swiss .rb-resume-entry-top strong { font-size:calc(10px * var(--resume-font-scale,1)); }
 
 .rb-template-swiss .rb-resume-subline { color:#697169; }
 
@@ -250,19 +250,19 @@
   color:#fff;
 }
 
-.rb-template-folio .rb-resume-sidebar h2 { margin:20px 0 6px; color:#fff; font-size:21px; line-height:1.15; letter-spacing:-.045em; overflow-wrap:anywhere; }
+.rb-template-folio .rb-resume-sidebar h2 { margin:20px 0 6px; color:#fff; font-size:calc(21px * var(--resume-font-scale,1)); line-height:1.15; letter-spacing:-.045em; overflow-wrap:anywhere; }
 
 .rb-template-folio .rb-sidebar-photo { width:94px; height:94px; border:3px solid rgba(255,255,255,.25); border-radius:50%; }
 
-.rb-template-folio .rb-sidebar-role { color:#c9d8d8; font-size:9px; font-weight:700; line-height:1.5; }
+.rb-template-folio .rb-sidebar-role { color:#c9d8d8; font-size:calc(9px * var(--resume-font-scale,1)); font-weight:700; line-height:1.5; }
 
-.rb-template-folio .rb-sidebar-contact { display:grid; gap:9px; margin-top:24px; color:#e2eeee; font-size:8px; overflow-wrap:anywhere; }
+.rb-template-folio .rb-sidebar-contact { display:grid; gap:9px; margin-top:24px; color:#e2eeee; font-size:calc(8px * var(--resume-font-scale,1)); overflow-wrap:anywhere; }
 
 .rb-template-folio .rb-sidebar-block { margin-top:26px; }
 
-.rb-template-folio .rb-sidebar-block h3 { color:#e3a27f; font-size:8px; letter-spacing:.15em; text-transform:uppercase; }
+.rb-template-folio .rb-sidebar-block h3 { color:#e3a27f; font-size:calc(8px * var(--resume-font-scale,1)); letter-spacing:.15em; text-transform:uppercase; }
 
-.rb-template-folio .rb-sidebar-block p { color:#dce7e5; font-size:8px; line-height:1.8; }
+.rb-template-folio .rb-sidebar-block p { color:#dce7e5; font-size:calc(8px * var(--resume-font-scale,1)); line-height:1.8; }
 
 .rb-template-folio .rb-resume-main { min-width:0; padding:54px 32px; }
 
@@ -288,17 +288,17 @@
   background:#18263c;
 }
 
-.rb-template-signal .rb-resume-heading h1 { color:#fff; font-size:29px; letter-spacing:-.045em; text-transform:none; }
+.rb-template-signal .rb-resume-heading h1 { color:#fff; font-size:calc(29px * var(--resume-font-scale,1)); letter-spacing:-.045em; text-transform:none; }
 
-.rb-template-signal .rb-resume-headline { color:#a9c9ff; font-size:10px; letter-spacing:.08em; text-transform:uppercase; }
+.rb-template-signal .rb-resume-headline { color:#a9c9ff; font-size:calc(10px * var(--resume-font-scale,1)); letter-spacing:.08em; text-transform:uppercase; }
 
-.rb-template-signal .rb-resume-contact { color:#c9d5e5; font-size:8px; }
+.rb-template-signal .rb-resume-contact { color:#c9d5e5; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-signal .rb-resume-photo { float:right; margin-left:15px; border:2px solid #7896c5; border-radius:8px; }
 
 .rb-template-signal .rb-resume-section h3 { color:#2457a6; border-bottom:2px solid #d8e4f4; letter-spacing:.13em; }
 
-.rb-template-signal .rb-resume-entry-top strong { font-size:10px; }
+.rb-template-signal .rb-resume-entry-top strong { font-size:calc(10px * var(--resume-font-scale,1)); }
 
 .rb-template-signal .rb-resume-subline { color:#2457a6; }
 
@@ -316,19 +316,19 @@
   text-align:center;
 }
 
-.rb-template-monogram .rb-resume-heading h1 { color:#675044; font-family:Georgia,"Times New Roman",serif; font-size:33px; font-weight:500; letter-spacing:.015em; text-transform:none; }
+.rb-template-monogram .rb-resume-heading h1 { color:#675044; font-family:Georgia,"Times New Roman",serif; font-size:calc(33px * var(--resume-font-scale,1)); font-weight:500; letter-spacing:.015em; text-transform:none; }
 
-.rb-template-monogram .rb-resume-headline { color:#998274; font-family:Arial,Helvetica,sans-serif; font-size:9px; letter-spacing:.2em; text-transform:uppercase; }
+.rb-template-monogram .rb-resume-headline { color:#998274; font-family:Arial,Helvetica,sans-serif; font-size:calc(9px * var(--resume-font-scale,1)); letter-spacing:.2em; text-transform:uppercase; }
 
-.rb-template-monogram .rb-resume-contact { color:#77716c; font-size:8px; }
+.rb-template-monogram .rb-resume-contact { color:#77716c; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-monogram .rb-resume-photo { display:block; width:70px; height:70px; margin:0 auto 15px; border-radius:50%; }
 
 .rb-template-monogram .rb-resume-section { margin-top:20px; }
 
-.rb-template-monogram .rb-resume-section h3 { padding-bottom:7px; border-bottom:1px solid #cfc2b7; color:#675044; font-family:Arial,Helvetica,sans-serif; font-size:9px; letter-spacing:.19em; text-align:center; }
+.rb-template-monogram .rb-resume-section h3 { padding-bottom:7px; border-bottom:1px solid #cfc2b7; color:#675044; font-family:Arial,Helvetica,sans-serif; font-size:calc(9px * var(--resume-font-scale,1)); letter-spacing:.19em; text-align:center; }
 
-.rb-template-monogram .rb-resume-entry-top strong { color:#352f2a; font-size:10px; }
+.rb-template-monogram .rb-resume-entry-top strong { color:#352f2a; font-size:calc(10px * var(--resume-font-scale,1)); }
 
 .rb-template-monogram .rb-resume-subline { color:#927663; }
 
@@ -350,25 +350,25 @@
   border-bottom:1px solid #cfd9d1;
 }
 
-.rb-template-gridline .rb-resume-heading h1 { color:#263a31; font-size:27px; letter-spacing:-.055em; text-transform:none; }
+.rb-template-gridline .rb-resume-heading h1 { color:#263a31; font-size:calc(27px * var(--resume-font-scale,1)); letter-spacing:-.055em; text-transform:none; }
 
-.rb-template-gridline .rb-resume-headline { color:#3d6d56; font-size:9px; text-transform:uppercase; letter-spacing:.12em; }
+.rb-template-gridline .rb-resume-headline { color:#3d6d56; font-size:calc(9px * var(--resume-font-scale,1)); text-transform:uppercase; letter-spacing:.12em; }
 
-.rb-template-gridline .rb-resume-contact { color:#748078; font-size:8px; }
+.rb-template-gridline .rb-resume-contact { color:#748078; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-gridline .rb-resume-section { margin-top:16px; }
 
-.rb-template-gridline .rb-resume-section h3 { padding:6px 8px; border:0; color:#315342; background:#edf2ed; font-size:8px; letter-spacing:.14em; }
+.rb-template-gridline .rb-resume-section h3 { padding:6px 8px; border:0; color:#315342; background:#edf2ed; font-size:calc(8px * var(--resume-font-scale,1)); letter-spacing:.14em; }
 
 .rb-template-gridline .rb-resume-entry { margin-top:8px; }
 
-.rb-template-gridline .rb-resume-entry-top strong { font-size:9px; }
+.rb-template-gridline .rb-resume-entry-top strong { font-size:calc(9px * var(--resume-font-scale,1)); }
 
-.rb-template-gridline .rb-resume-entry p { font-size:9px; line-height:1.45; }
+.rb-template-gridline .rb-resume-entry p { font-size:calc(9px * var(--resume-font-scale,1)); line-height:1.45; }
 
 .rb-template-gridline .rb-resume-subline { color:#547463; }
 
-.rb-template-gridline .rb-resume-skill-list span { padding:4px 7px; border-color:#d9e4db; border-radius:3px; color:#365746; background:#f4f7f3; font-size:8px; }
+.rb-template-gridline .rb-resume-skill-list span { padding:4px 7px; border-color:#d9e4db; border-radius:3px; color:#365746; background:#f4f7f3; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-resume-skill-list {
   display:flex;
@@ -385,33 +385,33 @@
   border-radius:4px;
   color:#46534a;
   background:#f6f7f3;
-  font-size:9px;
+  font-size:calc(9px * var(--resume-font-scale,1));
   line-height:1.3;
 }
 
 @media print {.rb-template-folio {
     padding:0 !important;
-    grid-template-columns:54mm 1fr !important;
+    grid-template-columns:var(--resume-sidebar-width,34%) 1fr !important;
     gap:0 !important;
   }
 .rb-template-folio .rb-resume-sidebar { padding:16mm 6mm !important; }
 .rb-template-folio .rb-resume-main { padding:16mm 8mm 16mm 0 !important; }}
 
-@media (max-width:560px) {.rb-template-folio { grid-template-columns:125px 1fr; gap:0; }
+@media (max-width:560px) {.rb-template-folio { grid-template-columns:var(--resume-sidebar-width,34%) 1fr; gap:0; }
 .rb-template-folio .rb-resume-sidebar { padding:25px 12px; }
-.rb-template-folio .rb-resume-sidebar h2 { font-size:14px; }
+.rb-template-folio .rb-resume-sidebar h2 { font-size:calc(14px * var(--resume-font-scale,1)); }
 .rb-template-folio .rb-sidebar-contact,
-  .rb-template-folio .rb-sidebar-block p { font-size:7px; }
+  .rb-template-folio .rb-sidebar-block p { font-size:calc(7px * var(--resume-font-scale,1)); }
 .rb-template-folio .rb-resume-main { padding:25px 15px 25px 0; }
 .rb-template-swiss .rb-resume-section { grid-template-columns:74px 1fr; gap:9px; }
 .rb-template-atelier { padding:30px 23px 30px 35px; border-top-width:7px; }
 .rb-template-atelier::before { left:20px; top:30px; bottom:30px; }
-.rb-template-atelier .rb-resume-heading h1 { font-size:22px; }
+.rb-template-atelier .rb-resume-heading h1 { font-size:calc(22px * var(--resume-font-scale,1)); }
 .rb-template-signal { padding:0 23px 28px; }
 .rb-template-signal .rb-resume-heading { margin:0 -23px 18px; padding:24px 23px 18px; }
-.rb-template-signal .rb-resume-heading h1 { font-size:20px; }
+.rb-template-signal .rb-resume-heading h1 { font-size:calc(20px * var(--resume-font-scale,1)); }
 .rb-template-monogram { padding:35px 24px; }
-.rb-template-monogram .rb-resume-heading h1 { font-size:23px; }
+.rb-template-monogram .rb-resume-heading h1 { font-size:calc(23px * var(--resume-font-scale,1)); }
 .rb-template-gridline { padding:27px 22px; border-top-width:6px; }}
 
 .rb-template-folio .rb-resume-main .rb-skills-section,
@@ -475,15 +475,15 @@
 
 .rb-template-professional .rb-resume-heading h1 {
   color:#fff;
-  font-size:29px;
+  font-size:calc(29px * var(--resume-font-scale,1));
   font-weight:500;
   letter-spacing:-.04em;
   text-transform:uppercase;
 }
 
-.rb-template-professional .rb-resume-headline { color:#d8dfe7; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
+.rb-template-professional .rb-resume-headline { color:#d8dfe7; font-size:calc(10px * var(--resume-font-scale,1)); letter-spacing:.1em; text-transform:uppercase; }
 
-.rb-template-professional .rb-resume-contact { color:#d0d5dd; font-size:8px; }
+.rb-template-professional .rb-resume-contact { color:#d0d5dd; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-professional .rb-resume-heading .rb-resume-photo { width:116px; height:116px; border:4px solid rgba(255,255,255,.85); }
 
@@ -502,11 +502,11 @@
   border-bottom:1px solid #dbe2ed;
 }
 
-.rb-template-chrono .rb-resume-heading h1 { color:#22344d; font-size:31px; letter-spacing:-.05em; }
+.rb-template-chrono .rb-resume-heading h1 { color:#22344d; font-size:calc(31px * var(--resume-font-scale,1)); letter-spacing:-.05em; }
 
-.rb-template-chrono .rb-resume-headline { color:#315eaa; text-transform:uppercase; letter-spacing:.12em; font-size:9px; }
+.rb-template-chrono .rb-resume-headline { color:#315eaa; text-transform:uppercase; letter-spacing:.12em; font-size:calc(9px * var(--resume-font-scale,1)); }
 
-.rb-template-chrono .rb-resume-section h3 { border:0; color:#315eaa; letter-spacing:.16em; font-size:9px; }
+.rb-template-chrono .rb-resume-section h3 { border:0; color:#315eaa; letter-spacing:.16em; font-size:calc(9px * var(--resume-font-scale,1)); }
 
 .rb-template-chrono .rb-resume-entry {
   position:relative;
@@ -547,7 +547,7 @@
   background:#292c37;
 }
 
-.rb-template-elegant .rb-resume-sidebar h2 { color:#fff; font-size:19px; }
+.rb-template-elegant .rb-resume-sidebar h2 { color:#fff; font-size:calc(19px * var(--resume-font-scale,1)); }
 
 .rb-template-elegant .rb-sidebar-role { color:#a8d5d0; }
 
@@ -558,7 +558,7 @@
 .rb-template-elegant .rb-sidebar-block h3 { color:#a8d5d0; }
 
 .rb-template-elegant .rb-sidebar-block p,
-.rb-template-elegant .rb-sidebar-block li { color:#e0e5e2; font-size:8px; line-height:1.65; }
+.rb-template-elegant .rb-sidebar-block li { color:#e0e5e2; font-size:calc(8px * var(--resume-font-scale,1)); line-height:1.65; }
 
 .rb-template-elegant .rb-resume-main { min-width:0; padding:54px 31px; }
 
@@ -600,7 +600,7 @@
 
 .rb-template-circular .rb-resume-sidebar > * { position:relative; z-index:1; }
 
-.rb-template-circular .rb-resume-sidebar h2 { color:#fff; font-size:19px; }
+.rb-template-circular .rb-resume-sidebar h2 { color:#fff; font-size:calc(19px * var(--resume-font-scale,1)); }
 
 .rb-template-circular .rb-sidebar-photo { width:106px; height:106px; border:5px solid rgba(255,255,255,.94); }
 
@@ -610,7 +610,7 @@
 .rb-template-circular .rb-sidebar-block h3 { color:#d8e8fa; }
 
 .rb-template-circular .rb-sidebar-block p,
-.rb-template-circular .rb-sidebar-block li { color:#edf4fb; font-size:8px; }
+.rb-template-circular .rb-sidebar-block li { color:#edf4fb; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-circular .rb-resume-main { min-width:0; padding:48px 30px; }
 
@@ -633,7 +633,7 @@
   background:#98402f;
 }
 
-.rb-template-modern .rb-resume-sidebar h2 { color:#fff; font-size:20px; }
+.rb-template-modern .rb-resume-sidebar h2 { color:#fff; font-size:calc(20px * var(--resume-font-scale,1)); }
 
 .rb-template-modern .rb-sidebar-photo { width:100px; height:100px; border:3px solid rgba(255,255,255,.7); }
 
@@ -643,7 +643,7 @@
 .rb-template-modern .rb-sidebar-block h3 { color:#f4c3ad; }
 
 .rb-template-modern .rb-sidebar-block p,
-.rb-template-modern .rb-sidebar-block li { color:#fff5f0; font-size:8px; }
+.rb-template-modern .rb-sidebar-block li { color:#fff5f0; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-modern .rb-resume-main { min-width:0; padding:48px 29px; }
 
@@ -668,15 +668,15 @@
 
 .rb-template-luxe .rb-resume-heading-copy { grid-column:1/-1; grid-row:1; }
 
-.rb-template-luxe .rb-resume-heading h1 { color:#9e8176; font-family:Georgia,serif; font-size:32px; font-weight:400; letter-spacing:.035em; text-transform:uppercase; }
+.rb-template-luxe .rb-resume-heading h1 { color:#9e8176; font-family:Georgia,serif; font-size:calc(32px * var(--resume-font-scale,1)); font-weight:400; letter-spacing:.035em; text-transform:uppercase; }
 
-.rb-template-luxe .rb-resume-headline { color:#8b776f; font-family:Arial,sans-serif; font-size:9px; letter-spacing:.2em; text-transform:uppercase; }
+.rb-template-luxe .rb-resume-headline { color:#8b776f; font-family:Arial,sans-serif; font-size:calc(9px * var(--resume-font-scale,1)); letter-spacing:.2em; text-transform:uppercase; }
 
-.rb-template-luxe .rb-resume-contact { color:#8f8983; font-size:8px; }
+.rb-template-luxe .rb-resume-contact { color:#8f8983; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-luxe .rb-resume-heading > .rb-resume-photo { grid-column:2; grid-row:1; width:75px; height:75px; }
 
-.rb-template-luxe .rb-resume-section h3 { color:#9e8176; border-color:#e5dcd6; font-family:Arial,sans-serif; font-size:9px; letter-spacing:.18em; }
+.rb-template-luxe .rb-resume-section h3 { color:#9e8176; border-color:#e5dcd6; font-family:Arial,sans-serif; font-size:calc(9px * var(--resume-font-scale,1)); letter-spacing:.18em; }
 
 .rb-template-luxe .rb-resume-entry-top strong { font-family:Arial,sans-serif; }
 
@@ -696,11 +696,11 @@
   text-align:center;
 }
 
-.rb-template-classic .rb-resume-heading h1 { color:#1d1d1d; font-size:30px; font-weight:800; letter-spacing:-.04em; text-transform:none; }
+.rb-template-classic .rb-resume-heading h1 { color:#1d1d1d; font-size:calc(30px * var(--resume-font-scale,1)); font-weight:800; letter-spacing:-.04em; text-transform:none; }
 
-.rb-template-classic .rb-resume-headline { color:#555; font-size:10px; }
+.rb-template-classic .rb-resume-headline { color:#555; font-size:calc(10px * var(--resume-font-scale,1)); }
 
-.rb-template-classic .rb-resume-contact { color:#555; font-size:8px; }
+.rb-template-classic .rb-resume-contact { color:#555; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-classic .rb-resume-section { margin-top:17px; }
 
@@ -709,7 +709,7 @@
   border:0;
   color:#fff;
   background:#777;
-  font-size:10px;
+  font-size:calc(10px * var(--resume-font-scale,1));
   letter-spacing:.035em;
 }
 
@@ -730,7 +730,7 @@
   background:#71a98b;
 }
 
-.rb-template-casual .rb-resume-sidebar h2 { color:#fff; font-size:19px; }
+.rb-template-casual .rb-resume-sidebar h2 { color:#fff; font-size:calc(19px * var(--resume-font-scale,1)); }
 
 .rb-template-casual .rb-sidebar-photo { width:98px; height:98px; border:4px solid #fff; }
 
@@ -740,7 +740,7 @@
 .rb-template-casual .rb-sidebar-block h3 { color:#fff; }
 
 .rb-template-casual .rb-sidebar-block p,
-.rb-template-casual .rb-sidebar-block li { color:#f9fffa; font-size:8px; }
+.rb-template-casual .rb-sidebar-block li { color:#f9fffa; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-casual .rb-resume-main { min-width:0; padding:49px 28px; }
 
@@ -762,11 +762,11 @@
   background:#e9f1f8;
 }
 
-.rb-template-horizontal .rb-resume-heading h1 { color:#234c70; font-size:30px; letter-spacing:-.04em; }
+.rb-template-horizontal .rb-resume-heading h1 { color:#234c70; font-size:calc(30px * var(--resume-font-scale,1)); letter-spacing:-.04em; }
 
 .rb-template-horizontal .rb-resume-headline { color:#2e6fa5; text-transform:uppercase; letter-spacing:.1em; }
 
-.rb-template-horizontal .rb-resume-contact { color:#667d8f; font-size:8px; }
+.rb-template-horizontal .rb-resume-contact { color:#667d8f; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-horizontal .rb-resume-main {
   display:grid;
@@ -804,7 +804,7 @@
   aspect-ratio:1;
   margin:0 auto 30px;
   border:4px solid rgba(255,255,255,.18);
-  border-radius:3px !important;
+  border-radius:3px;
 }
 
 .rb-template-vertical .rb-sidebar-contact {
@@ -812,7 +812,7 @@
   gap:8px;
   margin:0 0 30px;
   color:#fff5f7;
-  font-size:8px;
+  font-size:calc(8px * var(--resume-font-scale,1));
   line-height:1.5;
 }
 
@@ -821,14 +821,14 @@
 .rb-template-vertical .rb-sidebar-block h3 {
   margin-bottom:9px;
   color:#fff;
-  font-size:10px;
+  font-size:calc(10px * var(--resume-font-scale,1));
   letter-spacing:.08em;
   text-transform:uppercase;
 }
 
 .rb-template-vertical .rb-sidebar-block ul { gap:6px; margin-top:8px; }
 
-.rb-template-vertical .rb-sidebar-block li { color:#fff7f8; font-size:8px; line-height:1.4; }
+.rb-template-vertical .rb-sidebar-block li { color:#fff7f8; font-size:calc(8px * var(--resume-font-scale,1)); line-height:1.4; }
 
 .rb-template-vertical .rb-resume-main {
   min-width:0;
@@ -842,7 +842,7 @@
 
 .rb-template-vertical .rb-resume-heading h1 {
   color:#1e2023;
-  font-size:29px;
+  font-size:calc(29px * var(--resume-font-scale,1));
   font-weight:800;
   letter-spacing:-.055em;
   text-transform:uppercase;
@@ -851,7 +851,7 @@
 .rb-template-vertical .rb-resume-headline {
   margin-top:6px;
   color:#920b36;
-  font-size:9px;
+  font-size:calc(9px * var(--resume-font-scale,1));
   letter-spacing:.1em;
   text-transform:uppercase;
 }
@@ -879,20 +879,20 @@
   padding-bottom:0;
   border:0;
   color:#920b36;
-  font-size:10px;
+  font-size:calc(10px * var(--resume-font-scale,1));
   letter-spacing:.07em;
   text-transform:uppercase;
 }
 
 .rb-template-vertical .rb-resume-entry { margin-top:11px; }
 
-.rb-template-vertical .rb-resume-entry-top strong { font-size:9px; text-transform:uppercase; }
+.rb-template-vertical .rb-resume-entry-top strong { font-size:calc(9px * var(--resume-font-scale,1)); text-transform:uppercase; }
 
-.rb-template-vertical .rb-resume-entry-top span { color:#6b6b6b; font-size:8px; }
+.rb-template-vertical .rb-resume-entry-top span { color:#6b6b6b; font-size:calc(8px * var(--resume-font-scale,1)); }
 
 .rb-template-vertical .rb-resume-subline { color:#25282a; font-weight:700; }
 
-.rb-template-vertical .rb-resume-section p { font-size:8.5px; line-height:1.5; }
+.rb-template-vertical .rb-resume-section p { font-size:calc(8.5px * var(--resume-font-scale,1)); line-height:1.5; }
 
 .rb-template-vertical .rb-resume-skill-list span { border:0; border-radius:0; padding:2px 4px 2px 0; color:#4e3039; background:transparent; }
 
@@ -903,16 +903,16 @@
 
 /* Custom section styles apply consistently to every family. */
 .rb-sections-block .rb-resume-section h3 {
-  padding:6px 9px;
-  border:0;
+  padding:6px 9px !important;
+  border:0 !important;
   border-radius:2px;
-  background:color-mix(in srgb, var(--resume-accent) 13%, white);
+  background:color-mix(in srgb, var(--resume-accent) 13%, white) !important;
 }
 
 .rb-sections-minimal .rb-resume-section h3 {
-  border:0;
-  color:var(--resume-accent);
-  font-size:9px;
+  border:0 !important;
+  color:var(--resume-accent) !important;
+  font-size:calc(9px * var(--resume-font-scale,1)) !important;
   letter-spacing:.17em;
 }
 
@@ -937,7 +937,7 @@
   color:#fff;
   background:var(--resume-accent,#920b36);
   font-family:Arial,sans-serif;
-  font-size:22px;
+  font-size:calc(22px * var(--resume-font-scale,1));
   font-weight:800;
   letter-spacing:-.06em;
 }
@@ -965,7 +965,7 @@
   border:4px solid rgba(255,255,255,.85);
   background:#556072;
   color:#fff;
-  font-size:30px;
+  font-size:calc(30px * var(--resume-font-scale,1));
 }
 
 .rb-template-vertical .rb-resume-photo-placeholder.rb-sidebar-photo {
@@ -974,7 +974,7 @@
   height:auto;
   aspect-ratio:1;
   margin:0 auto 30px;
-  border-radius:3px !important;
+  border-radius:3px;
   background:#6d1735;
 }
 
@@ -988,7 +988,7 @@
   margin:0 0 20px;
   border:3px solid rgba(255,255,255,.8);
   background:rgba(255,255,255,.16);
-  font-size:24px;
+  font-size:calc(24px * var(--resume-font-scale,1));
 }
 
 @media print {.rb-template-vertical,
@@ -997,7 +997,7 @@
   .rb-template-modern,
   .rb-template-casual,
   .rb-template-folio {
-    grid-template-columns:34% 1fr !important;
+    grid-template-columns:var(--resume-sidebar-width,34%) 1fr !important;
     padding:0 !important;
     gap:0 !important;
   }
@@ -1023,16 +1023,16 @@
 @media (max-width:560px) {.rb-template-gridline { grid-template-columns:repeat(2,minmax(0,1fr)); }
 .rb-template-professional { padding:0 23px 28px; }
 .rb-template-professional .rb-resume-heading { margin:0 -23px 18px; padding:22px 23px; gap:12px; min-height:0; }
-.rb-template-professional .rb-resume-heading h1 { font-size:19px; }
+.rb-template-professional .rb-resume-heading h1 { font-size:calc(19px * var(--resume-font-scale,1)); }
 .rb-template-professional .rb-resume-heading .rb-resume-photo,
-  .rb-template-professional .rb-resume-photo-placeholder { width:62px; height:62px; font-size:17px; }
+  .rb-template-professional .rb-resume-photo-placeholder { width:62px; height:62px; font-size:calc(17px * var(--resume-font-scale,1)); }
 .rb-template-chrono { padding:28px 23px; border-left-width:6px; }
 .rb-template-elegant,
   .rb-template-circular,
   .rb-template-modern,
   .rb-template-casual,
   .rb-template-folio,
-  .rb-template-vertical { grid-template-columns:34% 1fr; }
+  .rb-template-vertical { grid-template-columns:var(--resume-sidebar-width,34%) 1fr; }
 .rb-template-elegant .rb-resume-sidebar,
   .rb-template-circular .rb-resume-sidebar,
   .rb-template-modern .rb-resume-sidebar,
@@ -1045,23 +1045,23 @@
   .rb-template-folio .rb-resume-main { padding:25px 14px; }
 .rb-template-vertical .rb-resume-sidebar { padding:24px 10px; }
 .rb-template-vertical .rb-resume-main { padding:25px 14px; }
-.rb-template-vertical .rb-resume-heading h1 { font-size:17px; }
+.rb-template-vertical .rb-resume-heading h1 { font-size:calc(17px * var(--resume-font-scale,1)); }
 .rb-template-vertical .rb-sidebar-contact,
-  .rb-template-vertical .rb-sidebar-block li { font-size:6.5px; }
-.rb-template-vertical .rb-sidebar-block h3 { font-size:8px; }
+  .rb-template-vertical .rb-sidebar-block li { font-size:calc(6.5px * var(--resume-font-scale,1)); }
+.rb-template-vertical .rb-sidebar-block h3 { font-size:calc(8px * var(--resume-font-scale,1)); }
 .rb-template-vertical .rb-resume-section { padding-left:10px; }
-.rb-template-vertical .rb-resume-section h3 { font-size:8px; }
+.rb-template-vertical .rb-resume-section h3 { font-size:calc(8px * var(--resume-font-scale,1)); }
 .rb-template-horizontal { padding:0 23px 28px; }
 .rb-template-horizontal .rb-resume-heading { margin:0 -23px 18px; padding:23px; }
 .rb-template-horizontal .rb-resume-main { grid-template-columns:1fr; }
 .rb-template-luxe { padding:30px 23px; }
-.rb-template-luxe .rb-resume-heading h1 { font-size:21px; }
+.rb-template-luxe .rb-resume-heading h1 { font-size:calc(21px * var(--resume-font-scale,1)); }
 .rb-template-classic { padding:27px 22px; }}
 
 /* Professional separates the core story from contact and skills, as in the reference editor. */
 .rb-template-professional .rb-professional-body {
   display:grid;
-  grid-template-columns:minmax(0,1fr) 205px;
+  grid-template-columns:minmax(0,1fr) var(--resume-sidebar-width,26%);
   gap:29px;
   align-items:start;
 }
@@ -1086,13 +1086,13 @@
   padding-bottom:7px;
   border-bottom:1px solid #dfe2e5;
   color:#303846;
-  font-size:11px;
+  font-size:calc(11px * var(--resume-font-scale,1));
   font-weight:600;
 }
 
 .rb-template-professional .rb-professional-aside > section > span {
   color:#67707c;
-  font-size:8px;
+  font-size:calc(8px * var(--resume-font-scale,1));
   line-height:1.5;
   overflow-wrap:anywhere;
 }
@@ -1115,7 +1115,7 @@
 .rb-template-professional .rb-professional-aside .rb-languages-section p,
 .rb-template-professional .rb-professional-aside .rb-interests-section p {
   color:#5e6876;
-  font-size:8px;
+  font-size:calc(8px * var(--resume-font-scale,1));
   line-height:1.6;
 }
 
@@ -1140,10 +1140,10 @@
 
 @media print {.rb-template-professional { padding:0 17mm 15mm !important; }
 .rb-template-professional .rb-resume-heading { margin:0 -17mm 8mm !important; padding:10mm 17mm !important; }
-.rb-template-professional .rb-professional-body { grid-template-columns:minmax(0,1fr) 52mm !important; gap:7mm !important; }
+.rb-template-professional .rb-professional-body { grid-template-columns:minmax(0,1fr) var(--resume-sidebar-width,52mm) !important; gap:7mm !important; }
 .rb-template-professional .rb-professional-aside { padding-left:5mm !important; }}
 
-@media (max-width:800px) {.rb-template-professional .rb-professional-body { grid-template-columns:minmax(0,1fr) 175px; gap:16px; }
+@media (max-width:800px) {.rb-template-professional .rb-professional-body { grid-template-columns:minmax(0,1fr) var(--resume-sidebar-width,175px); gap:16px; }
 .rb-template-professional .rb-professional-aside { padding-left:12px; }}
 
 @media (max-width:560px) {.rb-template-professional .rb-professional-body { grid-template-columns:1fr; }
@@ -1425,3 +1425,43 @@
   .rb-live-preview .rb-template-vertical .rb-resume-section::before { top:calc(1px + 6mm); }
 .rb-resume-entry p,
   .rb-resume-section li { overflow-wrap:anywhere; }}
+
+/* ── Live design controls — last-word rules ─────────────────────────────
+   The design variables are set inline on .rb-resume-sheet by ResumePreview.
+   These rules sit after every template so a user's choices always win —
+   and because they are not media-scoped they carry into @media print too,
+   keeping the exported PDF identical to the live preview. */
+
+/* Typography — every text-bearing element follows the chosen family, even
+   inside templates that hardcode a display face for headings or the rail. */
+.rb-resume-sheet,
+.rb-resume-sheet :is(h1,h2,h3,h4,h5,h6,p,ul,ol,li,a,span,strong,em,small,blockquote,div,section,header,aside,td,th,label,dt,dd) {
+  font-family:var(--resume-font-family,Arial,Helvetica,sans-serif) !important;
+}
+
+/* Section spacing — vertical rhythm between sections, entries and sidebar
+   blocks follows the chosen density everywhere. Entry gaps scale at ~half
+   the section gap, matching the original 11px/21px ratio. */
+.rb-resume-sheet .rb-resume-section { margin-top:var(--resume-section-gap,20px) !important; }
+
+.rb-resume-sheet .rb-resume-entry { margin-top:calc(var(--resume-section-gap,20px) * .52) !important; }
+
+.rb-resume-sheet .rb-resume-entry:first-child { margin-top:0 !important; }
+
+.rb-resume-sheet .rb-sidebar-block { margin-top:var(--resume-section-gap,20px) !important; }
+
+/* Templates that deliberately drop the first gap keep that behavior. */
+.rb-template-executive .rb-resume-main > .rb-resume-section:first-child,
+.rb-template-folio .rb-resume-main > .rb-resume-section:first-child,
+.rb-template-elegant .rb-resume-main > .rb-resume-section:first-child,
+.rb-template-circular .rb-resume-main > .rb-resume-section:first-child,
+.rb-template-modern .rb-resume-main > .rb-resume-section:first-child,
+.rb-template-casual .rb-resume-main > .rb-resume-section:first-child { margin-top:0 !important; }
+
+/* Photo shape applies to thumbnail placeholders the same way it applies to
+   real photos — a selected shape must never be overridden by template chrome. */
+.rb-resume-sheet .rb-resume-photo-placeholder.circle { border-radius:50% !important; }
+
+.rb-resume-sheet .rb-resume-photo-placeholder.rounded { border-radius:10px !important; }
+
+.rb-resume-sheet .rb-resume-photo-placeholder.square { border-radius:2px !important; }

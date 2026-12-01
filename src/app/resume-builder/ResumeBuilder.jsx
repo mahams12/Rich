@@ -658,7 +658,9 @@ function ResumePreview({ resume, compact }) {
   const sidebarTemplates = ["folio", "elegant", "circular", "modern", "casual", "vertical"].includes(template);
   const sidebarIdentity = template !== "vertical";
   const showPhoto = design.showPhoto && Boolean(profile.photo);
-  const photoPosition = design.photoPosition || (sidebarTemplates ? "sidebar" : "header");
+  // Templates without a side column can only place the photo in the header —
+  // a stale "sidebar" value must not render a second image.
+  const photoPosition = sidebarTemplates && design.photoPosition !== "header" ? "sidebar" : "header";
   const photoClass = "rb-resume-photo rb-photo-" + (design.photoShape || "circle");
   const avatarText = String(profile.fullName || "Your Name").split(/\s+/).map((part) => part[0]).filter(Boolean).slice(0, 2).join("").toUpperCase();
   // Profile links render as labelled chips (the label is clickable, the raw
@@ -781,9 +783,6 @@ function ResumePreview({ resume, compact }) {
         {profile.headline ? <p className="rb-resume-headline">{profile.headline}</p> : null}
         {!sidebarTemplates ? <div className="rb-resume-contact">{headerContactNodes.map((node, index) => <span key={"hcn-" + index}>{index ? "  •  " : ""}{node}</span>)}</div> : null}
       </div>
-      {template === "professional" && showPhoto && photoPosition !== "header"
-        ? <img className={photoClass} src={profile.photo} alt="" />
-        : null}
     </header>
   );
 
@@ -1411,7 +1410,11 @@ export default function ResumeBuilder() {
       design: {
         ...DEFAULT_RESUME_DESIGN,
         ...(resume.design || {}),
-        photoPosition: sideTemplate ? "sidebar" : "header",
+        // Keep the user's photo placement when the new template supports it;
+        // only a template with no side column forces the header position.
+        photoPosition: sideTemplate
+          ? ((resume.design || {}).photoPosition || "sidebar")
+          : "header",
       },
       // Keep the user's sectionOrder — a template switch must not silently
       // undo a custom reorder.
@@ -2112,22 +2115,35 @@ export default function ResumeBuilder() {
                               </label>
                             </div>
                           </div>
-                          {[
-                            ["Typography", "font", [["sans", "Modern sans"], ["humanist", "Friendly sans"], ["serif", "Editorial serif"]]],
-                            ["Text size", "textSize", [["small", "Compact"], ["normal", "Regular"], ["large", "Large"]]],
-                            ["Section spacing", "spacing", [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]],
-                            ["Photo shape", "photoShape", [["circle", "Circle"], ["rounded", "Rounded"], ["square", "Square"]]],
-                            ["Photo placement", "photoPosition", [["header", "Header"], ["sidebar", "Sidebar", !["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(current.template)]]],
-                            ["Sidebar width", "sidebarWidth", [["28", "Narrow · 28%"], ["32", "Balanced · 32%"], ["34", "Standard · 34%"], ["38", "Wide · 38%"]]],
-                            ["Section style", "sectionStyle", [["line", "Underline"], ["block", "Color blocks"], ["minimal", "Minimal"]]],
-                          ].map(([label, key, options]) => (
-                            <label key={key} className="block">
-                              <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">{label}</span>
-                              <select className={selectCls} value={currentDesign[key]} onChange={(event) => updateDesign(key, event.target.value)}>
-                                {options.map(([value, name, disabled]) => <option key={value} value={value} disabled={Boolean(disabled)}>{name}</option>)}
-                              </select>
-                            </label>
-                          ))}
+                          {(() => {
+                            // Controls only render where the template can honour
+                            // them — a select that changes nothing is a fake
+                            // control, so unsupported layouts get it disabled.
+                            const hasSideColumn = ["elegant", "circular", "modern", "casual", "vertical", "folio", "professional"].includes(current.template);
+                            const effectivePhotoPosition = hasSideColumn && current.template !== "professional" ? currentDesign.photoPosition : "header";
+                            return [
+                              ["Typography", "font", [["sans", "Modern sans"], ["humanist", "Friendly sans"], ["serif", "Editorial serif"]]],
+                              ["Text size", "textSize", [["small", "Compact"], ["normal", "Regular"], ["large", "Large"]]],
+                              ["Section spacing", "spacing", [["compact", "Compact"], ["comfortable", "Comfortable"], ["spacious", "Spacious"]]],
+                              ["Photo shape", "photoShape", [["circle", "Circle"], ["rounded", "Rounded"], ["square", "Square"]]],
+                              ["Photo placement", "photoPosition", [["header", "Header"], ["sidebar", "Sidebar", !hasSideColumn || current.template === "professional"]], false, effectivePhotoPosition],
+                              ["Sidebar width", "sidebarWidth", [["28", "Narrow · 28%"], ["32", "Balanced · 32%"], ["34", "Standard · 34%"], ["38", "Wide · 38%"]], !hasSideColumn],
+                              ["Section style", "sectionStyle", [["line", "Underline"], ["block", "Color blocks"], ["minimal", "Minimal"]]],
+                            ].map(([label, key, options, controlDisabled, displayValue]) => (
+                              <label key={key} className="block">
+                                <span className="mb-1.5 block text-[11px] font-semibold uppercase tracking-[0.13em] text-[#6d655d]">{label}</span>
+                                <select
+                                  className={selectCls + (controlDisabled ? " opacity-45" : "")}
+                                  value={displayValue ?? currentDesign[key]}
+                                  disabled={Boolean(controlDisabled)}
+                                  title={controlDisabled ? "This template has no side column" : undefined}
+                                  onChange={(event) => updateDesign(key, event.target.value)}
+                                >
+                                  {options.map(([value, name, disabled]) => <option key={value} value={value} disabled={Boolean(disabled)}>{name}</option>)}
+                                </select>
+                              </label>
+                            ));
+                          })()}
                           <label className="flex items-center gap-2.5 self-end pb-1">
                             <input type="checkbox" className="h-4 w-4 accent-[#c45c3a]" checked={currentDesign.showPhoto} onChange={(event) => updateDesign("showPhoto", event.target.checked)} />
                             <span className="text-sm font-semibold">Show profile photo</span>
