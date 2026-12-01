@@ -906,12 +906,15 @@
   padding:6px 9px !important;
   border:0 !important;
   border-radius:2px;
+  color:color-mix(in srgb, var(--resume-accent) 62%, #1c1a17) !important;
   background:color-mix(in srgb, var(--resume-accent) 13%, white) !important;
 }
 
 .rb-sections-minimal .rb-resume-section h3 {
+  padding:0 !important;
   border:0 !important;
   color:var(--resume-accent) !important;
+  background:none !important;
   font-size:calc(9px * var(--resume-font-scale,1)) !important;
   letter-spacing:.17em;
 }
@@ -1315,7 +1318,7 @@
 
 @media (max-width:800px) {.rb-preview-template-thumb .rb-resume-sheet { transform:scale(.105); margin-bottom:-1000px; }}
 
-@media print {@page { size:A4; margin:0; }
+@media print {@page { size:A4; margin:14mm 0; }
 /* Hide every element that is not the live preview or one of its ancestors.
      Only applies while a live preview exists, so ordinary page printing from
      other views is unaffected. */
@@ -1365,20 +1368,28 @@
     height:auto !important;
     max-height:none !important;
     margin:0 !important;
-    padding:16mm 17mm !important;
+    /* Vertical page margins come from @page — keeping them as cloned
+       padding here would leave a padding-only fragment (a blank page)
+       whenever a keep-with-next break lands early at a page boundary. */
+    padding:0 17mm !important;
     overflow:visible !important;
     box-shadow:none !important;
     transform:none !important;
     break-after:auto !important;
     page-break-after:auto !important;
-    /* Repeat the sheet's padding and borders at every page break so each
-       printed page keeps proper top, bottom and side margins instead of
+    /* Repeat the sheet's side padding and borders at every page break so
+       continuation pages keep proper indents and accents instead of
        running text to the paper edge. */
     box-decoration-break:clone;
     -webkit-box-decoration-break:clone;
     print-color-adjust:exact;
     -webkit-print-color-adjust:exact;
   }
+/* Column bottom padding is trailing space inside the sheet — in print it
+     only extends the tail fragment, which can spill into a stray blank
+     page. The @page bottom margin already supplies the visual gap. */
+  .rb-live-preview .rb-resume-sheet .rb-resume-main,
+  .rb-live-preview .rb-resume-sheet .rb-resume-sidebar { padding-bottom:0 !important; }
 /* Sidebar templates: repeat the sidebar background on continuation pages. */
   .rb-live-preview .rb-resume-sidebar {
     box-decoration-break:clone;
@@ -1394,35 +1405,23 @@
     page-break-inside:avoid;
   }
 .rb-resume-section h3 { break-after:avoid-page; page-break-after:avoid; }
-/* Continuation-page headroom: elements that land at the top of a printed
-     page keep their padding-top there, while the compensating negative
-     margin truncates at fragment ends — so every gap inside a page stays
-     pixel-identical and each break gains ~6mm of air. The pair is applied
-     uniformly to headers, sections, section children and sidebar blocks
-     so no boundary is left uncompensated. */
-  .rb-live-preview .rb-resume-header,
-  .rb-live-preview .rb-resume-section,
-  .rb-live-preview .rb-resume-section > *,
-  .rb-live-preview .rb-resume-sidebar > *,
-  .rb-live-preview .rb-professional-aside > * {
-    padding-top:6mm;
-    margin-bottom:-6mm;
-  }
-/* Elements that open a container's content have no previous sibling to
-     cancel their padding — pull them up by the same amount instead. */
-  .rb-live-preview .rb-resume-header:first-child,
-  .rb-live-preview .rb-resume-sidebar ~ .rb-resume-main > *:first-child,
-  .rb-live-preview .rb-professional-main > *:first-child,
-  .rb-live-preview .rb-professional-aside > *:first-child,
-  .rb-live-preview .rb-resume-sidebar > *:first-child,
-  .rb-live-preview .rb-resume-section > *:first-child {
-    margin-top:-6mm;
-  }
-  .rb-live-preview .rb-template-swiss .rb-resume-entry { margin-bottom:calc(13px - 6mm); }
-/* Timeline markers are anchored to the box edge — keep them aligned with
-     the content that padding-top just shifted down. */
-  .rb-live-preview .rb-template-chrono .rb-resume-entry::before { top:calc(3px + 6mm); }
-  .rb-live-preview .rb-template-vertical .rb-resume-section::before { top:calc(1px + 6mm); }
+/* Pagination keep-rules: an entry's title row and link chips stay attached
+     to the content that follows them, so a record that is too tall to fit
+     the remaining space still breaks cleanly instead of stranding its head. */
+  .rb-resume-entry-top,
+  .rb-resume-subline,
+  .rb-resume-links { break-after:avoid-page; page-break-after:avoid; }
+/* Keep short block-level groups whole — a wrapped skills row or a sidebar
+     block must not split mid-row at a page edge. */
+  .rb-resume-skill-list,
+  .rb-resume-sidebar .rb-sidebar-block { break-inside:avoid-page; page-break-inside:avoid; }
+/* A paragraph that legitimately crosses a page boundary never leaves a
+     lone line stranded on either side. */
+  .rb-resume-section p { orphans:2; widows:2; }
+/* Continuation pages already inherit the sheet's padding through
+     box-decoration-break:clone, so no compensating margins are needed —
+     a negative-margin pair would overlap every heading's background onto
+     the last line of the section above it. */
 .rb-resume-entry p,
   .rb-resume-section li { overflow-wrap:anywhere; }}
 

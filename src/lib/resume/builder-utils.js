@@ -84,10 +84,46 @@ export function itemLinks(item) {
   return out;
 }
 
+// Common misspellings of the generated label vocabulary — a label captured
+// from a CV or typed by hand is corrected word-by-word so an obvious typo
+// ("Wesbite Link") never reaches the rendered document.
+const LABEL_WORD_FIXES = {
+  wesbite: "Website",
+  webiste: "Website",
+  websit: "Website",
+  webaite: "Website",
+  githb: "GitHub",
+  gihub: "GitHub",
+  gthub: "GitHub",
+  gitub: "GitHub",
+  likdin: "LinkedIn",
+  linkdin: "LinkedIn",
+  linkedn: "LinkedIn",
+  googel: "Google",
+  gogle: "Google",
+  paly: "Play",
+  sore: "Store",
+  strore: "Store",
+  repostiory: "Repository",
+  repsitory: "Repository",
+  repoitory: "Repository",
+  documenation: "Documentation",
+  documention: "Documentation",
+  portfoilo: "Portfolio",
+  portflio: "Portfolio",
+};
+
+export function sanitizeLinkLabel(label) {
+  const text = String(label || "").trim();
+  if (!text) return text;
+  const fixed = text.split(/(\s+)/).map((word) => LABEL_WORD_FIXES[word.toLowerCase()] || word).join("");
+  return fixed === text ? text : fixed;
+}
+
 // The label to display for a link entry — the user's manual label wins, else
 // the auto-detected one, else the context fallback.
 export function linkLabel(entry, fallback) {
-  const custom = String(entry?.label || "").trim();
+  const custom = sanitizeLinkLabel(entry?.label);
   if (custom) return custom;
   return autoLinkLabel(entry?.url, fallback);
 }
