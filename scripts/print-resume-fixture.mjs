@@ -9,7 +9,8 @@ import WebSocket from "ws";
 const CHROME = "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome";
 const args = process.argv.slice(2);
 const measureMode = args.includes("--measure");
-const [out, fixtureKey = "syed"] = args.filter((a) => a !== "--measure");
+const hdrMode = args.includes("--headers");
+const [out, fixtureKey = "syed"] = args.filter((a) => !a.startsWith("--"));
 const BASE = "http://localhost:3000/resume-builder";
 
 const photo = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="80" height="80"><rect width="80" height="80" rx="40" fill="#5b7fa6"/><text x="40" y="50" font-size="28" text-anchor="middle" fill="#fff" font-family="Arial">SH</text></svg>');
@@ -118,6 +119,10 @@ if (measureMode) {
     const r = (el) => { const b = el.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), h: Math.round(b.height) } };
     const sheetB = sheet.getBoundingClientRect();
     const probe = { sheetHeight: Math.round(sheetB.height), sheetTop: Math.round(sheetB.top), pageH: Math.round(sheetB.width / 210 * 297), items: [] };
+    for (const ch of sheet.children) {
+      const cs = getComputedStyle(ch);
+      probe["child:" + String(ch.className).slice(0, 40)] = { mb: cs.marginBottom, h: Math.round(ch.getBoundingClientRect().height) };
+    }
     const seen = new Set();
     for (const el of sheet.querySelectorAll("*")) {
       const b = el.getBoundingClientRect();
@@ -133,7 +138,7 @@ if (measureMode) {
   console.log(JSON.stringify(result?.value, null, 1));
   ws.close(); chrome.kill(); process.exit(0);
 }
-const pdf = await send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0 });
+const pdf = await send("Page.printToPDF", { printBackground: true, preferCSSPageSize: true, marginTop: 0, marginBottom: 0, marginLeft: 0, marginRight: 0, displayHeaderFooter: hdrMode });
 fs.writeFileSync(out, Buffer.from(pdf.data, "base64"));
 console.log("saved", out);
 ws.close();

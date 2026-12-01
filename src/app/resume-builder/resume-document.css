@@ -1318,7 +1318,7 @@
 
 @media (max-width:800px) {.rb-preview-template-thumb .rb-resume-sheet { transform:scale(.105); margin-bottom:-1000px; }}
 
-@media print {@page { size:A4; margin:14mm 0; }
+@media print {@page { size:A4; margin:8mm 0; }
 /* Hide every element that is not the live preview or one of its ancestors.
      Only applies while a live preview exists, so ordinary page printing from
      other views is unaffected. */
@@ -1368,33 +1368,36 @@
     height:auto !important;
     max-height:none !important;
     margin:0 !important;
-    /* Vertical page margins come from @page — keeping them as cloned
-       padding here would leave a padding-only fragment (a blank page)
-       whenever a keep-with-next break lands early at a page boundary. */
-    padding:0 17mm !important;
+    /* The 8mm @page margin supplies per-page margins that cannot fragment
+       (and stays under Chrome's ~10mm header/footer threshold so the
+       browser's date/title/URL/page-number chrome is suppressed). The
+       cloned padding adds the rest of the visual margin per fragment —
+       kept small at the bottom so the padding-and-border tail cannot
+       spill into a decorations-only blank page. */
+    padding:8mm 17mm 4mm !important;
     overflow:visible !important;
     box-shadow:none !important;
     transform:none !important;
     break-after:auto !important;
     page-break-after:auto !important;
-    /* Repeat the sheet's side padding and borders at every page break so
-       continuation pages keep proper indents and accents instead of
+    /* Repeat the sheet's padding and borders at every page break so each
+       printed page keeps proper top, bottom and side margins instead of
        running text to the paper edge. */
     box-decoration-break:clone;
     -webkit-box-decoration-break:clone;
     print-color-adjust:exact;
     -webkit-print-color-adjust:exact;
   }
-/* Column bottom padding is trailing space inside the sheet — in print it
-     only extends the tail fragment, which can spill into a stray blank
-     page. The @page bottom margin already supplies the visual gap. */
-  .rb-live-preview .rb-resume-sheet .rb-resume-main,
-  .rb-live-preview .rb-resume-sheet .rb-resume-sidebar { padding-bottom:0 !important; }
 /* Sidebar templates: repeat the sidebar background on continuation pages. */
   .rb-live-preview .rb-resume-sidebar {
     box-decoration-break:clone;
     -webkit-box-decoration-break:clone;
   }
+/* Column bottom padding is trailing space inside the sheet — in print it
+     only extends the tail fragment, which can spill into a stray blank
+     page. The sheet's own cloned padding supplies the visual gap. */
+  .rb-live-preview .rb-resume-sheet .rb-resume-main,
+  .rb-live-preview .rb-resume-sheet .rb-resume-sidebar { padding-bottom:0 !important; }
 .rb-resume-section {
     break-inside:auto !important;
     page-break-inside:auto !important;
