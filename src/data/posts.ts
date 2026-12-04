@@ -2099,7 +2099,7 @@ export const posts: BlogPost[] = [
     publishedAt: "2026-12-03T07:04:20.000Z"
   },
   {
-    "id": "b35",
+    "id": "b40",
     "slug": "customer-portal-development-business-buyers-guide",
     "title": "Customer Portal Development: A Practical Business Buyer’s Guide",
     "excerpt": "Plan a secure customer portal around real user journeys, permissions, integrations and measurable outcomes. Learn what to scope and require from a development partner.",
