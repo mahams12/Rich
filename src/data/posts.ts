@@ -2188,7 +2188,6 @@ export const posts: BlogPost[] = [
     createdAt: "2026-12-04T11:30:00.000Z",
     publishedAt: "2026-12-04T11:30:00.000Z"
   },
-,
 
   {
     id: "novexa-20261207-custom-crm-development",
