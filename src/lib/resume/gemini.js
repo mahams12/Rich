@@ -7,7 +7,13 @@ const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 // unavailable, the next one is tried before giving up. The *-latest aliases
 // track whatever model Google currently serves, so they make a good last
 // resort when fixed versions are retired.
-export const GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite", "gemini-flash-latest"];
+export const GEMINI_MODELS = [
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+];
 
 const REQUEST_TIMEOUT_MS = 15000;
 const MAX_KEYWORDS = 40;
@@ -155,7 +161,7 @@ async function callGemini(model, body, apiKey, fetchImpl) {
   throw new GeminiError(`gemini ${model} failed (${status}): ${detail.slice(0, 160)}`, { status, fatal });
 }
 
-// Runs the model chain. Throws GeminiError if every model fails.
+// Runs the model pool. Throws GeminiError if every model fails.
 export async function analyzeWithGemini({ jobDescription, resumeText = "", apiKey, fetchImpl = fetch }) {
   if (!apiKey) throw new GeminiError("GEMINI_API_KEY is not configured", { fatal: true });
   if (!jobDescription || !String(jobDescription).trim()) throw new GeminiError("job description is empty", { fatal: true });
@@ -164,20 +170,24 @@ export async function analyzeWithGemini({ jobDescription, resumeText = "", apiKe
     contents: [{ parts: [{ text: buildKeywordPrompt(String(jobDescription).slice(0, 30000), String(resumeText).slice(0, 30000)) }] }],
     generationConfig: { responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 2048 },
   };
+  // Race the whole pool — model versions have separate capacity pools, so
+  // during a partial outage the first healthy model wins instead of burning
+  // a full timeout per dead model in a serial chain.
   const errors = [];
-  for (const model of GEMINI_MODELS) {
-    try {
-      const payload = await callGemini(model, body, apiKey, post);
-      const text = payload?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
-      const parsed = normalizeKeywordResult(extractJson(text));
-      if (!parsed.jdKeywords.length) throw new GeminiError(`gemini ${model} returned no keywords`);
-      return { ...parsed, ...enrichKeywordDetails(parsed, String(jobDescription)), source: "gemini", model };
-    } catch (error) {
-      errors.push(error.message || String(error));
-      if (error && error.fatal) break;
-    }
+  const attempt = (model) =>
+    callGemini(model, body, apiKey, post)
+      .then((payload) => {
+        const text = payload?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
+        const parsed = normalizeKeywordResult(extractJson(text));
+        if (!parsed.jdKeywords.length) throw new GeminiError(`gemini ${model} returned no keywords`);
+        return { ...parsed, ...enrichKeywordDetails(parsed, String(jobDescription)), source: "gemini", model };
+      })
+      .catch((error) => { errors.push(error.message || String(error)); throw error; });
+  try {
+    return await Promise.any(GEMINI_MODELS.map(attempt));
+  } catch {
+    throw new GeminiError("all gemini models failed: " + errors.join(" | "));
   }
-  throw new GeminiError("all gemini models failed: " + errors.join(" | "));
 }
 
 // Deterministic local analysis — same result shape, no network. Powered by

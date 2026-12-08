@@ -54,20 +54,21 @@ test("normalizeKeywordResult cleans, dedupes and caps lists", () => {
   assert.equal(out.suggestions[0].term, "kubernetes");
 });
 
-test("analyzeWithGemini returns parsed keywords on first model", async () => {
+test("analyzeWithGemini returns parsed keywords from the first healthy model", async () => {
   const calls = [];
   const res = await analyzeWithGemini({
     jobDescription: JD, resumeText: RESUME, apiKey: "k",
     fetchImpl: async (url, opts) => { calls.push(url); return geminiOk()(url, opts); },
   });
   assert.equal(res.source, "gemini");
+  // The whole pool races; identical instant mocks settle in creation order.
   assert.equal(res.model, GEMINI_MODELS[0]);
   assert.deepEqual(res.missingKeywords, ["kubernetes", "ci/cd"]);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, GEMINI_MODELS.length);
   assert.ok(calls[0].includes(GEMINI_MODELS[0]));
 });
 
-test("analyzeWithGemini falls back to the next model on 429/5xx", async () => {
+test("analyzeWithGemini a 429/5xx model loses the race to a healthy one", async () => {
   const seen = [];
   const res = await analyzeWithGemini({
     jobDescription: JD, resumeText: RESUME, apiKey: "k",
@@ -79,10 +80,10 @@ test("analyzeWithGemini falls back to the next model on 429/5xx", async () => {
     },
   });
   assert.equal(res.model, GEMINI_MODELS[1]);
-  assert.deepEqual(seen, [GEMINI_MODELS[0], GEMINI_MODELS[1]]);
+  assert.deepEqual(seen, GEMINI_MODELS); // every pool member is tried in parallel
 });
 
-test("analyzeWithGemini does not retry other models on fatal auth errors", async () => {
+test("analyzeWithGemini rejects when every model hits a fatal auth error", async () => {
   const seen = [];
   await assert.rejects(
     analyzeWithGemini({
@@ -91,7 +92,7 @@ test("analyzeWithGemini does not retry other models on fatal auth errors", async
     }),
     (e) => e instanceof GeminiError,
   );
-  assert.equal(seen.length, 1);
+  assert.equal(seen.length, GEMINI_MODELS.length);
 });
 
 test("analyzeWithGemini throws after every model fails", async () => {
@@ -109,18 +110,19 @@ test("analyzeWithGemini rejects empty JD and missing key", async () => {
   await assert.rejects(analyzeWithGemini({ jobDescription: JD }), /GEMINI_API_KEY/);
 });
 
-test("analyzeWithGemini treats a no-keyword model reply as failure and falls back", async () => {
+test("analyzeWithGemini treats a no-keyword model reply as failure and another model wins", async () => {
   const seen = [];
   const res = await analyzeWithGemini({
     jobDescription: JD, apiKey: "k",
     fetchImpl: async (url) => {
-      seen.push(url);
-      if (seen.length === 1) return geminiOk('{"jdKeywords":[],"missingKeywords":[]}')(url);
+      const model = url.split("/models/")[1].split(":")[0];
+      seen.push(model);
+      if (model === GEMINI_MODELS[0]) return geminiOk('{"jdKeywords":[],"missingKeywords":[]}')(url);
       return geminiOk()(url);
     },
   });
   assert.equal(res.model, GEMINI_MODELS[1]);
-  assert.equal(seen.length, 2);
+  assert.equal(seen.length, GEMINI_MODELS.length);
 });
 
 test("analyzeLocally matches and misses against resume text", () => {
