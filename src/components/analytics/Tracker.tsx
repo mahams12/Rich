@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { hasAnalyticsConsent } from "@/lib/consent";
+import { isInternalHost } from "@/lib/analytics";
 import { useApp } from "@/components/providers/AppProvider";
 import { isAdminEmail } from "@/lib/firebase/config";
 
@@ -47,8 +48,15 @@ function utm() {
 }
 
 let isAdmin = false;
+// Dev hosts never reach prod analytics (the endpoint shares the live
+// Firestore project), and the nx_no_track cookie opts a browser out
+// across every novexahub subdomain.
+function trackingDisabled() {
+  if (typeof window === "undefined") return false;
+  return isInternalHost(window.location.hostname) || document.cookie.includes("nx_no_track=1");
+}
 function send(payload: Record<string, unknown>) {
-  if (!hasAnalyticsConsent() || isAdmin) return;
+  if (!hasAnalyticsConsent() || isAdmin || trackingDisabled()) return;
   const body = JSON.stringify({ vid: vid(), sid: sid(), ...payload });
   if (navigator.sendBeacon) { navigator.sendBeacon("/api/track", new Blob([body], { type: "application/json" })); return; }
   fetch("/api/track", { method: "POST", headers: { "Content-Type": "application/json" }, body, keepalive: true }).catch(() => undefined);

@@ -7,7 +7,7 @@ import { useApp } from "@/components/providers/AppProvider";
 import { isStudioAdmin } from "@/lib/admin";
 import { AdminGate, AdminNav } from "../AdminBits";
 import { Section } from "@/components/ui/Button";
-import type { AnalyticsEvent } from "@/lib/analytics";
+import { isInternalEvent, type AnalyticsEvent } from "@/lib/analytics";
 
 const DAY = 86400000;
 
@@ -41,9 +41,34 @@ function Table({ title, rows, extra }: { title: string; rows: [string, number][]
 
 export function AnalyticsView() {
   const { user, ready } = useApp();
-  const [events, setEvents] = useState<AnalyticsEvent[]>([]);
+  const [rawEvents, setRawEvents] = useState<AnalyticsEvent[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [now, setNow] = useState(0);
+  const [myHash, setMyHash] = useState<string | null>(null);
+  const [optedOut, setOptedOut] = useState(false);
+
+  // The owner's hashed IP — events from it are hidden from every aggregate,
+  // including historical data.
+  useEffect(() => {
+    const t = setTimeout(() => setOptedOut(document.cookie.includes("nx_no_track=1")), 0);
+    fetch("/api/track/me")
+      .then((r) => r.json())
+      .then((d) => setMyHash(d?.ipHash || null))
+      .catch(() => undefined);
+    return () => clearTimeout(t);
+  }, []);
+
+  const toggleOptOut = async () => {
+    const off = !document.cookie.includes("nx_no_track=1");
+    try {
+      await fetch("/api/track/opt-out", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ off }),
+      });
+    } catch { /* still update locally */ }
+    setOptedOut(off);
+  };
 
   useEffect(() => {
     const first = setTimeout(() => setNow(Date.now()), 0);
@@ -68,7 +93,7 @@ export function AnalyticsView() {
           query(collection(db, "analyticsEvents"), where("createdAt", ">=", since), orderBy("createdAt", "desc"), limit(1000)),
         );
         if (cancelled) return;
-        setEvents(snap.docs.map((d) => d.data() as AnalyticsEvent));
+        setRawEvents(snap.docs.map((d) => d.data() as AnalyticsEvent));
         setLoaded(true);
       } catch {
         if (!cancelled) setLoaded(true);
@@ -80,6 +105,9 @@ export function AnalyticsView() {
   }, [allowed]);
 
   const stats = useMemo(() => {
+    // Filter internal/dev traffic and the owner's own sessions before any
+    // aggregation — localhost referrers and the admin's current IP.
+    const events = rawEvents.filter((e) => !isInternalEvent(e) && (!myHash || e.ipHash !== myHash));
     const at = (e: AnalyticsEvent) => new Date(e.createdAt).getTime();
     const pvs = events.filter((e) => e.kind === "pageview");
     const conv = events.filter((e) => e.kind === "conversion");
@@ -148,14 +176,26 @@ export function AnalyticsView() {
       live: events.slice(0, 15),
       dc: events.filter((e) => e.dataCenter).length,
     };
-  }, [events, now]);
+  }, [rawEvents, myHash, now]);
 
   return (
     <Section className="max-w-6xl">
       <AdminGate>
         <AdminNav />
-        <h1 className="display text-3xl">Website analytics</h1>
-        <p className="mt-1 text-sm text-muted">Visitor intelligence · bots filtered · locations approximate · last 30 days</p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="display text-3xl">Website analytics</h1>
+            <p className="mt-1 text-sm text-muted">Visitor intelligence · bots filtered · your visits hidden · locations approximate · last 30 days</p>
+          </div>
+          <button
+            type="button"
+            onClick={toggleOptOut}
+            title="Stops this browser sending analytics on every novexahub domain, and hides events from your current IP network-wide"
+            className={"rounded-full border px-3.5 py-1.5 text-[11px] font-bold transition " + (optedOut ? "border-emerald-600/40 bg-emerald-50 text-emerald-800" : "border-black/15 bg-white text-muted hover:text-ink")}
+          >
+            {optedOut ? "My visits: excluded ✓" : "Exclude my visits"}
+          </button>
+        </div>
 
         {!loaded ? (
           <div className="mt-16 flex justify-center"><div className="h-10 w-10 animate-spin rounded-full border-2 border-black/10 border-t-[#a14b30]" /></div>

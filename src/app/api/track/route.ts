@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { isBot, isDataCenterAsn, parseUa, type AnalyticsEvent } from "@/lib/analytics";
+import { hashIp, isBot, isDataCenterAsn, parseUa, requestIp, type AnalyticsEvent } from "@/lib/analytics";
 
 const PROJECT = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "novexahub-live";
 const FS = `https://firestore.googleapis.com/v1/projects/${PROJECT}/databases/(default)/documents/analyticsEvents`;
@@ -16,11 +16,6 @@ async function geo(req: Request): Promise<Partial<CfLike>> {
     const country = req.headers.get("cf-ipcountry") || undefined;
     return { country };
   }
-}
-
-async function hashIp(ip: string) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + ":nx-a"));
-  return Array.from(new Uint8Array(buf)).slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function fsFields(e: AnalyticsEvent) {
@@ -48,7 +43,7 @@ export async function POST(req: Request) {
 
     const { device, os, browser } = parseUa(ua);
     const g = await geo(req);
-    const ip = req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0] || "";
+    const ip = requestIp(req);
     const event: AnalyticsEvent = {
       kind: body.kind,
       vid: String(body.vid).slice(0, 64),

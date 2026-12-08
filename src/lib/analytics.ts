@@ -62,3 +62,36 @@ export function parseUa(ua: string) {
 export function isDataCenterAsn(asn: number | undefined) {
   return !!asn && DC_ASNS.has(asn);
 }
+
+// Salted, truncated IP hash — correlates a visitor across events without
+// storing a raw address. Used for dedupe and the "exclude my visits" filter.
+export async function hashIp(ip: string) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip + ":nx-a"));
+  return Array.from(new Uint8Array(buf)).slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export function requestIp(req: Request) {
+  return req.headers.get("cf-connecting-ip") || req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+}
+
+// Dev/internal hostnames — dev-server pageviews must never reach production
+// analytics (the track endpoint falls back to the live Firestore project).
+const INTERNAL_HOST = /^(localhost|127\.\d+\.\d+\.\d+|0\.0\.0\.0|\[?::1\]?|192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[01])\.\d+\.\d+|.*\.localhost|.*\.local)$/i;
+
+export function isInternalHost(hostname: string | undefined | null) {
+  return !!hostname && INTERNAL_HOST.test(hostname);
+}
+
+// True when an event came from a dev/internal origin — its referrer or
+// utm_source points at a local hostname.
+export function isInternalEvent(e: Pick<AnalyticsEvent, "referrer" | "source">) {
+  for (const raw of [e.source, e.referrer]) {
+    if (!raw) continue;
+    try {
+      if (isInternalHost(new URL(raw.includes("://") ? raw : `https://${raw}`).hostname)) return true;
+    } catch {
+      if (isInternalHost(raw)) return true;
+    }
+  }
+  return false;
+}
