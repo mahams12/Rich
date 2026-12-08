@@ -172,6 +172,89 @@ test("writing polish: filler, wordiness, punctuation, first person, dedupe", () 
   assert.equal(e.after, "Built REST endpoints.\nImproved p95 latency.");
 });
 
+// ── Grammar-aware rewrites (regression: real review-dialog defects) ─────────
+
+test("weak openers before gerunds convert the gerund, not the phrase", () => {
+  const r = {
+    skills: [],
+    experience: [{
+      role: "Full Stack Software Engineer", company: "Vezeon PVT LTD",
+      details: "Responsible for designing, developing, and maintaining mobile applications and websites.",
+    }],
+    projects: [],
+  };
+  const e = changeOf(buildOptimizationPlan(r, jdEntries()), "exp-0");
+  assert.ok(e, "weak opener should be rewritten");
+  assert.equal(e.after, "Designed, developed, and maintained mobile applications and websites.");
+  assert.ok(!/\b(?:Owned|responsible)\b/i.test(e.after), "broken 'Owned designing' rewrite");
+});
+
+test("unconvertible gerunds drop the prefix instead of a verb-gerund mashup", () => {
+  const r = {
+    skills: [],
+    experience: [
+      { role: "Intern", company: "X", details: "Was involved in building test cases.\nResponsible for researching new tooling.\nResponsible for being the on-call contact." },
+    ],
+    projects: [],
+  };
+  const e = changeOf(buildOptimizationPlan(r, jdEntries()), "exp-0");
+  // "researching" converts regularly → "Researched"; "being" cannot → the
+  // participle opener is kept rather than producing "Owned being …".
+  assert.equal(e.after, "Built test cases.\nResearched new tooling.\nBeing the on-call contact.");
+});
+
+test("phantom diffs never surface: whitespace/punctuation-only changes are suppressed", () => {
+  const r = {
+    skills: [],
+    experience: [],
+    projects: [
+      { name: "KyberQ", details: "Developed KyberQ, a privacy-focused mobile application. " },
+      { name: "TaxCounter", details: "Developed TaxCounter, a web-based tax calculation platform" },
+    ],
+  };
+  const p = buildOptimizationPlan(r, jdEntries());
+  assert.ok(!changeOf(p, "proj-0"), "trailing whitespace must not produce a suggestion");
+  assert.ok(!changeOf(p, "proj-1"), "a bare terminal period is not worth a review row");
+  for (const ch of p.changes) {
+    assert.notEqual(
+      ch.after.replace(/[^\p{L}\p{N}]+/gu, " ").trim(),
+      ch.before.replace(/[^\p{L}\p{N}]+/gu, " ").trim(),
+      `${ch.id} differs only in punctuation/whitespace`,
+    );
+  }
+});
+
+test("mid-sentence article casing is corrected without touching acronyms", () => {
+  const r = {
+    skills: [],
+    experience: [],
+    projects: [{ name: "SafeApp", details: "Built SafeApp, A feature-rich secure messaging app." }],
+  };
+  const proj = changeOf(buildOptimizationPlan(r, jdEntries()), "proj-0");
+  assert.equal(proj.after, "Built SafeApp, a feature-rich secure messaging app.");
+});
+
+test("repeated bullet openers inside one entry get synonymous alternates", () => {
+  const r = {
+    skills: [],
+    experience: [],
+    projects: [{ name: "Mono", details: "Developed the API.\nDeveloped the dashboard.\nDeveloped the CLI tool." }],
+  };
+  const e = changeOf(buildOptimizationPlan(r, jdEntries()), "proj-0");
+  assert.equal(e.after, "Developed the API.\nEngineered the dashboard.\nCreated the CLI tool.");
+  assert.equal(e.why.filter((w) => w.includes("varied repeated opener")).length, 2);
+});
+
+test("identical bullets are still dropped, not kept as re-worded duplicates", () => {
+  const r = {
+    skills: [],
+    experience: [],
+    projects: [{ name: "Dup", details: "Developed the API.\nDeveloped the API.\nBuilt the CLI." }],
+  };
+  const e = changeOf(buildOptimizationPlan(r, jdEntries()), "proj-0");
+  assert.equal(e.after, "Developed the API.\nBuilt the CLI.");
+});
+
 test("unsupported JD terms never appear in any proposed text", () => {
   const p = plan();
   const allText = p.changes.map((c) => c.after).join("\n").toLowerCase();
