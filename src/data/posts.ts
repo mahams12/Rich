@@ -2337,7 +2337,7 @@ export const posts: BlogPost[] = [
     "publishedAt": "2026-12-07T16:30:00.000Z"
   }
   {
-    "id": "b36",
+    "id": "b43",
     "slug": "business-intelligence-dashboard-development-buyer-guide",
     "cover": "/blog-covers/business-intelligence-dashboard-development-buyer-guide.svg",
     "title": "Business Intelligence Dashboard Development: A Buyer’s Guide",
