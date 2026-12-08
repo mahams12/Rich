@@ -2335,7 +2335,7 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-07T16:30:00.000Z",
     "publishedAt": "2026-12-07T16:30:00.000Z"
-  }
+  },
   {
     "id": "b43",
     "slug": "business-intelligence-dashboard-development-buyer-guide",
