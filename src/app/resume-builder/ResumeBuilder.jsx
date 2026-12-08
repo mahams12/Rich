@@ -17,7 +17,7 @@ import {
   validateResumeJson,
 } from "@/lib/resume/parser";
 import { analyzeJobDescription, matchKeywordsToResume, normalizeTermText, termVariants, displayTerm, keywordPriorityReason, extractResumeKeywords, canonicalTerm, isLexiconTerm, keywordSub, dedupeTerms, stripSkillLabel, SUBCATEGORY_ORDER, SUBCATEGORY_LABELS } from "@/lib/resume/keywords";
-import { buildOptimizationPlan, applyOptimizationPlan, resolveJdEntries } from "@/lib/resume/optimize";
+import { buildOptimizationPlan, applyOptimizationPlan, applyGapPlacements, gapClauseFor, resolveJdEntries } from "@/lib/resume/optimize";
 import {
   applyLinks,
   autoLinkLabel,
@@ -996,6 +996,7 @@ export default function ResumeBuilder() {
   const [replaceReview, setReplaceReview] = useState(false);
   const [optimizeReview, setOptimizeReview] = useState(false);
   const [optimizeSelected, setOptimizeSelected] = useState(null); // Set<changeId>
+  const [optimizePlacements, setOptimizePlacements] = useState({}); // gapTerm → "skills" | "proj-<i>"
   const [optimizeBackup, setOptimizeBackup] = useState(null); // { id, snapshot }
   const [optimizeResult, setOptimizeResult] = useState(null); // post-apply report
   const pendingKwRefresh = useRef(false); // re-analyze once updated text lands
@@ -1687,8 +1688,9 @@ export default function ResumeBuilder() {
   // resume object so live preview and PDF update. A snapshot keeps the
   // pre-optimization content one click away.
   const openOptimize = () => {
-    if (!optimizePlan?.changes.length) { setToast("Nothing to optimize — your resume already covers this job description."); return; }
+    if (!optimizePlan?.changes.length && !optimizePlan?.unsupported.length) { setToast("Nothing to optimize — your resume already covers this job description."); return; }
     setOptimizeSelected(new Set(optimizePlan.changes.map((c) => c.id)));
+    setOptimizePlacements({});
     setOptimizeReview(true);
   };
 
@@ -1705,11 +1707,15 @@ export default function ResumeBuilder() {
   const confirmOptimize = (all) => {
     if (!optimizePlan) return;
     const ids = all ? optimizePlan.changes.map((c) => c.id) : [...(optimizeSelected || [])];
-    if (!ids.length) { setOptimizeReview(false); return; }
+    // User-directed gap placements: term → "skills" | "proj-<i>".
+    const placements = Object.entries(optimizePlacements || {})
+      .filter(([, dest]) => dest)
+      .map(([term, dest]) => ({ term, dest }));
+    if (!ids.length && !placements.length) { setOptimizeReview(false); return; }
     setOptimizeBackup({ id: current.id, snapshot: JSON.parse(JSON.stringify(current)) });
     // Snapshot the report before the write. "Added" means a JD term surfaced
-    // into the Skills list from evidence elsewhere in the resume — the only
-    // place terms may be added. Writing improvements add zero keywords.
+    // into the Skills list from evidence elsewhere in the resume, or a gap
+    // the user explicitly placed. Writing improvements add zero keywords.
     const appliedMap = new Map(); // term → sections the change wrote it into
     optimizePlan.changes.filter((ch) => ids.includes(ch.id)).forEach((ch) => {
       (ch.terms || []).forEach((t) => {
@@ -1724,23 +1730,32 @@ export default function ResumeBuilder() {
       const c = viaOf.get(term);
       if (surfacedTerms.has(term)) added.push({ display: c?.display || term, sections: [...sections] });
     }
+    const gapByTerm = new Map(optimizePlan.unsupported.map((u) => [u.term, u]));
+    for (const p of placements) {
+      const u = gapByTerm.get(p.term);
+      if (!u) continue;
+      const label = p.dest === "skills" ? "Skills" : `Projects — ${current.projects?.[parseInt(p.dest.slice(5), 10)]?.name || "Project"}`;
+      added.push({ display: u.display, sections: [label] });
+    }
+    const claimed = new Set(placements.map((p) => p.term));
     setOptimizeResult({
       added,
       alreadyPresent: optimizePlan.incorporable
         .filter((c) => !surfacedTerms.has(c.term))
         .map((c) => ({ display: c.display, sections: [...(appliedMap.get(c.term) || [])] })),
-      stillMissing: optimizePlan.unsupported.map((u) => u.display),
+      stillMissing: optimizePlan.unsupported.filter((u) => !claimed.has(u.term)).map((u) => u.display),
       changesApplied: ids.length,
       totalJd: jdEntriesResolved.length,
     });
-    updateCurrent((resume) => applyOptimizationPlan(resume, optimizePlan, ids));
+    updateCurrent((resume) => applyGapPlacements(applyOptimizationPlan(resume, optimizePlan, ids), optimizePlan, placements));
     setOptimizeReview(false);
     // Drop the stale API analysis — local matching against the updated resume
     // fills in instantly, then the API re-analysis (pendingKwRefresh) lands.
     setKwAnalysis(null);
     pendingKwRefresh.current = true;
     const n = ids.length;
-    setToast(`Resume optimized — ${n} change${n === 1 ? "" : "s"} applied${optimizePlan.unsupported.length ? ` · ${optimizePlan.unsupported.length} JD terms remain skill gaps` : ""}.`);
+    const remaining = optimizePlan.unsupported.length - placements.length;
+    setToast(`Resume optimized — ${n} change${n === 1 ? "" : "s"} applied${placements.length ? ` · ${placements.length} gap${placements.length === 1 ? "" : "s"} placed` : ""}${remaining > 0 ? ` · ${remaining} JD term${remaining === 1 ? "" : "s"} remain skill gaps` : ""}.`);
   };
 
   const undoOptimize = () => {
@@ -2581,7 +2596,7 @@ export default function ResumeBuilder() {
                                 <div className="border-b border-black/[0.06] px-5 py-4">
                                   <h3 className="text-base font-bold tracking-tight">Resume optimization — review before applying</h3>
                                   <p className="mt-1 text-[11px] leading-relaxed text-muted">
-                                    {optimizePlan.stats.matched} JD terms already in your resume{optimizePlan.incorporated.length ? <> · <span className="font-semibold text-emerald-700">{optimizePlan.incorporated.length} evidenced term{optimizePlan.incorporated.length === 1 ? "" : "s"} to list in Skills</span></> : ""}{optimizePlan.unsupported.length ? <> · <span className="font-semibold text-[#a14b30]">{optimizePlan.unsupported.length} have no resume evidence and will not be claimed</span></> : ""}
+                                    {optimizePlan.stats.matched} JD terms already in your resume{optimizePlan.incorporated.length ? <> · <span className="font-semibold text-emerald-700">{optimizePlan.incorporated.length} evidenced term{optimizePlan.incorporated.length === 1 ? "" : "s"} to list in Skills</span></> : ""}{optimizePlan.unsupported.length ? <> · <span className="font-semibold text-[#a14b30]">{optimizePlan.unsupported.length} have no resume evidence{(() => { const n = Object.values(optimizePlacements || {}).filter(Boolean).length; return n ? ` — ${n} assigned for placement` : " and will not be claimed"; })()}</span></> : ""}
                                   </p>
                                 </div>
                                 <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
@@ -2640,19 +2655,59 @@ export default function ResumeBuilder() {
                                   {optimizePlan.unsupported.length ? (
                                     <div className="rounded-xl border border-black/10 bg-[#faf8f5] p-3.5">
                                       <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-[#a14b30]">Skill gaps — not claimed</p>
-                                      <p className="mt-1 text-[11px] leading-relaxed text-muted">The JD asks for these, but your resume shows no evidence. They are <span className="font-semibold">not</span> added — decide whether you have relevant experience not yet documented.</p>
+                                      <p className="mt-1 text-[11px] leading-relaxed text-muted">The JD asks for these, but your resume shows no evidence. Nothing is claimed automatically — if you <span className="font-semibold">do</span> have the experience, choose where each term belongs.</p>
                                       <div className="mt-2 flex flex-wrap gap-1.5">
-                                        {optimizePlan.unsupported.map((u) => (
-                                          <span key={"u-" + u.term} title={keywordPriorityReason(u.priority)} className="rounded-full border border-black/15 bg-white px-2 py-0.5 text-[10px] font-semibold text-muted">{u.display}</span>
-                                        ))}
+                                        {optimizePlan.unsupported.map((u) => {
+                                          const dest = optimizePlacements?.[u.term] || "";
+                                          return (
+                                            <span key={"u-" + u.term} title={keywordPriorityReason(u.priority)} className={"inline-flex items-center overflow-hidden rounded-full border bg-white text-[10px] font-semibold " + (dest ? "border-emerald-500/50 text-emerald-800" : "border-black/15 text-muted")}>
+                                              <span className="py-0.5 pl-2">{u.display}</span>
+                                              <select
+                                                aria-label={`Add ${u.display} to`}
+                                                className={"cursor-pointer border-0 bg-transparent py-0.5 pl-1 pr-1.5 text-[10px] font-semibold outline-none " + (dest ? "text-emerald-700" : "text-muted")}
+                                                value={dest}
+                                                onChange={(e) => setOptimizePlacements((m) => {
+                                                  const next = { ...(m || {}) };
+                                                  if (e.target.value) next[u.term] = e.target.value; else delete next[u.term];
+                                                  return next;
+                                                })}
+                                              >
+                                                <option value="">Not adding</option>
+                                                <option value="skills">→ Skills list</option>
+                                                {(current.projects || []).map((p, i) => (
+                                                  <option key={"gpo-" + i} value={"proj-" + i}>→ {p.name || "Project " + (i + 1)}</option>
+                                                ))}
+                                              </select>
+                                            </span>
+                                          );
+                                        })}
                                       </div>
+                                      {Object.values(optimizePlacements || {}).some(Boolean) ? (
+                                        <div className="mt-2 space-y-1 border-t border-black/[0.06] pt-2">
+                                          {(() => {
+                                            const byDest = new Map();
+                                            for (const u of optimizePlan.unsupported) {
+                                              const dest = optimizePlacements?.[u.term];
+                                              if (!dest) continue;
+                                              if (!byDest.has(dest)) byDest.set(dest, []);
+                                              byDest.get(dest).push(u);
+                                            }
+                                            return [...byDest.entries()].map(([dest, entries]) => (
+                                              <p key={"gp-" + dest} className="text-[10px] leading-relaxed text-muted">
+                                                <span className="font-semibold text-ink">{dest === "skills" ? "Skills list" : `Projects — ${current.projects?.[parseInt(dest.slice(5), 10)]?.name || "Project"}`}:</span>{" "}
+                                                {dest === "skills" ? `adds ${entries.map((e) => e.display).join(", ")}` : <>appends <span className="italic">“{gapClauseFor(entries)}”</span></>}
+                                              </p>
+                                            ));
+                                          })()}
+                                        </div>
+                                      ) : null}
                                     </div>
                                   ) : null}
-                                  <p className="text-[10px] leading-relaxed text-muted">Changes improve the writing of your actual experience — no keywords are injected into sentences and nothing is claimed without evidence. Nothing is written until you confirm, and the original stays recoverable via Undo optimization.</p>
+                                  <p className="text-[10px] leading-relaxed text-muted">Changes improve the writing of your actual experience — no keywords are injected into sentences automatically, and skill gaps are only claimed where you explicitly place them. Nothing is written until you confirm, and the original stays recoverable via Undo optimization.</p>
                                 </div>
                                 <div className="flex flex-wrap items-center gap-2 border-t border-black/[0.06] px-5 py-3.5">
                                   <button type="button" className={btnAccent + " !px-4 !py-2 text-xs"} onClick={() => confirmOptimize(true)}>Apply all changes</button>
-                                  <button type="button" className={btnGhost + " !px-4 !py-2 text-xs"} onClick={() => confirmOptimize(false)} disabled={!optimizeSelected || !optimizeSelected.size}>Apply selected ({optimizeSelected?.size || 0})</button>
+                                  <button type="button" className={btnGhost + " !px-4 !py-2 text-xs"} onClick={() => confirmOptimize(false)} disabled={(!optimizeSelected || !optimizeSelected.size) && !Object.values(optimizePlacements || {}).some(Boolean)}>Apply selected ({(optimizeSelected?.size || 0) + Object.values(optimizePlacements || {}).filter(Boolean).length})</button>
                                   <button type="button" className={btnGhost + " !px-4 !py-2 text-xs"} onClick={() => setOptimizeReview(false)}>Cancel</button>
                                 </div>
                               </div>

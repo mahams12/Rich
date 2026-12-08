@@ -5,7 +5,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeJobDescription, extractResumeKeywords } from "../src/lib/resume/keywords.js";
-import { applyOptimizationPlan, buildOptimizationPlan, resolveJdEntries } from "../src/lib/resume/optimize.js";
+import { applyOptimizationPlan, applyGapPlacements, buildOptimizationPlan, gapClauseFor, resolveJdEntries, weaveTermsIntoDetails } from "../src/lib/resume/optimize.js";
 
 // Resume modelled on the real imported CV — full-stack Flutter/web profile.
 const RESUME = {
@@ -253,6 +253,64 @@ test("identical bullets are still dropped, not kept as re-worded duplicates", ()
   };
   const e = changeOf(buildOptimizationPlan(r, jdEntries()), "proj-0");
   assert.equal(e.after, "Developed the API.\nBuilt the CLI.");
+});
+
+// ── User-directed gap claiming ──────────────────────────────────────────────
+
+test("gap placements: skills destination appends the display term once", () => {
+  const p = plan(); // kubernetes/docker/webrtc/ci-cd are unsupported here
+  const r = applyGapPlacements(RESUME, p, [{ term: "kubernetes", dest: "skills" }]);
+  assert.ok(r.skills.includes("Kubernetes"));
+  assert.equal(r.skills.length, RESUME.skills.length + 1);
+  // Unknown terms and empty placements are no-ops.
+  assert.equal(applyGapPlacements(RESUME, p, [{ term: "nope", dest: "skills" }]), RESUME);
+  assert.equal(applyGapPlacements(RESUME, p, []), RESUME);
+  assert.equal(RESUME.skills.length, 8, "original resume mutated");
+});
+
+test("gap placements: project destination weaves a closing clause", () => {
+  const p = plan();
+  const r = applyGapPlacements(RESUME, p, [
+    { term: "kubernetes", dest: "proj-0" },
+    { term: "docker", dest: "proj-0" },
+  ]);
+  const d = r.projects[0].details;
+  assert.ok(d.startsWith(RESUME.projects[0].details.trim()), "original text preserved");
+  assert.ok(/Built with Kubernetes and Docker\.$/.test(d), `clause woven in: ${d.slice(-80)}`);
+});
+
+test("weaveTermsIntoDetails: terminal punctuation, multi-line, dedupe, categories", () => {
+  // Missing terminal punctuation gets fixed before the clause is appended.
+  assert.equal(
+    weaveTermsIntoDetails("Developed the thing", [{ display: "Redis", category: "technical" }]),
+    "Developed the thing. Built with Redis."
+  );
+  // Appends to the last non-empty line of a bulleted block.
+  assert.equal(
+    weaveTermsIntoDetails("Built the API.\nShipped the CLI.\n", [{ display: "OAuth", category: "technical" }]),
+    "Built the API.\nShipped the CLI. Built with OAuth."
+  );
+  // Terms already named in the text are not claimed twice.
+  assert.equal(
+    weaveTermsIntoDetails("Built with Redis already.", [{ display: "Redis", category: "technical" }]),
+    "Built with Redis already."
+  );
+  // Practices/competencies use a different verb than technologies.
+  assert.equal(gapClauseFor([{ display: "Code Review", category: "competency" }]), "Applied Code Review.");
+  assert.equal(
+    gapClauseFor([{ display: "NestJS", category: "technical" }, { display: "Code Review", category: "competency" }]),
+    "Built with NestJS. Applied Code Review."
+  );
+  // Practice-shaped technical terms (sub: professional/engineering) read as
+  // "Applied" even when the lexicon files them under a technical category.
+  assert.equal(gapClauseFor([{ display: "Git Workflows", term: "git workflows", category: "technical" }]), "Applied Git Workflows.");
+});
+
+test("empty details still produce a grammatical paragraph", () => {
+  assert.equal(
+    weaveTermsIntoDetails("", [{ display: "Redis", category: "technical" }, { display: "OAuth", category: "technical" }]),
+    "Built with Redis and OAuth."
+  );
 });
 
 test("unsupported JD terms never appear in any proposed text", () => {

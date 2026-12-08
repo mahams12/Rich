@@ -491,3 +491,79 @@ export function applyOptimizationPlan(resume, plan, selectedIds) {
   }
   return draft;
 }
+
+// ── User-directed gap claiming ─────────────────────────────────────────────
+// A skill gap is never auto-claimed — but when the user says "I do have this,
+// put it here", the term may be added. Two destinations only: the Skills list,
+// or a specific project's details paragraph (woven in, not appended raw).
+
+// "A" / "A and B" / "A, B, and C"
+function joinEnglishList(items) {
+  const list = items.filter(Boolean);
+  if (list.length <= 1) return list[0] || "";
+  if (list.length === 2) return list[0] + " and " + list[1];
+  return list.slice(0, -1).join(", ") + ", and " + list[list.length - 1];
+}
+
+// Clause phrasing per gap category — a technology is "built with", a practice
+// or competency is "applied". Returns the full sentence(s) to append.
+export function gapClauseFor(entries) {
+  const PREFIX = { technical: "Built with", competency: "Applied", soft: "Demonstrated", role: "Experienced with" };
+  const groups = new Map();
+  for (const e of entries || []) {
+    // Practice-like terms ("code review", "git workflows") are lexicon-
+    // technical but read as practices in prose — phrase them "Applied".
+    const cat = e.category === "technical" && e.term && ["engineering", "professional"].includes(keywordSub(e.term))
+      ? "competency"
+      : PREFIX[e.category] ? e.category : "technical";
+    if (!groups.has(cat)) groups.set(cat, []);
+    groups.get(cat).push(e.display);
+  }
+  return [...groups.entries()].map(([cat, displays]) => `${PREFIX[cat]} ${joinEnglishList(displays)}.`).join(" ");
+}
+
+// Weave claimed terms into a project's details paragraph: appended as a
+// closing sentence after the last line's terminal punctuation. Terms already
+// named in the text are skipped so nothing is claimed twice.
+export function weaveTermsIntoDetails(details, entries) {
+  const text = String(details || "").trim();
+  const lower = text.toLowerCase();
+  const fresh = (entries || []).filter((e) => e.display && !lower.includes(e.display.toLowerCase()));
+  if (!fresh.length) return text;
+  const clause = gapClauseFor(fresh);
+  if (!text) return clause;
+  const lines = text.split("\n");
+  let i = lines.length - 1;
+  while (i > 0 && !lines[i].trim()) i--;
+  lines[i] = lines[i].trimEnd() + (/[.!?…:]$/.test(lines[i].trim()) ? " " : ". ") + clause;
+  return lines.join("\n");
+}
+
+// Apply user-chosen gap placements — [{ term, dest }] where dest is "skills"
+// or "proj-<index>". Returns a NEW resume; unknown terms/dests are ignored.
+export function applyGapPlacements(resume, plan, placements = []) {
+  const byTerm = new Map((plan?.unsupported || []).map((u) => [u.term, u]));
+  const grouped = new Map();
+  for (const p of placements || []) {
+    const u = byTerm.get(p?.term);
+    if (!u || !p.dest) continue;
+    if (!grouped.has(p.dest)) grouped.set(p.dest, []);
+    grouped.get(p.dest).push(u);
+  }
+  if (!grouped.size) return resume;
+  const draft = { ...resume };
+  for (const [dest, entries] of grouped) {
+    if (dest === "skills") {
+      const out = [...(draft.skills || [])];
+      for (const e of entries) if (!out.some((s) => sameTerm(s, e.display))) out.push(e.display);
+      draft.skills = out;
+    } else if (dest.startsWith("proj-")) {
+      const i = parseInt(dest.slice(5), 10);
+      if (Number.isInteger(i) && draft.projects?.[i]) {
+        draft.projects = draft.projects.map((p, j) =>
+          j === i ? { ...p, details: weaveTermsIntoDetails(p.details, entries) } : p);
+      }
+    }
+  }
+  return draft;
+}
