@@ -17,9 +17,10 @@ export async function POST(req: Request) {
       try {
         const result = await analyzeWithGemini({ jobDescription, resumeText, apiKey });
         return NextResponse.json({ ok: true, ...result });
-      } catch {
+      } catch (error) {
         // Gemini failed (rate limit, outage, bad response) — fall through to
         // the deterministic local analyser so the feature keeps working.
+        console.warn("[keywords] Gemini unavailable, using local analysis:", error instanceof Error ? error.message : error);
       }
     }
 
