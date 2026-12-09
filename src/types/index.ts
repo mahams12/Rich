@@ -90,7 +90,7 @@ export interface Review {
   createdAt?: string;
 }
 
-export type NoticeKind = "project" | "feature" | "sale" | "general";
+export type NoticeKind = "project" | "feature" | "sale" | "general" | "submission";
 
 export interface Notice {
   id: string;
@@ -98,6 +98,8 @@ export interface Notice {
   title: string;
   body: string;
   href?: string;
+  /** Set on userNotices docs — the recipient; absent on broadcast notices. */
+  email?: string;
   createdAt: string;
 }
 

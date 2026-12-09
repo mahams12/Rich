@@ -45,6 +45,7 @@ import {
   saveContact,
   saveCustomization,
   saveNotice,
+  saveUserNotice,
   saveOrder,
   savePost,
   saveProject,
@@ -57,6 +58,7 @@ import {
   subscribeCustomizations,
   subscribeFeedback,
   subscribeNotices,
+  subscribeUserNotices,
   subscribeOrders,
   subscribeCatalog,
   subscribeReviews,
@@ -111,6 +113,24 @@ function notifyBlogDecision(id: string) {
   })();
 }
 
+// In-app notification for the submitter, written to `userNotices` (targeted —
+// readable only by the recipient, unlike the broadcast `notices` collection).
+// Written from the admin's session; rules allow create for admins only.
+function sendSubmissionDecisionNotice(item: BlogSubmission, approved: boolean) {
+  const notice: Notice = {
+    id: uid("note"),
+    kind: "submission",
+    title: approved ? "Blog approved" : "Blog rejected",
+    body: approved
+      ? `Your blog "${item.title}" is approved and published on NovexaHub — check your submissions.`
+      : `Your blog "${item.title}" was rejected — check your submissions for the reason and resubmit options.`,
+    href: "/blogs/submissions",
+    email: item.email,
+    createdAt: new Date().toISOString(),
+  };
+  void saveUserNotice(notice).catch(() => undefined);
+}
+
 function applyShared(shared: SharedState, setters: {
   setProjects: (value: Project[]) => void;
   setPosts: (value: BlogPost[]) => void;
@@ -153,6 +173,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
   const [catalogReady, setCatalogReady] = useState(!remote);
   const [reviews, setReviews] = useState<Review[]>([]);
   const [notices, setNotices] = useState<Notice[]>([]);
+  const [personalNotices, setPersonalNotices] = useState<Notice[]>([]);
   const [toasts, setToasts] = useState<Toast[]>([]);
   const [checkout, setCheckout] = useState<CheckoutDraft | null>(null);
   const knownNoticeIds = useRef<Set<string>>(new Set());
@@ -268,6 +289,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
     if (!remote || !ready) return;
     if (!userEmail) {
       setNotices([]);
+      setPersonalNotices([]);
       setContacts([]);
       setCustomizations([]);
       setSubmissions([]);
@@ -276,6 +298,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       return;
     }
     const stopNotices = subscribeNotices(setNotices);
+    const stopPersonalNotices = subscribeUserNotices(userEmail, setPersonalNotices);
     const stopContacts = subscribeContacts(userEmail, adminScope, setContacts);
     const stopCustomizations = subscribeCustomizations(userEmail, adminScope, setCustomizations);
     const stopSubmissions = subscribeBlogSubmissions(userEmail, adminScope, setSubmissions, (error) =>
@@ -286,6 +309,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
     if (!adminScope) setFeedback([]);
     return () => {
       stopNotices();
+      stopPersonalNotices();
       stopContacts();
       stopCustomizations();
       stopSubmissions();
@@ -340,18 +364,23 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  const allNotices = useMemo(
+    () => (personalNotices.length ? [...personalNotices, ...notices].sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt))) : notices),
+    [notices, personalNotices],
+  );
+
   useEffect(() => {
     if (!ready || !user) return;
-    const fresh = notices.filter((item) => !knownNoticeIds.current.has(item.id));
+    const fresh = allNotices.filter((item) => !knownNoticeIds.current.has(item.id));
     if (!fresh.length) return;
     fresh.forEach((item) => knownNoticeIds.current.add(item.id));
     const latest = fresh[0];
     toast(latest.title, latest.body);
-  }, [notices, ready, toast, user]);
+  }, [allNotices, ready, toast, user]);
 
   const favourites = remote ? remoteFavourites : user ? favouritesByUser[user.email] ?? [] : [];
   const readIds = remote ? remoteReadIds : user ? readByUser[user.email] ?? [] : [];
-  const unreadNotices = user ? notices.filter((item) => !readIds.includes(item.id)) : [];
+  const unreadNotices = user ? allNotices.filter((item) => !readIds.includes(item.id)) : [];
   const unreadCount = unreadNotices.length;
 
   const login = useCallback(
@@ -679,7 +708,10 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
         // rejected status has actually landed in Firestore.
         if (item) {
           void saveBlogSubmission({ ...item, ...next })
-            .then(() => notifyBlogDecision(id))
+            .then(() => {
+              notifyBlogDecision(id);
+              sendSubmissionDecisionNotice(item, false);
+            })
             .catch((error) => toast("Could not reject", firebaseErrorMessage(error)));
         }
       }
@@ -742,7 +774,10 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       if (remote) {
         void savePost(post).catch((error) => toast("Could not publish", firebaseErrorMessage(error)));
         void saveBlogSubmission(approved)
-          .then(() => notifyBlogDecision(item.id))
+          .then(() => {
+            notifyBlogDecision(item.id);
+            sendSubmissionDecisionNotice(item, true);
+          })
           .catch(() => undefined);
       }
       setPosts((current) => sortPostsNewestFirst([post, ...current.filter((p) => p.id !== post.id)]));
@@ -826,7 +861,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
 
   const markAllNoticesRead = useCallback(() => {
     if (!user) return;
-    const ids = notices.map((item) => item.id);
+    const ids = allNotices.map((item) => item.id);
     if (remote && user.uid) {
       if (ids.length) void markNoticeReadRemote(user.uid, ids);
       setRemoteReadIds((current) => Array.from(new Set([...current, ...ids])));
@@ -836,7 +871,7 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       ...current,
       [user.email]: Array.from(new Set([...(current[user.email] ?? []), ...ids])),
     }));
-  }, [notices, user]);
+  }, [allNotices, user]);
 
   const upsertProject = useCallback((project: Project) => {
     const prev = projects.find((item) => item.id === project.id);

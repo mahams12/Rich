@@ -121,6 +121,7 @@ export default function WriteForUsPage() {
         </div>
         <div className="flex flex-wrap gap-3">
           <Button href="/blogs/submit">Submit a blog</Button>
+          <Button href="/blogs/submissions" variant="ghost">View your submissions</Button>
           <Button href="/blogs" variant="ghost">Read the journal</Button>
         </div>
       </div>

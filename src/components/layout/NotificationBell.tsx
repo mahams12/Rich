@@ -13,6 +13,7 @@ const kindLabel: Record<NoticeKind, string> = {
   feature: "Feature",
   sale: "Sale",
   general: "Studio",
+  submission: "Submission",
 };
 
 export function NotificationBell() {

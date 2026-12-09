@@ -61,6 +61,16 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Targeted per-user notifications (e.g. blog review decisions). Unlike
+    // `notices`, docs carry a recipient `email` — only that user can read them.
+    match /userNotices/{id} {
+      allow read: if isAdmin()
+        || (signedIn() && resource.data.email.lower() == request.auth.token.email.lower());
+      allow create: if isAdmin();
+      allow update, delete: if isAdmin()
+        || (signedIn() && resource.data.email.lower() == request.auth.token.email.lower());
+    }
+
     match /contacts/{id} {
       allow create: if true;
       allow read, update, delete: if isAdmin()

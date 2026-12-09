@@ -90,6 +90,16 @@ export function subscribeNotices(onData: (items: Notice[]) => void) {
   }), { orderField: "createdAt", pageSize: ADMIN_PAGE_SIZE });
 }
 
+// Targeted one-recipient notices (e.g. blog review decisions) live in their
+// own collection — broadcast `notices` stays readable by every signed-in user.
+// Always email-scoped: admins don't need other users' alerts in their bell.
+export function subscribeUserNotices(email: string | null, onData: (items: Notice[]) => void) {
+  return subscribeOwned<Notice>("userNotices", email, false, onData, (id, data) => ({
+    ...(data as unknown as Notice),
+    id,
+  }));
+}
+
 export function subscribeOwned<T extends { id: string; createdAt?: string }>(
   name: string,
   email: string | null,
@@ -334,6 +344,10 @@ export function saveReview(review: Review) {
 
 export function saveNotice(notice: Notice) {
   return write("notices", notice.id, { ...notice });
+}
+
+export function saveUserNotice(notice: Notice) {
+  return write("userNotices", notice.id, { ...notice });
 }
 
 export function saveContact(item: ContactRequest) {
