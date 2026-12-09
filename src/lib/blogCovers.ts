@@ -40,6 +40,7 @@ const fallbackCovers: Record<string, string> = {
   "website-maintenance-checklist-pakistan-businesses": "/blog-covers/website-maintenance-checklist-pakistan-businesses.svg",
   "custom-web-application-development-guide": "/blog-covers/custom-web-application-development-guide.svg",
   "ecommerce-payment-integration-pakistan-guide": "/blog-covers/ecommerce-payment-integration-pakistan-guide.svg",
+  "software-requirements-specification-business-buyer-guide": "/blog-covers/software-requirements-specification-business-buyer-guide.svg",
 };
 
 /**
