@@ -60,7 +60,6 @@ export function blogCoverSources(post: Pick<BlogPost, "slug" | "title" | "cover"
   const fallbackSrc = isFirebaseUpload ? local : undefined;
   return { src, fallbackSrc };
 }
-}
 
 /**
  * Rewrite an Unsplash (imgix) URL to the width actually rendered, so cards
