@@ -985,47 +985,8 @@
 .rb-template-professional .rb-resume-heading { margin:0 -17mm 8mm !important; padding:10mm 17mm !important; }
 .rb-template-horizontal .rb-resume-heading { margin:0 -17mm 8mm !important; padding:10mm 17mm !important; }}
 
-@media (max-width:1100px) {.rb-template-gridline { grid-template-columns:repeat(3,minmax(0,1fr)); }}
-
-@media (max-width:800px) {.rb-template-gridline { grid-template-columns:repeat(3,minmax(0,1fr)); }}
-
-@media (max-width:560px) {.rb-template-gridline { grid-template-columns:repeat(2,minmax(0,1fr)); }
-.rb-template-professional { padding:0 23px 28px; }
-.rb-template-professional .rb-resume-heading { margin:0 -23px 18px; padding:22px 23px; gap:12px; min-height:0; }
-.rb-template-professional .rb-resume-heading h1 { font-size:calc(19px * var(--resume-font-scale,1)); }
-.rb-template-professional .rb-resume-heading .rb-resume-photo,
-  .rb-template-professional .rb-resume-photo-placeholder { width:62px; height:62px; font-size:calc(17px * var(--resume-font-scale,1)); }
-.rb-template-chrono { padding:28px 23px; border-left-width:6px; }
-.rb-template-elegant,
-  .rb-template-circular,
-  .rb-template-modern,
-  .rb-template-casual,
-  .rb-template-folio,
-  .rb-template-vertical { grid-template-columns:var(--resume-sidebar-width,34%) 1fr; }
-.rb-template-elegant .rb-resume-sidebar,
-  .rb-template-circular .rb-resume-sidebar,
-  .rb-template-modern .rb-resume-sidebar,
-  .rb-template-casual .rb-resume-sidebar,
-  .rb-template-folio .rb-resume-sidebar { padding:25px 11px; }
-.rb-template-elegant .rb-resume-main,
-  .rb-template-circular .rb-resume-main,
-  .rb-template-modern .rb-resume-main,
-  .rb-template-casual .rb-resume-main,
-  .rb-template-folio .rb-resume-main { padding:25px 14px; }
-.rb-template-vertical .rb-resume-sidebar { padding:24px 10px; }
-.rb-template-vertical .rb-resume-main { padding:25px 14px; }
-.rb-template-vertical .rb-resume-heading h1 { font-size:calc(17px * var(--resume-font-scale,1)); }
-.rb-template-vertical .rb-sidebar-contact,
-  .rb-template-vertical .rb-sidebar-block li { font-size:calc(6.5px * var(--resume-font-scale,1)); }
-.rb-template-vertical .rb-sidebar-block h3 { font-size:calc(8px * var(--resume-font-scale,1)); }
-.rb-template-vertical .rb-resume-section { padding-left:10px; }
-.rb-template-vertical .rb-resume-section h3 { font-size:calc(8px * var(--resume-font-scale,1)); }
-.rb-template-horizontal { padding:0 23px 28px; }
-.rb-template-horizontal .rb-resume-heading { margin:0 -23px 18px; padding:23px; }
-.rb-template-horizontal .rb-resume-main { grid-template-columns:1fr; }
-.rb-template-luxe { padding:30px 23px; }
-.rb-template-luxe .rb-resume-heading h1 { font-size:calc(21px * var(--resume-font-scale,1)); }
-.rb-template-classic { padding:27px 22px; }}
+/* Template layouts stay at their true A4 geometry at every viewport —
+   previews scale the sheet instead of reflowing it (WYSIWYG with export). */
 
 /* Professional separates the core story from contact and skills, as in the reference editor. */
 .rb-template-professional .rb-professional-body {
