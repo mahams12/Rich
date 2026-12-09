@@ -57,7 +57,8 @@ export function blogCoverSources(post: Pick<BlogPost, "slug" | "title" | "cover"
   const local = fallbackCovers[post.slug];
   const src = isFirebaseUpload ? stored : local || stored;
   const fallbackSrc = isFirebaseUpload ? local : undefined;
-  return { src, fallbackSrc };
+  return { src, fallbackSrc   "software-requirements-specification-business-buyer-guide": "/blog-covers/software-requirements-specification-business-buyer-guide.svg",
+};
 }
 
 /**
