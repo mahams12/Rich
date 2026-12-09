@@ -33,6 +33,7 @@ import {
   subscribeFirebaseUser,
   AUTH_NEXT_KEY,
 } from "@/lib/firebase/auth";
+import { getFirebaseAuth } from "@/lib/firebase/client";
 import {
   markNoticeReadRemote,
   deleteProjectRemote,
@@ -89,6 +90,26 @@ const demoUsers: Record<string, UserAccount> = {
 };
 
 const remote = isFirebaseConfigured();
+
+// Author-facing decision email — the API route re-reads the submission
+// server-side with this token, so recipient/status/slug come from Firestore
+// rather than from anything we send. Best-effort: the decision is already
+// saved by the time this runs.
+function notifyBlogDecision(id: string) {
+  void (async () => {
+    try {
+      const token = await getFirebaseAuth()?.currentUser?.getIdToken();
+      if (!token) return;
+      await fetch("/api/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ type: "blog-decision", id }),
+      });
+    } catch {
+      // Email is best-effort — a failure must not surface as a review failure.
+    }
+  })();
+}
 
 function applyShared(shared: SharedState, setters: {
   setProjects: (value: Project[]) => void;
@@ -654,7 +675,13 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       setSubmissions((current) => current.map((item) => (item.id === id ? { ...item, ...next } : item)));
       if (remote) {
         const item = submissions.find((entry) => entry.id === id);
-        if (item) void saveBlogSubmission({ ...item, ...next }).catch((error) => toast("Could not reject", firebaseErrorMessage(error)));
+        // The decision email reads the doc server-side — only notify once the
+        // rejected status has actually landed in Firestore.
+        if (item) {
+          void saveBlogSubmission({ ...item, ...next })
+            .then(() => notifyBlogDecision(id))
+            .catch((error) => toast("Could not reject", firebaseErrorMessage(error)));
+        }
       }
       toast("Submission rejected");
     },
@@ -714,7 +741,9 @@ export function AppProviderLive({ children }: { children: React.ReactNode }) {
       const approved: BlogSubmission = { ...item, status: "approved", publishedSlug: slug };
       if (remote) {
         void savePost(post).catch((error) => toast("Could not publish", firebaseErrorMessage(error)));
-        void saveBlogSubmission(approved).catch(() => undefined);
+        void saveBlogSubmission(approved)
+          .then(() => notifyBlogDecision(item.id))
+          .catch(() => undefined);
       }
       setPosts((current) => sortPostsNewestFirst([post, ...current.filter((p) => p.id !== post.id)]));
       setSubmissions((current) => current.map((entry) => (entry.id === item.id ? approved : entry)));

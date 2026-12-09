@@ -348,7 +348,7 @@ export function saveBlogSubmission(item: BlogSubmission) {
   const payload = { ...item } as Record<string, unknown>;
   // Optional fields the contributor cleared (e.g. resubmit wiping rejectReason)
   // must actually disappear — merge would otherwise keep the stale value.
-  for (const key of ["cover", "phone", "rejectReason", "resubmitNote", "publishedSlug"]) {
+  for (const key of ["cover", "phone", "rejectReason", "resubmitNote", "publishedSlug", "decisionEmailSentAt"]) {
     if (payload[key] === undefined) payload[key] = deleteField();
   }
   // Firestore docs max ~1MB — an inline-fallback cover plus a long article can

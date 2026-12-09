@@ -979,6 +979,105 @@ function FormSection({ num, title, hint, open, children, headerBefore, headerAft
   );
 }
 
+const RESUME_SHEET_WIDTH = 794;
+
+function useMediaQuery(query) {
+  const [matches, setMatches] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia(query);
+    const onChange = () => setMatches(media.matches);
+    onChange();
+    media.addEventListener("change", onChange);
+    return () => media.removeEventListener("change", onChange);
+  }, [query]);
+  return matches;
+}
+
+/* Renders the real A4-width sheet scaled to fit its container — the preview
+   is the same layout the PDF export produces, just shrunk to fit. */
+function ScaledSheet({ resume }) {
+  const wrapRef = useRef(null);
+  const sheetRef = useRef(null);
+  const [geo, setGeo] = useState(null);
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return undefined;
+    const update = () => {
+      const sheet = sheetRef.current;
+      const scale = Math.min(1, wrap.clientWidth / RESUME_SHEET_WIDTH);
+      setGeo({ scale, height: Math.ceil((sheet ? sheet.offsetHeight : 1122) * scale) });
+    };
+    update();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(update);
+    observer.observe(wrap);
+    if (sheetRef.current) observer.observe(sheetRef.current);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={wrapRef} className="rb-scaled-canvas" style={geo ? { height: geo.height } : undefined}>
+      <div ref={sheetRef} className="rb-scaled-sheet" style={geo ? { transform: `scale(${geo.scale})` } : { opacity: 0 }}>
+        <ResumePreview resume={resume} />
+      </div>
+    </div>
+  );
+}
+
+/* Shared "design library" dock — used by the desktop preview column and the
+   full-screen mobile preview sheet. */
+function PreviewTemplateDock({ resume, stripRef, onClose, onApply, bottomClass }) {
+  return (
+    <section className={"rb-preview-template-dock absolute inset-x-2 z-20 overflow-hidden rounded-t-2xl border border-black/10 bg-white/95 shadow-[0_-8px_30px_rgba(22,17,14,0.14)] backdrop-blur " + (bottomClass || "bottom-12")} aria-label="Choose a resume template">
+      <div className="flex items-center justify-between gap-3 px-4 pb-1.5 pt-3">
+        <div className="min-w-0">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a39a8d]">Design library</p>
+          <p className="truncate text-xs font-semibold text-[#6d655d]">{TEMPLATE_OPTIONS.length} templates · select to apply instantly</p>
+        </div>
+        <button type="button" onClick={onClose} aria-label="Close template selector" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-black/10 bg-white text-base leading-none text-ink/60 hover:border-[#c45c3a]/40">×</button>
+      </div>
+      <div className="rb-preview-template-strip rs-xscroll flex snap-x gap-2.5 overflow-x-auto px-4 pb-3.5 pt-1" ref={stripRef}>
+        {TEMPLATE_OPTIONS.map((template) => {
+          const sideTemplate = ["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(template.id);
+          const previewResume = {
+            ...resume,
+            template: template.id,
+            accent: template.color,
+            design: {
+              ...DEFAULT_RESUME_DESIGN,
+              ...(resume.design || {}),
+              photoPosition: sideTemplate ? "sidebar" : "header",
+            },
+            sectionOrder: template.id === "vertical"
+              ? ["education", "experience", "projects", "profile", "skills", "certificates", "interests", "languages"]
+              : resume.sectionOrder,
+          };
+          const selected = resume.template === template.id;
+          return (
+            <button
+              type="button"
+              key={template.id}
+              data-template-id={template.id}
+              className={
+                "rb-preview-template-card w-[118px] shrink-0 snap-center overflow-hidden rounded-xl border-2 bg-white p-1.5 text-center transition " +
+                (selected ? "selected border-[#c45c3a] shadow-[0_4px_16px_rgba(196,92,58,0.18)]" : "border-transparent hover:border-[#c45c3a]/40")
+              }
+              onClick={() => onApply(template.id)}
+              aria-pressed={selected}
+              title={"Apply " + template.name + " template"}
+            >
+              <div className="rb-preview-template-thumb flex h-[104px] items-start justify-center overflow-hidden rounded-lg bg-[#ece8df] pt-1.5">
+                <ResumePreview resume={previewResume} compact />
+              </div>
+              <span className="mt-1.5 block truncate px-1 text-[11px] font-bold">{template.name}</span>
+              <span className={"block truncate px-1 pb-0.5 text-[10px] " + (selected ? "font-bold text-[#a14b30]" : "text-muted")}>{selected ? "✓ Applied" : template.tag}</span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export default function ResumeBuilder() {
   const [resumes, setResumes] = useState([starterResume()]);
   const [activeId, setActiveId] = useState("starter");
@@ -989,6 +1088,8 @@ export default function ResumeBuilder() {
   const [showDesignPanel, setShowDesignPanel] = useState(false);
   const [showPreviewTemplates, setShowPreviewTemplates] = useState(false);
   const previewTemplateStripRef = useRef(null);
+  const isNarrowViewport = useMediaQuery("(max-width: 900px)");
+  const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [importText, setImportText] = useState("");
   const [feedbackNudge, setFeedbackNudge] = useState(false);
   const [feedbackRequired, setFeedbackRequired] = useState(false);
@@ -1218,6 +1319,13 @@ export default function ResumeBuilder() {
     const left = selectedLeft - (strip.clientWidth - selected.clientWidth) / 2;
     strip.scrollTo({ left: Math.max(0, left), behavior: "smooth" });
   }, [showPreviewTemplates, current?.template]);
+
+  useEffect(() => {
+    if (!mobilePreviewOpen) return undefined;
+    const onKey = (event) => { if (event.key === "Escape") setMobilePreviewOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobilePreviewOpen]);
 
   useEffect(() => {
     document.body.classList.toggle("rb-full-resume-editor", view === "editor" || view === "templates");
@@ -2025,7 +2133,7 @@ export default function ResumeBuilder() {
                         <button type="button" className={btnAccent + " !px-4 !py-1.5 text-xs"} onClick={createResume}>＋ Start from scratch</button>
                       </div>
                     </div>
-                    <div className="mt-5 grid flex-1 grid-cols-1 gap-4 overflow-y-auto pb-6 pr-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+                    <div className="mt-5 grid flex-1 auto-rows-max grid-cols-1 gap-4 overflow-y-auto pb-6 pr-1 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
                       {TEMPLATE_OPTIONS.map((template) => (
                         <button
                           key={template.id}
@@ -2591,8 +2699,8 @@ export default function ResumeBuilder() {
                           ) : null}
                           <p className="mt-3 flex items-center gap-1.5 border-t border-black/[0.06] pt-3 text-[11px] leading-relaxed text-[#6d655d]"><Icon name="shield" className="h-3.5 w-3.5 shrink-0 text-emerald-700" /> AI mode sends the job description and resume text to Google Gemini via our server — your key is never exposed. Local analysis stays on this device.</p>
                           {optimizeReview && optimizePlan ? (
-                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onClick={() => setOptimizeReview(false)}>
-                              <div className="flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
+                            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4 max-sm:items-end max-sm:p-0" onClick={() => setOptimizeReview(false)}>
+                              <div className="rb-sheet-pop flex max-h-[85vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl max-sm:max-h-[88dvh] max-sm:rounded-b-none max-sm:rounded-t-3xl" onClick={(event) => event.stopPropagation()}>
                                 <div className="border-b border-black/[0.06] px-5 py-4">
                                   <h3 className="text-base font-bold tracking-tight">Resume optimization — review before applying</h3>
                                   <p className="mt-1 text-[11px] leading-relaxed text-muted">
@@ -2759,60 +2867,58 @@ export default function ResumeBuilder() {
                           <ResumePreview resume={current} />
                         </div>
                         {showPreviewTemplates ? (
-                          <section className="rb-preview-template-dock absolute inset-x-2 bottom-12 z-20 overflow-hidden rounded-t-2xl border border-black/10 bg-white/95 shadow-[0_-8px_30px_rgba(22,17,14,0.14)] backdrop-blur" aria-label="Choose a resume template">
-                            <div className="flex items-center justify-between gap-3 px-4 pb-1.5 pt-3">
-                              <div className="min-w-0">
-                                <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#a39a8d]">Design library</p>
-                                <p className="truncate text-xs font-semibold text-[#6d655d]">{TEMPLATE_OPTIONS.length} templates · select to apply instantly</p>
-                              </div>
-                              <button type="button" onClick={() => setShowPreviewTemplates(false)} aria-label="Close template selector" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-black/10 bg-white text-base leading-none text-ink/60 hover:border-[#c45c3a]/40">×</button>
-                            </div>
-                            <div className="rb-preview-template-strip rs-xscroll flex snap-x gap-2.5 overflow-x-auto px-4 pb-3.5 pt-1" ref={previewTemplateStripRef}>
-                              {TEMPLATE_OPTIONS.map((template) => {
-                                const sideTemplate = ["elegant", "circular", "modern", "casual", "vertical", "folio"].includes(template.id);
-                                const previewResume = {
-                                  ...current,
-                                  template: template.id,
-                                  accent: template.color,
-                                  design: {
-                                    ...DEFAULT_RESUME_DESIGN,
-                                    ...(current.design || {}),
-                                    photoPosition: sideTemplate ? "sidebar" : "header",
-                                  },
-                                  sectionOrder: template.id === "vertical"
-                                    ? ["education", "experience", "projects", "profile", "skills", "certificates", "interests", "languages"]
-                                    : current.sectionOrder,
-                                };
-                                const selected = current.template === template.id;
-                                return (
-                                  <button
-                                    type="button"
-                                    key={template.id}
-                                    data-template-id={template.id}
-                                    className={
-                                      "rb-preview-template-card w-[118px] shrink-0 snap-center overflow-hidden rounded-xl border-2 bg-white p-1.5 text-center transition " +
-                                      (selected ? "selected border-[#c45c3a] shadow-[0_4px_16px_rgba(196,92,58,0.18)]" : "border-transparent hover:border-[#c45c3a]/40")
-                                    }
-                                    onClick={() => applyTemplate(template.id)}
-                                    aria-pressed={selected}
-                                    title={"Apply " + template.name + " template"}
-                                  >
-                                    <div className="rb-preview-template-thumb flex h-[104px] items-start justify-center overflow-hidden rounded-lg bg-[#ece8df] pt-1.5">
-                                      <ResumePreview resume={previewResume} compact />
-                                    </div>
-                                    <span className="mt-1.5 block truncate px-1 text-[11px] font-bold">{template.name}</span>
-                                    <span className={"block truncate px-1 pb-0.5 text-[10px] " + (selected ? "font-bold text-[#a14b30]" : "text-muted")}>{selected ? "✓ Applied" : template.tag}</span>
-                                  </button>
-                                );
-                              })}
-                            </div>
-                          </section>
+                          <PreviewTemplateDock resume={current} stripRef={previewTemplateStripRef} onClose={() => setShowPreviewTemplates(false)} onApply={applyTemplate} />
                         ) : null}
                         <div className="rb-preview-foot flex items-center justify-between gap-3 border-t border-black/[0.07] bg-[#fdfbf7] px-4 py-2.5">
                           <p className="text-[11px] text-[#6d655d]">Text stays selectable in the exported document.</p>
                         </div>
                       </div>
                     </div>
+
+                    {isNarrowViewport ? (
+                      <button
+                        type="button"
+                        className="rb-mobile-peek"
+                        onClick={() => setMobilePreviewOpen(true)}
+                        aria-label="Open full-screen resume preview"
+                      >
+                        <span className="rb-mobile-peek-thumb" aria-hidden="true">
+                          <ResumePreview resume={current} compact />
+                        </span>
+                        <span className="rb-mobile-peek-copy">
+                          <span className="rb-mobile-peek-title">Live preview</span>
+                          <span className="rb-mobile-peek-sub">{TEMPLATE_OPTIONS.find((item) => item.id === current.template)?.name || "Selected"} · updates as you type</span>
+                        </span>
+                        <span className="rb-mobile-peek-cta"><Icon name="arrow-ne" className="h-4 w-4" /></span>
+                      </button>
+                    ) : null}
+
+                    {isNarrowViewport && mobilePreviewOpen ? (
+                      <div className="rb-mobile-sheet" role="dialog" aria-modal="true" aria-label="Resume preview">
+                        <div className="rb-mobile-sheet-head">
+                          <button type="button" className="rb-mobile-sheet-close" onClick={() => setMobilePreviewOpen(false)} aria-label="Close preview"><Icon name="close" className="h-4 w-4" /></button>
+                          <p className="rb-mobile-sheet-title"><span className="h-2 w-2 rounded-full bg-[#c45c3a]" aria-hidden /> Live preview</p>
+                          <button
+                            type="button"
+                            onClick={() => setShowPreviewTemplates((open) => !open)}
+                            aria-expanded={showPreviewTemplates}
+                            className={
+                              "flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-bold transition " +
+                              (showPreviewTemplates ? "border-[#c45c3a] bg-[#c45c3a]/10 text-[#a14b30]" : "border-black/10 bg-white text-ink/70")
+                            }
+                          >
+                            <Icon name="spark" className="h-3.5 w-3.5" /> {TEMPLATE_OPTIONS.find((item) => item.id === current.template)?.name || "Designs"}
+                          </button>
+                          <button type="button" className={btnPrimary + " !px-3.5 !py-1.5 text-xs"} onClick={printResume}><Icon name="upload" className="h-3.5 w-3.5" /> Export</button>
+                        </div>
+                        <div className="rb-mobile-sheet-canvas">
+                          <ScaledSheet resume={current} />
+                        </div>
+                        {showPreviewTemplates ? (
+                          <PreviewTemplateDock resume={current} stripRef={previewTemplateStripRef} onClose={() => setShowPreviewTemplates(false)} onApply={applyTemplate} bottomClass="bottom-3" />
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </div>
@@ -2921,8 +3027,8 @@ export default function ResumeBuilder() {
 
       {/* ─────────────── Import modal ─────────────── */}
       {showImport ? (
-        <div className="rb-modal-backdrop fixed inset-0 z-[1000] grid place-items-center bg-[#16110e]/60 p-4 backdrop-blur-sm" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowImport(false); }}>
-          <section className="rb-modal relative max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-black/10 bg-[#fdfbf7] p-6 shadow-2xl sm:p-8" role="dialog" aria-modal="true" aria-labelledby="rb-import-title">
+        <div className="rb-modal-backdrop fixed inset-0 z-[1000] grid place-items-center bg-[#16110e]/60 p-4 backdrop-blur-sm max-sm:place-items-end max-sm:p-0" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowImport(false); }}>
+          <section className="rb-modal rb-sheet-pop relative max-h-[88vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-black/10 bg-[#fdfbf7] p-6 shadow-2xl sm:p-8 max-sm:max-h-[92dvh] max-sm:rounded-b-none" role="dialog" aria-modal="true" aria-labelledby="rb-import-title">
             <button type="button" onClick={() => setShowImport(false)} aria-label="Close" className="absolute right-4 top-4 grid h-8 w-8 place-items-center rounded-full border border-black/10 bg-white text-lg leading-none text-ink/60 hover:border-[#c45c3a]/40">×</button>
             <Badge className="bg-[#c45c3a]/10 text-[#a14b30]">Instant document import</Badge>
             <h3 id="rb-import-title" className="display mt-3 text-2xl tracking-tight">Import a resume</h3>
