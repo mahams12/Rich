@@ -2399,7 +2399,7 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-08T11:30:00.000Z",
     "publishedAt": "2026-12-08T11:30:00.000Z"
-  },,
+  },
   {
     "id": "b45",
     "slug": "software-requirements-specification-business-buyer-guide",
