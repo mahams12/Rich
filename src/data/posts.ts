@@ -2580,7 +2580,7 @@ export const posts: BlogPost[] = [
       "Google’s [Service Level Objectives chapter](https://sre.google/sre-book/service-level-objectives/) explains SLIs, SLOs, SLAs, availability and user-relevant measurement. Its [SRE Workbook guidance on implementing SLOs](https://sre.google/workbook/implementing-slos/) provides practical examples of measurable service objectives and error budgets.",
       "Review the applicable [AWS service level agreements](https://aws.amazon.com/legal/service-level-agreements/) as examples of service-specific commitments, calculation rules and exclusions. For recovery planning, consult NIST’s [Recovery Time Objective definition](https://csrc.nist.gov/glossary/term/recovery_time_objective) and [SP 800-34 contingency planning guidance](https://csrc.nist.gov/pubs/sp/800/34/r1/upd1/final).",
       "A reliable software service starts with clear expectations, measurable outcomes and a realistic recovery plan. NovexaHub helps businesses scope custom digital products and software integrations with operational responsibilities in view. Explore our [custom software development](/custom-software-development), review the [portfolio](/portfolio), or [discuss your project](/contact) before committing to a delivery or support model."
-    ],
+    ].join("\n\n"),
     "cover": "/blog-covers/saas-service-level-agreement-buyer-guide.svg",
     "tags": ["SaaS SLA", "service reliability", "software procurement", "business continuity", "vendor management"],
     "keywords": [
