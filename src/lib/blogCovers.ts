@@ -41,6 +41,7 @@ const fallbackCovers: Record<string, string> = {
   "custom-web-application-development-guide": "/blog-covers/custom-web-application-development-guide.svg",
   "ecommerce-payment-integration-pakistan-guide": "/blog-covers/ecommerce-payment-integration-pakistan-guide.svg",
   "software-requirements-specification-business-buyer-guide": "/blog-covers/software-requirements-specification-business-buyer-guide.svg",
+  "saas-service-level-agreement-buyer-guide": "/blog-covers/saas-service-level-agreement-buyer-guide.svg",
 };
 
 /**
