@@ -2600,7 +2600,7 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-10T06:55:00.000Z",
     "publishedAt": "2026-12-10T06:55:00.000Z"
-  }
+  },
   {
     id: "novexa-20261211-saas-exit-planning",
     slug: "saas-exit-planning-data-portability-business-guide",
