@@ -43,6 +43,7 @@ const fallbackCovers: Record<string, string> = {
   "software-requirements-specification-business-buyer-guide": "/blog-covers/software-requirements-specification-business-buyer-guide.svg",
   "saas-service-level-agreement-buyer-guide": "/blog-covers/saas-service-level-agreement-buyer-guide.svg",
   "saas-exit-planning-data-portability-business-guide": "/blog-covers/saas-exit-planning-data-portability-business-guide.svg",
+  "disaster-recovery-testing-business-software-buyer-guide": "/blog-covers/disaster-recovery-testing-business-software-buyer-guide.svg",
 };
 
 /**
