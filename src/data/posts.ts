@@ -2761,7 +2761,6 @@ export const posts: BlogPost[] = [
     createdAt: "2026-12-11T11:35:00.000Z",
     publishedAt: "2026-12-11T11:35:00.000Z"
   },
-,
   {
     id: "novexa-20261211-implementation-governance",
     slug: "software-implementation-governance-business-guide",
