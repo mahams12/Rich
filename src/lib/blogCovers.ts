@@ -44,6 +44,12 @@ const fallbackCovers: Record<string, string> = {
   "saas-service-level-agreement-buyer-guide": "/blog-covers/saas-service-level-agreement-buyer-guide.svg",
   "saas-exit-planning-data-portability-business-guide": "/blog-covers/saas-exit-planning-data-portability-business-guide.svg",
   "disaster-recovery-testing-business-software-buyer-guide": "/blog-covers/disaster-recovery-testing-business-software-buyer-guide.svg",
+  "software-implementation-governance-business-guide": "/blog-covers/software-implementation-governance-business-guide.svg",
+  "cloud-migration-readiness-business-checklist": "/blog-covers/cloud-migration-readiness-business-checklist.svg",
+  "saas-identity-access-management-buyer-guide": "/blog-covers/saas-identity-access-management-buyer-guide.svg",
+  "api-integration-testing-business-systems-guide": "/blog-covers/api-integration-testing-business-systems-guide.svg",
+  "business-data-retention-deletion-policy-guide": "/blog-covers/business-data-retention-deletion-policy-guide.svg",
+  "software-acceptance-criteria-business-buyer-guide": "/blog-covers/software-acceptance-criteria-business-buyer-guide.svg",
 };
 
 /**
