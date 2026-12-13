@@ -2962,7 +2962,7 @@ export const posts: BlogPost[] = [
       "### When should a business hire an implementation partner?",
       "External help can be useful when several platforms, identity models, teams or privacy requirements must be coordinated. The scope should include discovery, taxonomy, instrumentation, validation, governance, dashboards and handover—not just SDK installation.",
       "A dependable analytics foundation helps teams make product decisions with evidence while respecting customer expectations. NovexaHub can help plan and build the digital product and its supporting workflows. Explore our [custom software development](/custom-software-development), review the [services](/services) and [portfolio](/portfolio), or [discuss your project](/contact)."
-    ].join("\\n\\n"),
+    ].join("\n\n"),
     cover: "/blog-cover-fallback.svg",
     tags: ["Product analytics", "Digital product", "Business intelligence", "Buyer guide"],
     keywords: [
