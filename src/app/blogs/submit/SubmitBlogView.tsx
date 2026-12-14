@@ -256,7 +256,7 @@ export function SubmitBlogView() {
       <p className="mt-3 max-w-xl text-[#6d655d]">
         Share a practical article on websites, software, ecommerce, mobile apps or automation. Every article our team
         approves is published under <strong className="text-ink">your name</strong> — and earns
-        <strong className="text-ink"> $1 for every 5–10 approved blogs</strong> (or the equivalent local amount at the applicable exchange rate).
+        <strong className="text-ink"> recieve amount for approved blogs</strong> (or the equivalent local amount at the applicable exchange rate).
       </p>
 
       {!ready ? (
