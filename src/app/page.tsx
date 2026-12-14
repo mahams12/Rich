@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
 import { projects as seedProjects } from "@/data/projects";
 import { site } from "@/data/site";
 import { fetchCatalogServer } from "@/lib/firebase/rest";
@@ -15,5 +16,11 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const catalog = await fetchCatalogServer();
-  return <HomeView initialProjects={catalog?.projects ?? seedProjects} />;
+  // Teasers only — article bodies stay out of the home page payload.
+  const initialPosts = getBlogPostsWithFallback(catalog?.posts ?? seedPosts).map(
+    ({ id, slug, title, excerpt, cover, tags, featured, publishedAt, createdAt }) => ({
+      id, slug, title, excerpt, cover, tags, featured, publishedAt, createdAt,
+    }),
+  );
+  return <HomeView initialProjects={catalog?.projects ?? seedProjects} initialPosts={initialPosts} />;
 }

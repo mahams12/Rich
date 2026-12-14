@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { BlogShowcase, type BlogTeaser } from "@/components/home/BlogShowcase";
 import { FoundersSection } from "@/components/home/FoundersSection";
 import { HeroStage } from "@/components/home/HeroStage";
 import { ProjectFan } from "@/components/home/ProjectFan";
@@ -15,7 +16,7 @@ import { faqs, processSteps, reviews as catalogReviews, serviceTicker } from "@/
 import { getPublishedProjects } from "@/data/projects";
 import type { Project } from "@/types";
 
-export function HomeView({ initialProjects }: { initialProjects?: Project[] }) {
+export function HomeView({ initialProjects, initialPosts }: { initialProjects?: Project[]; initialPosts?: BlogTeaser[] }) {
   const { projects, catalogReady, reviews: liveReviews } = useApp();
   const [openFaq, setOpenFaq] = useState(0);
   // Same merge as PortfolioView: server-rendered catalog shows immediately,
@@ -99,6 +100,8 @@ export function HomeView({ initialProjects }: { initialProjects?: Project[] }) {
         ) : null}
       </Section>
       ) : null}
+
+      <BlogShowcase initialPosts={initialPosts} />
 
       <FoundersSection />
 
