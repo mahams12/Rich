@@ -3144,8 +3144,8 @@ export const posts: BlogPost[] = [
       "## Plan an agent workflow with clear controls",
       "NovexaHub works across custom software and AI automation. If you are exploring an agent-enabled workflow, start with the business process, systems it must touch, actions it may take and decisions that must remain with people. We can help turn that brief into a practical scope and implementation discussion.",
       "Explore [NovexaHub AI automation services](/ai-automation), review the [custom software development](/custom-software-development) approach, or [contact the studio](/contact) with your workflow and requirements.",
-      "Authoritative references: [NIST AI Risk Management Framework] (https://www.nist.gov/itl/ai-risk-management-framework); [NIST Generative AI Profile] (https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence); [OWASP Top 10 for Agentic Applications 2026] (https://genai.owasp.org/top-10-for-agentic-applications-2026/); [OWASP ASI02 Tool Misuse and Exploitation] (https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/); [OWASP ASI03 Identity and Privilege Abuse] (https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/)."
-    ].join("\\n\\n"),
+      "Authoritative references: [NIST AI Risk Management Framework](https://www.nist.gov/itl/ai-risk-management-framework); [NIST Generative AI Profile](https://www.nist.gov/publications/artificial-intelligence-risk-management-framework-generative-artificial-intelligence); [OWASP Top 10 for Agentic Applications 2026](https://genai.owasp.org/top-10-for-agentic-applications-2026/); [OWASP ASI02 Tool Misuse and Exploitation](https://genai.owasp.org/agentic-applications-2026/asi02-tool-misuse-and-exploitation/); [OWASP ASI03 Identity and Privilege Abuse](https://genai.owasp.org/agentic-applications-2026/asi03-identity-and-privilege-abuse/)."
+    ].join("\n\n"),
     tags: ["AI agents", "AI procurement", "agentic automation", "business software"],
     keywords: [
       "AI agent procurement",
