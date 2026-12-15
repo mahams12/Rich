@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">AI Agent Procurement: A Business Buyer’s Checklist</title>
+<desc id="desc">An original editorial illustration showing an AI agent at the centre of a governed workflow, with human approval, scoped tools, identity controls and monitoring.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#171512"/><stop offset="1" stop-color="#30251f"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0a16f"/><stop offset="1" stop-color="#b94f32"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1180" cy="450" r="300" fill="#c65e3b" opacity=".12" filter="url(#shadow)"/>
+<g fill="none" stroke="#8d786a" stroke-width="3" opacity=".75">
+  <path d="M800 450 L510 250 M800 450 L1090 250 M800 450 L510 650 M800 450 L1090 650"/>
+  <path d="M510 250 L350 450 M1090 250 L1250 450 M510 650 L350 450 M1090 650 L1250 450"/>
+</g>
+<g>
+  <circle cx="800" cy="450" r="154" fill="#211b17" stroke="url(#accent)" stroke-width="7"/>
+  <circle cx="800" cy="450" r="118" fill="#2e2520" stroke="#f1b18b" stroke-opacity=".45" stroke-width="2"/>
+  <path d="M744 430h112M760 470h80M778 510h44" stroke="#f5c3a4" stroke-width="13" stroke-linecap="round"/>
+  <circle cx="760" cy="390" r="13" fill="#f5c3a4"/><circle cx="840" cy="390" r="13" fill="#f5c3a4"/>
+  <text x="800" y="585" fill="#f8e8dd" font-family="Arial,sans-serif" font-size="25" font-weight="700" text-anchor="middle">AI AGENT</text>
+</g>
+<g font-family="Arial,sans-serif" text-anchor="middle">
+  <g transform="translate(510 250)">
+    <rect x="-145" y="-78" width="290" height="156" rx="24" fill="#f4eee8"/>
+    <circle cy="-30" r="23" fill="#c45b39"/><path d="M-10 -30h20M0 -40v20" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+    <text y="18" fill="#241b16" font-size="25" font-weight="700">Human approval</text><text y="50" fill="#76665d" font-size="17">High-impact actions</text>
+  </g>
+  <g transform="translate(1090 250)">
+    <rect x="-145" y="-78" width="290" height="156" rx="24" fill="#f4eee8"/>
+    <path d="M0 -55l39 15v28c0 29-20 47-39 58-19-11-39-29-39-58v-28z" fill="#c45b39"/>
+    <path d="M-17 -10l12 13 24-29" stroke="#fff" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text y="40" fill="#241b16" font-size="25" font-weight="700">Scoped tools</text><text y="68" fill="#76665d" font-size="17">Least privilege</text>
+  </g>
+  <g transform="translate(510 650)">
+    <rect x="-145" y="-78" width="290" height="156" rx="24" fill="#f4eee8"/>
+    <circle cy="-30" r="25" fill="none" stroke="#c45b39" stroke-width="7"/><path d="M0 -30v-17M0 -30l18 12" stroke="#c45b39" stroke-width="6" stroke-linecap="round"/>
+    <text y="18" fill="#241b16" font-size="25" font-weight="700">Identity controls</text><text y="50" fill="#76665d" font-size="17">Per-agent access</text>
+  </g>
+  <g transform="translate(1090 650)">
+    <rect x="-145" y="-78" width="290" height="156" rx="24" fill="#f4eee8"/>
+    <path d="M-40 -45h80M-40 -15h80M-40 15h80" stroke="#c45b39" stroke-width="8" stroke-linecap="round"/><circle cx="-50" cy="-45" r="8" fill="#c45b39"/><circle cx="50" cy="-15" r="8" fill="#c45b39"/><circle cx="-50" cy="15" r="8" fill="#c45b39"/>
+    <text y="55" fill="#241b16" font-size="25" font-weight="700">Monitoring</text><text y="82" fill="#76665d" font-size="17">Trace every run</text>
+  </g>
+</g>
+<text x="112" y="135" fill="#f2a37d" font-family="Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="6">NOVEXAHUB · BUYER'S FIELD GUIDE</text>
+<text x="112" y="765" fill="#fff7f1" font-family="Arial,sans-serif" font-size="52" font-weight="700">AI Agent Procurement</text>
+<text x="112" y="818" fill="#d7c5ba" font-family="Arial,sans-serif" font-size="27">A practical checklist for governed business automation</text>
+<path d="M112 855h1376" stroke="#bd6444" stroke-width="3" opacity=".8"/>
+</svg>
