@@ -3251,10 +3251,9 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-15T06:50:00.000Z",
     "publishedAt": "2026-12-15T06:50:00.000Z"
-  }
+  },
 
-  {
-    id: "novexa-20261215-api-rate-limits-quotas",
+  {,
     slug: "api-rate-limits-usage-quotas-business-buyer-guide",
     title: "API Rate Limits and Usage Quotas: A Business Buyer’s Guide",
     excerpt: "Before connecting critical systems, understand API quotas, burst limits, throttling, retry behaviour and usage controls. This buyer’s guide explains what to verify in vendor documentation, contracts and acceptance tests.",
