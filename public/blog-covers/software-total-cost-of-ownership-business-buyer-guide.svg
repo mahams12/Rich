@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#141414"/><stop offset="1" stop-color="#30211c"/></linearGradient>
+ <linearGradient id="accent"><stop stop-color="#ffbd7a"/><stop offset="1" stop-color="#c85b32"/></linearGradient>
+ <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity=".28"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1300" cy="440" r="370" fill="#e77a43" opacity=".08"/>
+<g transform="translate(920 150)" filter="url(#shadow)">
+ <rect width="500" height="590" rx="30" fill="#211e1c" stroke="#77513d" stroke-width="3"/>
+ <text x="42" y="58" fill="#f3a36d" font-family="Arial,sans-serif" font-size="23" font-weight="700" letter-spacing="4">LIFECYCLE COST MODEL</text>
+ <g transform="translate(42 95)">
+  <rect width="416" height="86" rx="14" fill="#3a2b24"/>
+  <circle cx="42" cy="43" r="23" fill="url(#accent)"/>
+  <text x="42" y="51" fill="#241a16" text-anchor="middle" font-family="Arial" font-size="23" font-weight="700">1</text>
+  <text x="82" y="37" fill="#fff7f1" font-family="Arial" font-size="25" font-weight="700">Acquire</text>
+  <text x="82" y="64" fill="#cbbcb2" font-family="Arial" font-size="16">Licences • subscriptions • sourcing</text>
+  <rect y="103" width="416" height="86" rx="14" fill="#302824"/>
+  <circle cx="42" cy="146" r="23" fill="url(#accent)"/>
+  <text x="42" y="154" fill="#241a16" text-anchor="middle" font-family="Arial" font-size="23" font-weight="700">2</text>
+  <text x="82" y="140" fill="#fff7f1" font-family="Arial" font-size="25" font-weight="700">Implement</text>
+  <text x="82" y="167" fill="#cbbcb2" font-family="Arial" font-size="16">Configure • integrate • migrate</text>
+  <rect y="206" width="416" height="86" rx="14" fill="#302824"/>
+  <circle cx="42" cy="249" r="23" fill="url(#accent)"/>
+  <text x="42" y="257" fill="#241a16" text-anchor="middle" font-family="Arial" font-size="23" font-weight="700">3</text>
+  <text x="82" y="243" fill="#fff7f1" font-family="Arial" font-size="25" font-weight="700">Operate</text>
+  <text x="82" y="270" fill="#cbbcb2" font-family="Arial" font-size="16">Support • people • infrastructure</text>
+  <rect y="309" width="416" height="86" rx="14" fill="#302824"/>
+  <circle cx="42" cy="352" r="23" fill="url(#accent)"/>
+  <text x="42" y="360" fill="#241a16" text-anchor="middle" font-family="Arial" font-size="23" font-weight="700">4</text>
+  <text x="82" y="346" fill="#fff7f1" font-family="Arial" font-size="25" font-weight="700">Exit</text>
+  <text x="82" y="373" fill="#cbbcb2" font-family="Arial" font-size="16">Export • transition • retire</text>
+ </g>
+ <path d="M42 535h416" stroke="#8a5b42" stroke-width="2"/>
+ <text x="250" y="565" fill="#f2a06a" font-family="Arial" font-size="18" text-anchor="middle" letter-spacing="2">COMPARE THE WHOLE JOURNEY</text>
+</g>
+<g font-family="Arial,sans-serif">
+ <text x="130" y="220" fill="#f2a06a" font-size="24" font-weight="700" letter-spacing="6">NOVEXAHUB • BUSINESS BUYER GUIDE</text>
+ <text x="130" y="350" fill="#fff7f1" font-size="67" font-weight="700">The Real Cost</text>
+ <text x="130" y="432" fill="#fff7f1" font-size="67" font-weight="700">of Software</text>
+ <text x="130" y="520" fill="#f2a06a" font-size="54" font-weight="700">TCO Buyer’s Guide</text>
+ <text x="130" y="590" fill="#cbbcb2" font-size="25">Acquire • Implement • Operate • Exit</text>
+ <text x="130" y="820" fill="#a89488" font-size="20" letter-spacing="4">LIFECYCLE COST • PROCUREMENT • BETTER DECISIONS</text>
+</g>
+</svg>
