@@ -7,6 +7,7 @@ const fallbackCovers: Record<string, string> = {
   "website-localization-internationalization-business-guide": "/blog-covers/website-localization-internationalization-business-guide.svg",
   "customer-portal-development-business-buyers-guide": "/blog-covers/customer-portal-development-business-buyers-guide.svg",
   "custom-crm-development-build-vs-buy-business-guide": "/blog-covers/custom-crm-development-build-vs-buy-business-guide.svg",
+  "software-total-cost-of-ownership-business-buyer-guide": "/blog-covers/software-total-cost-of-ownership-business-buyer-guide.svg",
   "business-data-migration-checklist-software-switch": "/blog-covers/business-data-migration-checklist-software-switch.svg",
   "legacy-application-modernization-incremental-migration-guide": "/blog-covers/legacy-application-modernization-incremental-migration-guide.svg",
   "native-vs-cross-platform-app-development-business-guide": "/blog-covers/native-vs-cross-platform-app-development-business-guide.svg",
