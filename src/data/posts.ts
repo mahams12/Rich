@@ -3437,7 +3437,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-16T11:26:00.000Z",
     publishedAt: "2026-12-16T11:26:00.000Z"
-  },,
+  },
   {
     id: "novexa-20261217-digital-accessibility-procurement",
     slug: "digital-accessibility-procurement-wcag-22-buyer-guide",
