@@ -3568,7 +3568,7 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-18T06:50:00.000Z",
     "publishedAt": "2026-12-18T06:50:00.000Z"
-  },,
+  },
   {
     "id": "novexa-20261218-digital-product-passport",
     "slug": "digital-product-passport-software-business-buyer-guide",
