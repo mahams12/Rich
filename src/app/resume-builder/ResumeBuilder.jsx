@@ -1284,7 +1284,7 @@ export default function ResumeBuilder() {
       if (seq !== kwSeq.current) return;
       if (data && data.ok) {
         setKwAnalysis(data);
-        if (data.source === "gemini") trackConversion("resume_keyword_analysis");
+        if (data.source === "gemini" || data.source === "workers_ai") trackConversion("resume_keyword_analysis");
       }
     } catch {
       // Offline or API unreachable — the instant local analysis keeps working.
@@ -2537,13 +2537,13 @@ export default function ResumeBuilder() {
                               placeholder="Paste the job description here — include responsibilities, required skills and qualifications..."
                             />
                             <div className="mt-1.5 flex items-center justify-between text-[11px] text-muted">
-                              <span>{jobDescription.trim().split(/\s+/).filter(Boolean).length} words{kwResult?.note === "gemini_unavailable" ? " · AI unavailable, using local analysis" : kwResult?.note === "gemini_key_not_configured" ? " · AI not configured, using local analysis" : ""}</span>
+                              <span>{jobDescription.trim().split(/\s+/).filter(Boolean).length} words{kwResult?.note === "ai_unavailable" || kwResult?.note === "gemini_unavailable" ? " · AI unavailable, using local analysis" : kwResult?.note === "ai_not_configured" || kwResult?.note === "gemini_key_not_configured" ? " · AI not configured, using local analysis" : ""}</span>
                               <button type="button" className="font-bold text-[#a14b30] hover:underline" onClick={() => setJobDescription("")}>Clear</button>
                             </div>
                             <div className="mt-2.5 flex items-center justify-between gap-2">
-                              <span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] " + (kwSource === "gemini" ? "bg-[#16110e] text-white" : "bg-black/[0.06] text-[#6d655d]")}>
+                              <span className={"inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.1em] " + (kwSource === "gemini" || kwSource === "workers_ai" ? "bg-[#16110e] text-white" : "bg-black/[0.06] text-[#6d655d]")}>
                                 {kwBusy ? <span className="h-2.5 w-2.5 animate-spin rounded-full border border-current border-t-transparent" /> : null}
-                                {kwSource === "gemini" ? "Gemini AI" + (kwResult?.model ? " · " + kwResult.model.replace(/^gemini-/, "") : "") : "Local analysis"}
+                                {kwSource === "gemini" ? "Gemini AI" + (kwResult?.model ? " · " + kwResult.model.replace(/^gemini-/, "") : "") : kwSource === "workers_ai" ? "Cloudflare AI" + (kwResult?.model ? " · " + kwResult.model.replace(/^@cf\/meta\//, "").replace(/-instruct.*$/, "") : "") : "Local analysis"}
                               </span>
                               <button type="button" className={btnSmall} onClick={runKeywordAnalysis} disabled={kwBusy}>{kwBusy ? "Analysing…" : "Analyse ↻"}</button>
                             </div>

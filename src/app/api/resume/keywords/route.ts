@@ -1,7 +1,23 @@
 import { NextResponse } from "next/server";
 import { analyzeLocally, analyzeWithGemini } from "@/lib/resume/gemini";
+import { analyzeWithWorkersAI } from "@/lib/resume/workers-ai";
 
 const MAX_FIELD = 30000;
+
+type WorkersAiBinding = { run(model: string, options: unknown): Promise<unknown> };
+
+// The AI binding only exists in the Workers runtime — in plain `next dev`
+// or tests the import resolves but the context may be unavailable.
+async function getWorkersAi(): Promise<WorkersAiBinding | null> {
+  try {
+    const mod = await import("@opennextjs/cloudflare");
+    const ctx = await mod.getCloudflareContext({ async: true });
+    const ai = (ctx.env as Record<string, unknown>)?.AI as WorkersAiBinding | undefined;
+    return ai && typeof ai.run === "function" ? ai : null;
+  } catch {
+    return null;
+  }
+}
 
 export async function POST(req: Request) {
   try {
@@ -12,15 +28,28 @@ export async function POST(req: Request) {
       return NextResponse.json({ ok: false, error: "Job description is too short to analyse." }, { status: 400 });
     }
 
+    let providerConfigured = false;
     const apiKey = process.env.GEMINI_API_KEY;
     if (apiKey) {
+      providerConfigured = true;
       try {
         const result = await analyzeWithGemini({ jobDescription, resumeText, apiKey });
         return NextResponse.json({ ok: true, ...result });
       } catch (error) {
         // Gemini failed (rate limit, outage, bad response) — fall through to
-        // the deterministic local analyser so the feature keeps working.
-        console.warn("[keywords] Gemini unavailable, using local analysis:", error instanceof Error ? error.message : error);
+        // Workers AI, which runs on separate infrastructure.
+        console.warn("[keywords] Gemini unavailable, trying Workers AI:", error instanceof Error ? error.message : error);
+      }
+    }
+
+    const ai = await getWorkersAi();
+    if (ai) {
+      providerConfigured = true;
+      try {
+        const result = await analyzeWithWorkersAI({ jobDescription, resumeText, ai });
+        return NextResponse.json({ ok: true, ...result });
+      } catch (error) {
+        console.warn("[keywords] Workers AI unavailable, using local analysis:", error instanceof Error ? error.message : error);
       }
     }
 
@@ -28,7 +57,7 @@ export async function POST(req: Request) {
     return NextResponse.json({
       ok: true,
       ...result,
-      note: apiKey ? "gemini_unavailable" : "gemini_key_not_configured",
+      note: providerConfigured ? "ai_unavailable" : "ai_not_configured",
     });
   } catch {
     return NextResponse.json({ ok: false, error: "Invalid request body." }, { status: 400 });

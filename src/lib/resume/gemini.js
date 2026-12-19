@@ -126,8 +126,8 @@ export function normalizeKeywordResult(raw) {
 // The model is good at finding terms but unreliable at rating them — its
 // priorities are often flat. Re-run the deterministic local engine over the
 // same JD and prefer its section-aware category/priority whenever it knows
-// the term; Gemini's own metadata is kept as the fallback.
-function enrichKeywordDetails(parsed, jobDescription) {
+// the term; the model's own metadata is kept as the fallback.
+export function enrichKeywordDetails(parsed, jobDescription) {
   let localEntries = [];
   try {
     localEntries = analyzeJobDescription(jobDescription);

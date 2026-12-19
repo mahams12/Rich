@@ -24,6 +24,9 @@
   "images": {
     "binding": "IMAGES",
   },
+  "ai": {
+    "binding": "AI",
+  },
   "vars": {
     "NEXTJS_ENV": "production",
     "NEXT_PUBLIC_FIREBASE_API_KEY": "AIzaSyAqo-mx1cFSuz_mkhNbdQ8OlmcZqUY79Yk",
