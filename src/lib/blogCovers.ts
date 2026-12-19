@@ -34,7 +34,7 @@ const fallbackCovers: Record<string, string> = {
   "how-to-plan-software-integrations-before-development": "/blog-covers/how-to-plan-software-integrations-before-development.svg",
   "ecommerce-product-page-design-practical-buying-guide": "/blog-covers/ecommerce-product-page-design-practical-buying-guide.svg",
   "shopify-expiring-offline-access-token-migration-2027": "/blog-covers/shopify-expiring-offline-access-token-migration-2027.svg",
-  "website-development-cost-in-pakistan": "/blog-covers/website-development-cost-in-pakistan.svg",
+  "website-development-cost-2026": "/blog-covers/website-development-cost-2026.svg",
   "mobile-app-development-cost-pakistan-2026-budget-guide": "/blog-covers/mobile-app-development-cost-pakistan-2026-budget-guide.svg",
   "ecommerce-platform-selection-2026-international-business-guide": "/blog-covers/ecommerce-platform-selection-2026-international-business-guide.svg",
   "custom-erp-software-cost-pakistan-2026-guide": "/blog-covers/custom-erp-software-cost-pakistan-2026-guide.svg",

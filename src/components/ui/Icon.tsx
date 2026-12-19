@@ -27,6 +27,7 @@ export function Icon({
     | "filter"
     | "chevron-left"
     | "chevron-right"
+    | "chevron-down"
     | "arrow-ne"
     | "download"
     | "upload"
@@ -178,6 +179,12 @@ export function Icon({
       return (
         <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden>
           <path d="m9 6 6 6-6 6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
+      );
+    case "chevron-down":
+      return (
+        <svg className={common} viewBox="0 0 24 24" fill="none" aria-hidden>
+          <path d="m6 9 6 6 6-6" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       );
     case "arrow-ne":

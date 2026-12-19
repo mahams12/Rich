@@ -38,7 +38,14 @@ const projectForSlug = cache(async (slug: string): Promise<{ projects: Project[]
     data = full?.projects.find((item) => item.id === slim.id) as Record<string, unknown> | undefined;
   }
   const hydrated: Project = { ...slim, ...(data ?? {}), id: slim.id };
-  return { projects: projects.map((item) => (item.id === slim.id ? hydrated : item)), project: hydrated };
+  // Only the current project needs detail fields — the rest feed related
+  // cards. Stripping them keeps the RSC payload small on every detail page.
+  const projectsForView = projects.map((item) =>
+    item.id === slim.id
+      ? hydrated
+      : { ...item, description: "", features: [], included: [], notIncluded: [], customizationNotes: "" },
+  );
+  return { projects: projectsForView, project: hydrated };
 });
 
 export async function generateStaticParams() {

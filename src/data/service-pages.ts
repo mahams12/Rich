@@ -10,8 +10,14 @@ export type ServicePageData = {
   keywords: string[];
   /** Intro paragraphs rendered under the H1. */
   hero: string[];
+  /** Who the service fits — concrete buyer situations, not marketing personas. */
+  whoFor: { title: string; text: string }[];
   problems: { title: string; text: string }[];
   deliverables: string[];
+  /** Published starting points from the catalog — honest ranges, not quotes. */
+  pricing: { item: string; price: string; note?: string }[];
+  /** Typical delivery windows — indicative, confirmed in scope. */
+  timeline: { phase: string; duration: string }[];
   process: { title: string; text: string }[];
   /** Verified stack only — drawn from the studio's published tech list and project technologies. */
   capabilities: string[];
@@ -43,6 +49,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "We build websites that carry a business: marketing sites, portals, dashboards and content platforms — designed first, engineered second, and launched with the SEO basics already in place.",
       "You can start two ways. Pick a ready-made website from the portfolio and we brand it for you, or bring a blank page and we scope a custom build around your content, integrations and launch window.",
+      "We work with clients worldwide — scope, reviews and handover run over WhatsApp and email with overlap hours agreed for calls, so a project in London, Dubai or Sydney moves at the same pace as one down the road.",
+    ],
+    whoFor: [
+      { title: "A business whose site stopped converting", text: "Traffic arrives but enquiries do not. We rebuild the page structure around one job — getting a visitor to talk to you." },
+      { title: "A founder who needs to look real fast", text: "A ready-made site, branded and rewritten, can be live inside a week while the custom build is scoped properly." },
+      { title: "A team drowning in content upkeep", text: "Services, locations and policies go into a maintainable structure your own team can edit without a developer on retainer." },
+      { title: "An agency that needs build capacity", text: "We take scoped builds white-label — you keep the client, we ship the engineering." },
     ],
     problems: [
       { title: "A site that exists but does nothing", text: "No enquiry flow, no clear offer, no reason to come back. We rebuild around one job: turning a visit into a conversation." },
@@ -58,6 +71,19 @@ export const servicePages: ServicePageData[] = [
       "Content handover notes so your team can edit safely",
       "Launch support window agreed in scope",
     ],
+    pricing: [
+      { item: "Landing page or campaign site", price: "from $280", note: "One focused page, launch-ready" },
+      { item: "Business website", price: "from $490", note: "Services, contact flow, SEO basics" },
+      { item: "Hospitality or booking site", price: "from $890", note: "Menus, galleries, enquiry flow" },
+      { item: "Real-estate or listing portal", price: "from $1,180", note: "Listings, search and detail pages" },
+      { item: "Custom web application", price: "scoped", note: "Quoted against a written scope" },
+    ],
+    timeline: [
+      { phase: "Scope and quote", duration: "1–3 days" },
+      { phase: "Design direction", duration: "3–7 days" },
+      { phase: "Build and reviews", duration: "1–4 weeks" },
+      { phase: "Launch and handover", duration: "2–5 days" },
+    ],
     process: [
       { title: "Scope", text: "We map pages, content sources, integrations and the launch window before quoting." },
       { title: "Design", text: "Layout direction and key screens are approved before build starts." },
@@ -72,7 +98,7 @@ export const servicePages: ServicePageData[] = [
     ],
     posts: [
       { slug: "business-website-checklist-2026", title: "Business Website Checklist for 2026" },
-      { slug: "website-development-cost-in-pakistan", title: "Website Development Cost in Pakistan: A Practical 2026 Guide" },
+      { slug: "website-development-cost-2026", title: "Website Development Cost in 2026: A Global Pricing Guide" },
       { slug: "ready-made-websites-vs-custom-software-projects", title: "Ready-Made Websites vs Custom Software Projects" },
     ],
     siblings: [
@@ -117,6 +143,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "We design and build mobile products with Flutter so one codebase serves iOS and Android — with Firebase behind it for auth, data and notifications where that stack fits.",
       "Start from a ready-made app in the portfolio — fitness, delivery, telehealth, logistics — or bring a new concept and we scope it screen by screen before writing a line of code.",
+      "Engagements run remotely with clients worldwide: builds are shared as installable releases on a schedule, not as screenshots at the end.",
+    ],
+    whoFor: [
+      { title: "A startup that needs an MVP users can install", text: "A scoped first release — the core flow, a real build on real phones — instead of a slide-deck prototype." },
+      { title: "A business replacing a paper or WhatsApp process", text: "Bookings, orders, tracking or staff workflows turned into an app your customers and team actually use." },
+      { title: "A team with a web product going mobile", text: "The companion app that shares your backend and brand instead of a second product built by strangers." },
+      { title: "A founder comparing Flutter against two native apps", text: "One codebase is the honest cost answer for most early products — we will tell you when it is not." },
     ],
     problems: [
       { title: "Two platforms, twice the bill", text: "Flutter keeps iOS and Android on one codebase, so features ship together instead of trailing each other." },
@@ -130,6 +163,18 @@ export const servicePages: ServicePageData[] = [
       "Firebase-backed auth, data and notification setup where scoped",
       "Store-ready assets checklist and release notes",
       "Handover documentation and a launch support window",
+    ],
+    pricing: [
+      { item: "Fitness or education app", price: "from $1,190–$1,290", note: "Plans, progress, memberships" },
+      { item: "Delivery or logistics app", price: "from $1,490–$1,590", note: "Orders, tracking, rider flows" },
+      { item: "Telehealth or booking app", price: "from $1,680", note: "Appointments, profiles, reminders" },
+      { item: "Custom app concept", price: "scoped", note: "Priced against screens and integrations" },
+    ],
+    timeline: [
+      { phase: "Scope and quote", duration: "2–4 days" },
+      { phase: "Flow design", duration: "1–2 weeks" },
+      { phase: "Build and staged releases", duration: "3–8 weeks" },
+      { phase: "Store checklist and launch", duration: "1–2 weeks" },
     ],
     process: [
       { title: "Scope", text: "Core screens, roles, offline needs and platform targets agreed before quoting." },
@@ -189,6 +234,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "Custom software earns its cost when it removes a repeated cost: a spreadsheet that breaks weekly, a process that lives in one person's head, five tools that refuse to share data.",
       "We build the small, sharp version first — the workflow, the dashboard, the integration — and only grow it where the real usage points. Modules like authentication, chat, payments and notifications are already battle-tested in our catalog, so custom does not mean starting from zero.",
+      "Everything is scoped remotely and delivered in staged review builds, so teams in any time zone see working software on a schedule — not a reveal at the end.",
+    ],
+    whoFor: [
+      { title: "An operations team running on spreadsheets", text: "The recurring process — orders, approvals, tracking, handoffs — becomes one system with owners and an audit trail." },
+      { title: "A founder with tools that refuse to connect", text: "CRMs, payment providers, sheets and inboxes wired together with webhooks and a documented data model." },
+      { title: "A product team that needs one module, not a rebuild", text: "Auth, chat, payments, notifications or admin tables dropped into what you already run." },
+      { title: "A manager who cannot see the numbers", text: "Dashboards and reporting built around the metrics your team checks every morning." },
     ],
     problems: [
       { title: "Work tracked across five spreadsheets", text: "We turn the process into one system with statuses, owners and an audit trail instead of version-named files." },
@@ -202,6 +254,18 @@ export const servicePages: ServicePageData[] = [
       "Admin views, roles and audit-friendly logs where needed",
       "Integration and webhook documentation",
       "Handover notes and a support window",
+    ],
+    pricing: [
+      { item: "Feature module (auth, chat, notifications)", price: "from $180–$260", note: "Drop-in, documented" },
+      { item: "Dashboard or reporting view", price: "from $760", note: "KPI views, roles, exports" },
+      { item: "Internal tool or portal", price: "from $1,200", note: "Workflow, roles, audit trail" },
+      { item: "Larger systems", price: "scoped", note: "Quoted against a written scope" },
+    ],
+    timeline: [
+      { phase: "Process map and quote", duration: "2–5 days" },
+      { phase: "Scope sign-off", duration: "2–5 days" },
+      { phase: "Staged builds", duration: "2–6 weeks" },
+      { phase: "Rollout and handover", duration: "3–7 days" },
     ],
     process: [
       { title: "Map", text: "We document the current process and the cost it creates before proposing software." },
@@ -261,6 +325,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "The useful version of AI automation is boring: a form goes in, the right person gets notified, the status board updates, the follow-up happens. No science project, no new dashboard nobody opens.",
       "We map the repetitive process first, then automate the steps that are actually repeatable — with AI where it helps (answering, drafting, routing) and plain deterministic logic where it is cheaper and more reliable.",
+      "Engagements run remotely for clients worldwide — the process map, flow design and handover all happen over WhatsApp, email and shared review builds.",
+    ],
+    whoFor: [
+      { title: "A team answering the same questions daily", text: "A branded assistant handles the repeat questions, captures the lead and hands off when a human should step in." },
+      { title: "A business losing leads between inboxes", text: "Every intake lands on a status board with an owner and a notification — nothing lives only in a chat thread." },
+      { title: "A brand whose posting depends on memory", text: "Calendar-driven posting keeps the feed moving without a daily scramble or a forgotten week." },
+      { title: "An operator burned by silent automation", text: "Audit-friendly logs and alert points mean failures surface to you before customers notice." },
     ],
     problems: [
       { title: "The same question answered forty times a week", text: "A branded AI assistant handles the repeats, captures the lead and hands off to a human when it should." },
@@ -274,6 +345,19 @@ export const servicePages: ServicePageData[] = [
       "Prompt starter kit and handoff rules for AI flows",
       "Notification and status-board setup",
       "Audit-friendly logs and an operations handover",
+    ],
+    pricing: [
+      { item: "Social posting automation", price: "from $640", note: "Calendar, drafts, publish flow" },
+      { item: "Lead capture automation", price: "from $890", note: "Intake, routing, notifications" },
+      { item: "Branded AI support agent", price: "from $990", note: "Bounded answers, human handoff" },
+      { item: "Workflow automation", price: "from $1,120", note: "Form to board to notification" },
+      { item: "Custom AI workflow", price: "scoped", note: "Quoted against the process map" },
+    ],
+    timeline: [
+      { phase: "Process map", duration: "2–4 days" },
+      { phase: "Flow design", duration: "3–6 days" },
+      { phase: "Build and test", duration: "1–3 weeks" },
+      { phase: "Handover and tuning", duration: "2–5 days" },
     ],
     process: [
       { title: "Map", text: "We document the repeated process and where it costs time or loses leads." },
@@ -332,6 +416,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "A SaaS MVP is not a smaller product — it is the smallest product that proves the core workflow. We scope that workflow first, then build the marketing site, the app shell and the one thing users actually pay for.",
       "Our catalog already carries SaaS-shaped pieces — analytics dashboards, marketing-plus-app shells, auth and billing-ready checkout modules — so an MVP starts from proven parts, not a blank repo.",
+      "We build remotely with founders worldwide: scope, design reviews and staged builds run on a shared schedule, and your launch checklist is agreed before the first commit.",
+    ],
+    whoFor: [
+      { title: "A non-technical founder with a validated idea", text: "The scoped MVP — marketing site, app shell, the one payable workflow — without hiring a whole team first." },
+      { title: "A technical founder who needs velocity", text: "Proven auth, billing and dashboard modules underneath, so the budget goes to your differentiator." },
+      { title: "A team whose MVP became a rewrite loop", text: "A written scope and staged builds stop the endless restart — ship the smallest product that proves the workflow." },
+      { title: "A business turning internal tooling into a product", text: "The workflow you already run, packaged with auth, billing and a marketing site that can sell it." },
     ],
     problems: [
       { title: "An MVP with forty features", text: "We cut scope to the workflow a user would pay for, and park the rest on a real roadmap instead of deleting it quietly." },
@@ -345,6 +436,17 @@ export const servicePages: ServicePageData[] = [
       "Auth, checkout and subscription-ready modules",
       "Dashboard and reporting views for the metrics that matter",
       "Deployment, handover docs and a support window",
+    ],
+    pricing: [
+      { item: "SaaS marketing + app shell", price: "from $1,350", note: "Landing, auth, app frame" },
+      { item: "Analytics dashboard", price: "from $760", note: "KPIs, charts, saved views" },
+      { item: "Custom MVP", price: "scoped", note: "Quoted against the core workflow" },
+    ],
+    timeline: [
+      { phase: "Scope definition", duration: "3–5 days" },
+      { phase: "Design system", duration: "1–2 weeks" },
+      { phase: "MVP build", duration: "4–8 weeks" },
+      { phase: "Launch and roadmap", duration: "1–2 weeks" },
     ],
     process: [
       { title: "Scope", text: "Core user, core workflow and the smallest payable version defined before quoting." },
@@ -403,6 +505,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "A store lives or dies on the boring parts: product pages that answer questions, a cart that never surprises, checkout that does not leak orders. We build those parts properly, then make it look like your brand.",
       "Start from a ready-made storefront — a complete store OS or a beauty-and-lifestyle shop — or scope a custom store with subscriptions, wholesale rules or multi-vendor logic.",
+      "We build stores for clients worldwide: catalog structure, payment provider and shipping rules are scoped for the regions you actually sell into, then reviewed in staged storefront builds.",
+    ],
+    whoFor: [
+      { title: "A brand moving off a marketplace", text: "Your own storefront with your own margins — catalog, checkout and order flow built to carry the brand, not a template." },
+      { title: "A store owner bleeding orders at checkout", text: "Totals, payment states and a real success path — the boring parts that actually decide whether a sale completes." },
+      { title: "A seller outgrowing a theme's limits", text: "Subscriptions, kits, wholesale pricing or multi-vendor logic — custom store structure without a plugin ceiling." },
+      { title: "A wholesaler bringing B2B ordering online", text: "Customer pricing, approval flows and repeat ordering structured for buyers who reorder, not browse." },
     ],
     problems: [
       { title: "A catalog that reads like a spreadsheet", text: "Product pages structured around buying decisions: what it is, what it costs, what happens next — plus lookbooks where the product deserves them." },
@@ -416,6 +525,18 @@ export const servicePages: ServicePageData[] = [
       "Payment-ready integration (provider account stays with you)",
       "Promo, subscription or multi-vendor logic as scoped",
       "Launch support and a handover your team can run",
+    ],
+    pricing: [
+      { item: "Cart or checkout module", price: "from $360", note: "Drops onto an existing site" },
+      { item: "Beauty or lifestyle shop", price: "from $870", note: "Lookbooks, kits, product cards" },
+      { item: "Full online store", price: "from $1,490", note: "Catalog, cart, checkout, orders" },
+      { item: "Marketplace or wholesale logic", price: "scoped", note: "Quoted against vendor rules" },
+    ],
+    timeline: [
+      { phase: "Scope and quote", duration: "2–4 days" },
+      { phase: "Storefront design", duration: "1–2 weeks" },
+      { phase: "Build and payment wiring", duration: "2–6 weeks" },
+      { phase: "Test orders and launch", duration: "3–7 days" },
     ],
     process: [
       { title: "Scope", text: "Catalog size, currencies, shipping regions and any marketplace rules agreed first." },
@@ -475,6 +596,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "Good design work is invisible in the right way: screens that explain themselves, a brand system that survives contact with a real poster, product pages that answer before a customer asks.",
       "We design for web and mobile interfaces, brand identity, and the physical-adjacent work studios usually outsource — posters, banners, packaging direction and product shots — all in one visual language.",
+      "Design reviews run in shared files with staged walkthroughs, so clients in any time zone see and comment on the work as it is made.",
+    ],
+    whoFor: [
+      { title: "A product whose screens confuse users", text: "Flow-first redesign — users reach the goal without a tooltip tour, reviewed on real device frames." },
+      { title: "A founder whose brand is just a logo", text: "The full identity system — palette, type, lockups, social kits — so the brand survives beyond the launch post." },
+      { title: "A team whose channels look like different companies", text: "Posters, banners, product art and UI screens produced in one visual language." },
+      { title: "A developer tired of designs that can't be built", text: "Tokens, named styles and export-ready assets — files made for engineers, not just for applause." },
     ],
     problems: [
       { title: "Screens that need a manual", text: "Flow-first design: users should reach the goal without a tooltip tour. We prototype and review on real frames before build." },
@@ -488,6 +616,18 @@ export const servicePages: ServicePageData[] = [
       "Brand identity: logo usage, palette, type, social kits",
       "Print-ready posters, banners and campaign sizes",
       "Handover files a developer can build from directly",
+    ],
+    pricing: [
+      { item: "Web or app UI project", price: "from $540", note: "Flows, screens, design system" },
+      { item: "Brand identity kit", price: "from $540", note: "Logo usage, palette, type, kits" },
+      { item: "Poster or banner", price: "from $150–$180", note: "Print-ready with bleed" },
+      { item: "Product design", price: "from $420", note: "Packaging and product visuals" },
+    ],
+    timeline: [
+      { phase: "Brief", duration: "1–3 days" },
+      { phase: "Visual direction", duration: "3–6 days" },
+      { phase: "Design production", duration: "1–3 weeks" },
+      { phase: "Handover", duration: "1–3 days" },
     ],
     process: [
       { title: "Listen", text: "Audience, competitors, words you love and words to avoid — before any pixels." },
@@ -546,6 +686,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "A support chatbot fails two ways: it invents answers, or it traps users who need a human. Ours are built against a bounded knowledge scope with explicit handoff rules — answer what it knows, escalate what it does not.",
       "The widget is the visible part; the useful part is behind it: knowledge-ready prompts, lead capture, transcripts and admin notes your team can maintain.",
+      "Built remotely for sites worldwide — we gather your real questions and policies, then test the bot against transcripts before it ever meets a customer.",
+    ],
+    whoFor: [
+      { title: "A store or service with repeat questions", text: "Sizing, shipping, pricing, policies — answered instantly from your real documents, in your brand's voice." },
+      { title: "A team losing after-hours leads", text: "The bot captures name, need and contact details while you sleep, then hands the transcript to your inbox." },
+      { title: "A support inbox drowning in tickets", text: "Bounded answers for the known questions, clean escalation to a human for the rest — with context attached." },
+      { title: "A founder burned by a hallucinating bot", text: "A bounded knowledge scope and refusal rules — it escalates instead of improvising on your customers." },
     ],
     problems: [
       { title: "A chatbot that hallucinates your pricing", text: "Answers are grounded in a defined knowledge scope — FAQs, policies, product facts — not the open internet." },
@@ -559,6 +706,17 @@ export const servicePages: ServicePageData[] = [
       "Lead capture and routing to your inbox or CRM",
       "Human handoff flow with transcripts",
       "Admin prompt notes and an operations handover",
+    ],
+    pricing: [
+      { item: "Chat feature module", price: "from $190", note: "Threads, tickets, chat UI" },
+      { item: "Branded AI support agent", price: "from $990", note: "Grounded answers, lead capture" },
+      { item: "Custom bot logic", price: "scoped", note: "Quoted against the knowledge scope" },
+    ],
+    timeline: [
+      { phase: "Knowledge collection", duration: "2–4 days" },
+      { phase: "Scope and rules", duration: "2–4 days" },
+      { phase: "Build and transcript testing", duration: "1–3 weeks" },
+      { phase: "Tuning handover", duration: "2–4 days" },
     ],
     process: [
       { title: "Collect", text: "We gather your real questions, policies and tone — the knowledge scope is the product." },
@@ -616,6 +774,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "Print and digital design that comes from one visual language — posters, banners, roll-ups, social creatives, brand kits and product visuals that look like they came from the same company, because they did.",
       "Every piece ships with organized source files and export-ready formats, so what you approve is exactly what goes to the printer or the feed.",
+      "Briefs and proofs move over email and shared files, so a poster run in one country and a brand kit in another move on the same schedule.",
+    ],
+    whoFor: [
+      { title: "A business whose assets look unrelated", text: "Posters, banners, packaging and social work pulled into one design system — same type, palette and rules." },
+      { title: "A team whose printer keeps rejecting files", text: "Correct bleed, sizes and PDF packaging — designed for production, not just for screens." },
+      { title: "A founder with a logo but no brand", text: "Identity work ships with usage rules, color, type and social kits — not just a mark in a folder." },
+      { title: "A campaign that needs everything at once", text: "Campaign kits bundle ads, posters, banners and creatives in one drop, on one schedule." },
     ],
     problems: [
       { title: "Every asset looking like a different brand", text: "Poster, banner, packaging and social work produced inside one design system — same type, same palette, same rules." },
@@ -629,6 +794,18 @@ export const servicePages: ServicePageData[] = [
       "Product visuals: packaging direction, labels and product-page art",
       "Editable source files plus PNG/PDF exports",
       "One revision round per scoped item",
+    ],
+    pricing: [
+      { item: "Banners", price: "from $150", note: "Digital and print crops" },
+      { item: "Posters", price: "from $180", note: "Print-ready with bleed" },
+      { item: "Product design", price: "from $420", note: "Packaging and product visuals" },
+      { item: "Brand identity or campaign kit", price: "from $540", note: "Full system or bundle" },
+    ],
+    timeline: [
+      { phase: "Brief", duration: "1–2 days" },
+      { phase: "Visual direction", duration: "2–5 days" },
+      { phase: "Design and revisions", duration: "3–10 days" },
+      { phase: "Export and delivery", duration: "1–2 days" },
     ],
     process: [
       { title: "Brief", text: "Sizes, copy, logos and the feeling — quiet luxury, loud launch, cafe or tech." },
@@ -685,6 +862,13 @@ export const servicePages: ServicePageData[] = [
     hero: [
       "Editing that is built for the feed it lives in: hook-first pacing, captions that survive muted autoplay, platform crops that do not chop your product in half.",
       "Send raw clips and a reference — get back masters plus 9:16, 1:1 and 16:9 exports with thumbnail stills, ready to post.",
+      "Footage and feedback move over shared links — clients worldwide send clips and get review cuts back on an agreed schedule.",
+    ],
+    whoFor: [
+      { title: "A brand with raw footage piling up", text: "Clips become finished reels and ads on a defined turnaround — captions and thumbnails included." },
+      { title: "A creator posting on every platform", text: "Every edit exports in 9:16, 1:1 and 16:9 so the same story works on Reels, TikTok and YouTube." },
+      { title: "A team whose message dies on mute", text: "Caption styles and pacing designed for sound-off viewing first — where most feeds are watched." },
+      { title: "A business tired of templated edits", text: "Brand-matched color, type and pacing — the cut looks like your brand, not a CapCut default." },
     ],
     problems: [
       { title: "Footage that never gets posted", text: "Raw clips become finished reels and ads on a defined turnaround, with captions and thumbnails included." },
@@ -698,6 +882,18 @@ export const servicePages: ServicePageData[] = [
       "9:16, 1:1 and 16:9 platform crops",
       "Ads, explainers and showreels as scoped",
       "One revision round per scoped edit",
+    ],
+    pricing: [
+      { item: "Social posting pack", price: "from $240", note: "Ready-to-post reels set" },
+      { item: "Ad creatives", price: "from $260", note: "Feed-native ad edits" },
+      { item: "Edited video pack", price: "from $320", note: "Masters plus platform crops" },
+      { item: "Campaign bundle", price: "from $540", note: "Video plus creative assets" },
+    ],
+    timeline: [
+      { phase: "Brief and footage", duration: "1–2 days" },
+      { phase: "First cut", duration: "2–4 days" },
+      { phase: "Polish pass", duration: "1–3 days" },
+      { phase: "Export and delivery", duration: "1 day" },
     ],
     process: [
       { title: "Brief", text: "Raw clips, brand references, length, platform and the CTA the video needs." },
@@ -733,6 +929,190 @@ export const servicePages: ServicePageData[] = [
       {
         q: "Which formats do we get?",
         a: "Edited masters plus 9:16, 1:1 and 16:9 platform crops, captions and thumbnail stills — per the scoped pack.",
+      },
+    ],
+  },
+  {
+    slug: "nextjs-development",
+    badge: "Next.js development",
+    title: "Next.js Development Company — React Apps, Sites & MVPs",
+    h1: "Next.js development for fast sites, apps and products that need to rank and convert.",
+    description:
+      "NovexaHub is a Next.js development company: server-rendered sites, web apps, MVPs and storefronts with React, TypeScript and Tailwind. Enquire on WhatsApp or email.",
+    keywords: [
+      "Next.js development company",
+      "Next.js developers",
+      "React development company",
+      "Next.js web app",
+      "Next.js MVP development",
+      "NovexaHub",
+    ],
+    hero: [
+      "This site is a Next.js build — server-rendered pages, edge deployment on Cloudflare, real Core Web Vitals headroom. We build client products on the same stack we run in production ourselves.",
+      "Next.js earns its complexity when the page has to do three jobs: load fast for a visitor, render for a crawler, and behave like an app. If your project is a marketing site, a content platform, a dashboard or an MVP that needs SEO plus app behaviour, this is the stack that does it without two codebases.",
+      "We work with clients worldwide on scoped builds — design reviews and staging previews run on a shared link, not a handoff meeting.",
+    ],
+    whoFor: [
+      { title: "A business that needs SEO and app behaviour", text: "Server rendering for crawlers, client interactivity for users — one codebase, no iframe hacks." },
+      { title: "A founder building a SaaS or dashboard MVP", text: "Auth, data views and the app shell on a stack an investor demo and a real user can both survive." },
+      { title: "A team migrating off a slow SPA", text: "Client-rendered apps that hit the LCP ceiling get rebuilt route-by-route with server rendering where it counts." },
+      { title: "An owner whose WordPress site hit its ceiling", text: "Component-based pages that score on Core Web Vitals instead of fighting plugin weight." },
+    ],
+    problems: [
+      { title: "A site Google reads as an empty shell", text: "Client-only rendering ships an empty <div> to crawlers. Server-rendered routes mean the HTML carries the content, the metadata and the links." },
+      { title: "Page speed that plateaus", text: "Route-level code splitting, image optimization and edge caching are built into the framework — not bolted on." },
+      { title: "Marketing site and app maintained twice", text: "One codebase serves the public pages and the signed-in product — shared design system, shared components." },
+      { title: "A build nobody can take over", text: "Standard Next.js, typed code and handover docs mean your next developer starts from documentation, not archaeology." },
+    ],
+    deliverables: [
+      "Server-rendered Next.js/React build with TypeScript",
+      "Metadata, canonicals, sitemap and structured data per route",
+      "Edge deployment setup (Cloudflare Workers or Vercel)",
+      "Auth, data and third-party integrations as scoped",
+      "Handover documentation and a launch support window",
+    ],
+    pricing: [
+      { item: "Marketing site on Next.js", price: "from $490", note: "Pages, contact flow, SEO basics" },
+      { item: "Web app or dashboard", price: "from $760", note: "Auth, data views, role access" },
+      { item: "SaaS marketing + app shell", price: "from $1,350", note: "Public site plus product frame" },
+      { item: "Custom build", price: "scoped", note: "Quoted against a written scope" },
+    ],
+    timeline: [
+      { phase: "Scope and quote", duration: "1–3 days" },
+      { phase: "Design direction", duration: "3–7 days" },
+      { phase: "Build and staging reviews", duration: "1–4 weeks" },
+      { phase: "Deploy and handover", duration: "2–5 days" },
+    ],
+    process: [
+      { title: "Scope", text: "Routes, data sources, rendering strategy and the launch window agreed before quoting." },
+      { title: "Design", text: "Page layouts and component direction approved before build." },
+      { title: "Build", text: "Route-by-route build with staging previews you can click through." },
+      { title: "Deploy", text: "Edge deployment, redirects, analytics checks and a handover call." },
+    ],
+    capabilities: ["Next.js", "React", "TypeScript", "Tailwind CSS", "Server components & SSR", "Cloudflare Workers / Vercel edge", "PostgreSQL", "Supabase"],
+    projects: [
+      { slug: "storygrid-content-platform", title: "StoryGrid Content Platform", note: "Editorial-first content platform architecture." },
+      { slug: "crypto-tracker-cryptocurrency-news-market-analytics-website", title: "Crypto Tracker Analytics", note: "A data-heavy market-analytics web app." },
+      { slug: "pageforge-frontend-pages", title: "PageForge Frontend Pages", note: "Interface and page design built to be built." },
+    ],
+    posts: [
+      { slug: "core-web-vitals-single-page-apps-practical-audit-guide", title: "Core Web Vitals for Single-Page Apps: An Audit Guide" },
+      { slug: "custom-web-application-development-guide", title: "Custom Web Application Development: A Buyer's Guide" },
+    ],
+    siblings: [
+      { href: "/web-development", label: "Web development" },
+      { href: "/saas-development", label: "SaaS development" },
+      { href: "/custom-software-development", label: "Custom software" },
+    ],
+    faqs: [
+      {
+        q: "Why Next.js instead of plain React or WordPress?",
+        a: "Plain React ships an empty page to crawlers and makes SEO an afterthought; WordPress adds plugin weight and a ceiling. Next.js server-renders the HTML a crawler and a slow connection both need, while keeping the app behaviour your users expect.",
+      },
+      {
+        q: "How much does a Next.js build cost?",
+        a: "Published starting points: marketing sites from $490, dashboards and web apps from $760, SaaS marketing-plus-app shells from $1,350. Custom builds are quoted against a written scope — no surprise invoices.",
+      },
+      {
+        q: "Where do you deploy Next.js?",
+        a: "Edge-first — this site runs on Cloudflare Workers, and we also deploy to Vercel where it fits. Either way you get global CDN delivery, fast cold starts and infrastructure you own.",
+      },
+      {
+        q: "Can you take over an existing Next.js codebase?",
+        a: "Yes. Share the repo and what is not working — we will tell you honestly whether extending or rebuilding is the cheaper path.",
+      },
+    ],
+  },
+  {
+    slug: "software-projects",
+    badge: "Software projects",
+    title: "Ready-Made Software Projects — Websites, Apps & Source Code",
+    h1: "Ready-made software projects you can buy, brand and launch — fast.",
+    description:
+      "Browse ready-made software projects: websites, mobile apps, dashboards, stores and final-year project bases — each one branded and customized for you. Enquire on WhatsApp or email.",
+    keywords: [
+      "ready-made software projects",
+      "software project source code",
+      "buy website source code",
+      "final year project source code",
+      "ready-made websites",
+      "pre-built software",
+      "NovexaHub",
+    ],
+    hero: [
+      "Every project in our catalog is a working product — not a screenshot, not a template zip. You pick the one closest to what you need, we brand it, wire your content and integrations, and hand over a launchable product with source access.",
+      "This is the fast lane: a ready-made base costs a fraction of a custom build and ships in days because the engineering is already done and tested. When your needs outgrow the base, the same codebase extends — you are not locked to the demo.",
+      "Students: final-year project bases come with real, explainable code you can defend — see the ideas guide below for how to pick a topic that survives a viva.",
+    ],
+    whoFor: [
+      { title: "A business that needs to be live this week", text: "A proven site or store, rebranded with your content — faster and cheaper than starting from zero." },
+      { title: "A founder validating before a custom build", text: "Launch on a ready-made base, learn from real users, then invest in custom work where evidence points." },
+      { title: "A student picking a final-year project", text: "A structured base with real code you can understand, extend and explain — mentorship available for the parts you must defend." },
+      { title: "A team that needs a feature, not a product", text: "Individual modules — auth, chat, payments, dashboards — drop into an existing codebase." },
+    ],
+    problems: [
+      { title: "A template that collapses on contact with reality", text: "Our projects are working products with real flows — auth, data, admin — not theme files that need a month of repair." },
+      { title: "Source code you cannot run or explain", text: "Every project ships runnable with handover notes. For students, that means code you can actually defend in a viva." },
+      { title: "A cheap base that becomes expensive", text: "Customization is scoped and priced up front — you know the total before anything starts." },
+      { title: "Vendor lock-in after purchase", text: "The codebase is yours. Extend it yourself, hand it to another team, or keep us on — your choice." },
+    ],
+    deliverables: [
+      "The complete working project, branded to your identity",
+      "Your content, images and integrations wired in",
+      "Source code access with handover documentation",
+      "Deployment to your hosting or ours as scoped",
+      "A support window after delivery",
+    ],
+    pricing: [
+      { item: "Landing page or campaign site", price: "from $280", note: "Rebranded and launch-ready" },
+      { item: "Business website", price: "from $490", note: "Multi-page, enquiry flow" },
+      { item: "Ecommerce store", price: "from $870", note: "Catalog, cart, checkout" },
+      { item: "Mobile app (Flutter)", price: "from $1,190", note: "iOS + Android from one codebase" },
+      { item: "Final-year project base", price: "from $340", note: "Structured, explainable code" },
+    ],
+    timeline: [
+      { phase: "Pick and scope", duration: "same day" },
+      { phase: "Branding and content", duration: "1–3 days" },
+      { phase: "Customization build", duration: "2–7 days" },
+      { phase: "Handover", duration: "1–2 days" },
+    ],
+    process: [
+      { title: "Pick", text: "Browse the portfolio and pick the project closest to your need — we will tell you honestly if it fits." },
+      { title: "Scope", text: "Branding, content and any customization are written down and priced before work starts." },
+      { title: "Customize", text: "Your identity, copy, images and integrations go in — you review a real build, not a mockup." },
+      { title: "Hand over", text: "Source, docs and deployment — plus a support window while it settles." },
+    ],
+    capabilities: ["Ready-made codebases", "Rebranding & content wiring", "Next.js / React / Flutter", "Firebase & Supabase", "Source handover docs", "Deployment included"],
+    projects: [
+      { slug: "novacart-ecommerce-os", title: "NovaCart Ecommerce OS", note: "A complete store: catalog, cart, checkout, orders." },
+      { slug: "luxestay-hotel-booking", title: "LuxeStay Hotel Booking", note: "Hospitality site with a booking enquiry flow." },
+      { slug: "campuscraf-final-year-kit", title: "CampusCraft Final-Year Kit", note: "A structured, explainable final-year project base." },
+    ],
+    posts: [
+      { slug: "ready-made-websites-vs-custom-software-projects", title: "Ready-Made Websites vs Custom Software Projects" },
+      { slug: "final-year-software-project-ideas-and-studio-support", title: "Final-Year Software Project Ideas (and How to Defend One)" },
+    ],
+    siblings: [
+      { href: "/web-development", label: "Web development" },
+      { href: "/custom-software-development", label: "Custom software" },
+      { href: "/portfolio", label: "Browse the portfolio" },
+    ],
+    faqs: [
+      {
+        q: "Do I get the source code?",
+        a: "Yes — every project ships with source access and handover notes. You can extend it yourself, hand it to another developer, or keep us on for changes. No lock-in.",
+      },
+      {
+        q: "How is a ready-made project different from a template?",
+        a: "A template is a look; our projects are working products — real flows, real data, admin views — that we rebrand and customize to your content. The engineering is done before you pay, which is why it is faster and cheaper than a custom build.",
+      },
+      {
+        q: "Can I use a project for my final-year submission?",
+        a: "Our bases give you structured, explainable code to learn from and extend. Check your university's rules on external assistance — you should understand and be able to explain everything you submit. We offer mentorship for the parts you must defend.",
+      },
+      {
+        q: "How fast can a ready-made project launch?",
+        a: "A rebranded site with your content typically ships in days, not weeks — same-day scoping, then a short customization build. The timeline table above shows typical windows.",
       },
     ],
   },

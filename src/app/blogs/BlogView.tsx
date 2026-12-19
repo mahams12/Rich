@@ -5,6 +5,7 @@ import { useMemo, useState } from "react";
 import { useApp } from "@/components/providers/AppProvider";
 import { Button, Section } from "@/components/ui/Button";
 import { blogCoverSources, sizedCover } from "@/lib/blogCovers";
+import { isPublicBlogPost } from "@/lib/blogIndexing";
 import { CoverFrame } from "@/components/blog/CoverFrame";
 import type { BlogPost } from "@/types";
 import { rememberBlogNavigation } from "@/lib/blogNav";
@@ -51,7 +52,7 @@ export function BlogView({ initialPosts }: { initialPosts?: BlogPost[] }) {
   // Server-rendered catalog (if provided) shows immediately; the live snapshot
   // takes over once the client listener delivers fresher data. Both sides
   // arrive pre-merged (bundled seeds + published filter applied).
-  const published = catalogReady || !initialPosts?.length ? publishedPosts : initialPosts;
+  const published = (catalogReady || !initialPosts?.length ? publishedPosts : initialPosts).filter(isPublicBlogPost);
   const [visibleCount, setVisibleCount] = useState(12);
   const loading = !catalogReady && !initialPosts?.length;
   const featured = useMemo(() => published.filter((post) => post.featured).slice(0, 3), [published]);

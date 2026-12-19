@@ -7,6 +7,7 @@ import { useApp } from "@/components/providers/AppProvider";
 import { Section } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { blogCoverSources, sizedCover } from "@/lib/blogCovers";
+import { isPublicBlogSlug } from "@/lib/blogIndexing";
 import { rememberBlogNavigation } from "@/lib/blogNav";
 import type { BlogPost } from "@/types";
 import "./blog-showcase.css";
@@ -192,7 +193,7 @@ export function BlogShowcase({ initialPosts }: { initialPosts?: BlogTeaser[] }) 
   const { publishedPosts, catalogReady } = useApp();
   // Server-rendered teasers paint immediately; the live snapshot takes over
   // once the client listener delivers fresher data (same merge as BlogView).
-  const posts: BlogTeaser[] = catalogReady || !initialPosts?.length ? publishedPosts : initialPosts;
+  const posts: BlogTeaser[] = (catalogReady || !initialPosts?.length ? publishedPosts : initialPosts).filter((post) => isPublicBlogSlug(post.slug));
 
   const [mode, setMode] = useState<Mode>("all");
   const [turn, setTurn] = useState<{ index: number; prev: number | null; tick: number }>({ index: 0, prev: null, tick: 0 });

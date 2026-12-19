@@ -15,7 +15,7 @@
 | how-to-plan-software-integrations-before-development | Custom software | `/custom-software-development`, `/ecommerce-development`, `/saas-development` | yes |
 | ecommerce-product-page-design-practical-buying-guide | Ecommerce + UI/UX | `/ecommerce-development`, `/web-development` | yes |
 | shopify-expiring-offline-access-token-migration-2027 | Ecommerce/integrations | `/ecommerce-development` | yes |
-| website-development-cost-in-pakistan | Web (regional interest, global-relevant pricing guidance) | `/web-development` | yes |
+| website-development-cost-2026 | Web (global USD pricing guide; old Pakistan slug 301s here) | `/web-development` | yes |
 | how-to-scope-a-saas-mvp-before-development | SaaS | `/saas-development` | yes |
 | ecommerce-website-development-pakistan (content string) | Ecommerce | `/ecommerce-development`, `/projects/novacart-ecommerce-os` | yes (project + service links) |
 

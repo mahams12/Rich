@@ -5,6 +5,7 @@ import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
 import { site } from "@/data/site";
 import { mapBlogDoc } from "@/lib/catalog";
 import { fetchCatalogDocServer, fetchCatalogServer, fetchCatalogServerFull } from "@/lib/firebase/rest";
+import { isPublicBlogPost } from "@/lib/blogIndexing";
 import { BlogPostView } from "./BlogPostView";
 import type { BlogPost } from "@/types";
 
@@ -41,7 +42,13 @@ const postForSlug = cache(async (slug: string): Promise<{ posts: BlogPost[]; pos
     id: slim.id,
     content: typeof docData?.content === "string" ? docData.content : (slim.content ?? ""),
   };
-  return { posts: posts.map((item) => (item.id === slim.id ? hydrated : item)), post: hydrated };
+  // Only the current article needs its body — every other post is used for
+  // related-card links. Serializing full `content`/`gallery` for all ~90 posts
+  // added ~270 KB of inline RSC payload to every article page.
+  const postsForView = posts.map((item) =>
+    item.id === slim.id ? hydrated : { ...item, content: "", gallery: undefined },
+  );
+  return { posts: postsForView, post: hydrated };
 });
 
 export async function generateStaticParams() {
@@ -60,6 +67,9 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     description,
     keywords: [...(post.keywords ?? []), ...post.tags, "NovexaHub", "novexahub.live", "software project"],
     alternates: { canonical: `${site.url}/blogs/${post.slug}` },
+    robots: isPublicBlogPost(post)
+      ? { index: true, follow: true, googleBot: { index: true, follow: true, "max-image-preview": "large", "max-snippet": -1 } }
+      : { index: false, follow: true },
     openGraph: {
       type: "article",
       title: post.title,

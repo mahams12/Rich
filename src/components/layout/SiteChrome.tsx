@@ -18,9 +18,23 @@ const nav = [
   { href: "/portfolio", label: "Portfolio" },
   { href: "/blogs", label: "Blog" },
   { href: "/resume-builder", label: "Resume Builder" },
-  { href: "/services", label: "Services" },
   { href: "/about", label: "About" },
   { href: "/contact", label: "Contact" },
+];
+
+// Linked from the header dropdown, mobile menu and footer — every core
+// service page one click from everywhere.
+export const serviceNavLinks = [
+  { href: "/web-development", label: "Web development" },
+  { href: "/nextjs-development", label: "Next.js development" },
+  { href: "/software-projects", label: "Software projects" },
+  { href: "/saas-development", label: "SaaS development" },
+  { href: "/mobile-app-development", label: "Mobile app development" },
+  { href: "/ecommerce-development", label: "Ecommerce development" },
+  { href: "/custom-software-development", label: "Custom software" },
+  { href: "/ai-automation", label: "AI automation" },
+  { href: "/ai-chatbot-development", label: "AI chatbot development" },
+  { href: "/ui-ux-design", label: "UI/UX design" },
 ];
 
 export function SiteHeader() {
@@ -49,7 +63,47 @@ export function SiteHeader() {
             </span>
           </Link>
           <nav className="hidden items-center gap-0.5 lg:flex" aria-label="Primary">
-            {nav.map((item) => (
+            {nav.slice(0, 3).map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={cn(
+                  "rounded-full px-3 py-1.5 text-sm text-ink/70 transition hover:bg-black/[0.04] hover:text-ink",
+                  pathname.startsWith(item.href) && "bg-black/[0.06] text-ink",
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+            <div className="group relative">
+              <Link
+                href="/services"
+                className={cn(
+                  "flex items-center gap-1 rounded-full px-3 py-1.5 text-sm text-ink/70 transition hover:bg-black/[0.04] hover:text-ink",
+                  serviceNavLinks.some((item) => pathname.startsWith(item.href)) && "bg-black/[0.06] text-ink",
+                )}
+              >
+                Services
+                <Icon name="chevron-down" className="h-3 w-3 opacity-60 transition group-hover:rotate-180" />
+              </Link>
+              <div className="invisible absolute left-1/2 top-full z-50 -translate-x-1/2 pt-2 opacity-0 transition group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100">
+                <div className="grid w-[26rem] grid-cols-2 gap-1 rounded-2xl border border-black/10 bg-paper/95 p-2 shadow-[0_18px_40px_rgba(22,17,14,0.14)] backdrop-blur-xl">
+                  {serviceNavLinks.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="rounded-xl px-3 py-2 text-sm text-ink/80 transition hover:bg-black/[0.05] hover:text-ink"
+                    >
+                      {item.label}
+                    </Link>
+                  ))}
+                  <Link href="/services" className="col-span-2 mt-1 rounded-xl bg-[#16110e] px-3 py-2 text-center text-sm font-semibold !text-white">
+                    All services →
+                  </Link>
+                </div>
+              </div>
+            </div>
+            {nav.slice(3).map((item) => (
               <Link
                 key={item.href}
                 href={item.href}
@@ -124,6 +178,17 @@ export function SiteHeader() {
                 {item.label}
               </Link>
             ))}
+            <p className="px-3 pt-2 text-[10px] font-bold uppercase tracking-[0.16em] text-[#6d655d]">Services</p>
+            <div className="grid grid-cols-2 gap-0.5">
+              {serviceNavLinks.map((item) => (
+                <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className="block rounded-2xl px-3 py-2 text-sm text-ink/80">
+                  {item.label}
+                </Link>
+              ))}
+            </div>
+            <Link href="/services" onClick={() => setOpen(false)} className="block rounded-2xl px-3 py-2.5 text-sm font-semibold">
+              All services →
+            </Link>
             <Link href="/contact" onClick={() => setOpen(false)} className="block rounded-2xl bg-[#16110e] px-3 py-2.5 text-center text-sm font-semibold !text-white">
               Talk to studio
             </Link>
@@ -180,10 +245,14 @@ export function SiteFooter() {
           <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[#6d655d]">Core services</p>
           <div className="mt-3 space-y-2 text-sm">
             <Link href="/web-development" className="block hover:text-[#a14b30]">Web Development</Link>
+            <Link href="/nextjs-development" className="block hover:text-[#a14b30]">Next.js Development</Link>
+            <Link href="/software-projects" className="block hover:text-[#a14b30]">Software Projects</Link>
+            <Link href="/saas-development" className="block hover:text-[#a14b30]">SaaS Development</Link>
             <Link href="/mobile-app-development" className="block hover:text-[#a14b30]">Mobile App Development</Link>
+            <Link href="/ecommerce-development" className="block hover:text-[#a14b30]">Ecommerce Development</Link>
             <Link href="/custom-software-development" className="block hover:text-[#a14b30]">Custom Software</Link>
             <Link href="/ai-automation" className="block hover:text-[#a14b30]">AI Automation</Link>
-            <Link href="/ecommerce-development" className="block hover:text-[#a14b30]">Ecommerce Development</Link>
+            <Link href="/ai-chatbot-development" className="block hover:text-[#a14b30]">AI Chatbot Development</Link>
             <Link href="/services" className="mt-1 inline-flex items-center gap-1 font-semibold text-[#a14b30] underline-offset-4 hover:underline">
               View All Services
               <Icon name="arrow-ne" className="h-3.5 w-3.5" />

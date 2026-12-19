@@ -5,6 +5,23 @@ import { useRef } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { showcaseServices } from "@/data/showcase";
 
+// Crawlable service links with descriptive anchors — the carousel is visual,
+// this block is how Google discovers and names each service page.
+const serviceLinks = [
+  { href: "/web-development", label: "custom web development" },
+  { href: "/nextjs-development", label: "Next.js development company" },
+  { href: "/software-projects", label: "ready-made software projects" },
+  { href: "/saas-development", label: "SaaS MVP development" },
+  { href: "/mobile-app-development", label: "mobile app development" },
+  { href: "/ecommerce-development", label: "ecommerce development" },
+  { href: "/custom-software-development", label: "custom software development" },
+  { href: "/ai-automation", label: "AI automation agency" },
+  { href: "/ai-chatbot-development", label: "AI chatbot development" },
+  { href: "/ui-ux-design", label: "UI/UX design" },
+  { href: "/graphic-design", label: "graphic design services" },
+  { href: "/video-editing", label: "video editing services" },
+];
+
 export function ServicesCarousel() {
   const scroller = useRef<HTMLDivElement>(null);
   const total = String(showcaseServices.length).padStart(2, "0");
@@ -79,6 +96,18 @@ export function ServicesCarousel() {
           </Link>
         ))}
       </div>
+
+      <nav aria-label="All services" className="mt-8 flex flex-wrap items-center justify-center gap-2 sm:mt-10">
+        {serviceLinks.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="rounded-full border border-black/10 bg-card px-4 py-2 text-sm font-semibold text-[#4a433c] transition hover:border-[#c45c3a]/40 hover:text-[#a14b30]"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </nav>
     </section>
   );
 }

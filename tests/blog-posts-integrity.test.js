@@ -126,6 +126,8 @@ test("bundled blog posts are a dense, unique array of valid BlogPost entries", (
 
 test("published blog posts are included by the dynamic sitemap route", () => {
   const sitemap = readFileSync(new URL("../src/app/sitemap.ts", import.meta.url), "utf8");
-  assert.match(sitemap, /post\.status === "published" && !post\.deleted && post\.slug/);
+  // The published/not-deleted check lives in isPublicBlogPost so the sitemap
+  // and the public listing share one rule.
+  assert.match(sitemap, /isPublicBlogPost\(post\) && post\.slug/);
   assert.match(sitemap, /\$\{site\.url\}\/blogs\/\$\{post\.slug\}/);
 });

@@ -10,6 +10,7 @@ import { Badge, Button, Section } from "@/components/ui/Button";
 import { blogCoverSources, sizedCover } from "@/lib/blogCovers";
 import { CoverFrame } from "@/components/blog/CoverFrame";
 import { isStudioAdmin } from "@/lib/admin";
+import { isPublicBlogPost, postServiceLinks } from "@/lib/blogIndexing";
 import type { BlogPost } from "@/types";
 
 function formatDate(value?: string) {
@@ -56,7 +57,7 @@ export function BlogPostView({ initialPosts }: { initialPosts?: BlogPost[] }) {
     if (!post) return [];
     const currentTags = new Set((post.tags || []).map((tag) => tag.toLowerCase()));
     return availablePosts
-      .filter((item) => item.id !== post.id && item.status === "published" && !item.deleted)
+      .filter((item) => item.id !== post.id && isPublicBlogPost(item))
       .map((item) => ({
         item,
         score: (item.tags || []).filter((tag) => currentTags.has(tag.toLowerCase())).length,
@@ -173,6 +174,16 @@ export function BlogPostView({ initialPosts }: { initialPosts?: BlogPost[] }) {
             </span>
           ))}
         </div>
+      ) : null}
+
+      {postServiceLinks[post.slug] ? (
+        <p className="mx-auto mt-8 max-w-3xl rounded-2xl border border-black/10 bg-card px-5 py-4 text-sm text-[#4a433c]">
+          Working on this? See our{" "}
+          <Link href={postServiceLinks[post.slug]!.href} className="font-semibold text-[#a14b30] underline decoration-[#c45c3a]/40 underline-offset-4 hover:decoration-current">
+            {postServiceLinks[post.slug]!.label}
+          </Link>{" "}
+          — scope and pricing are agreed before anything starts.
+        </p>
       ) : null}
 
       <div className="mx-auto mt-10 flex max-w-3xl flex-wrap gap-3 border-t border-black/10 pt-8">

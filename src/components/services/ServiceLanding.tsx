@@ -25,6 +25,18 @@ function serviceJsonLd(data: ServicePageData) {
           { "@type": "ListItem", position: 3, name: data.badge, item: `${site.url}/${data.slug}` },
         ],
       },
+      ...(data.faqs.length
+        ? [
+            {
+              "@type": "FAQPage",
+              mainEntity: data.faqs.map((item) => ({
+                "@type": "Question",
+                name: item.q,
+                acceptedAnswer: { "@type": "Answer", text: item.a },
+              })),
+            },
+          ]
+        : []),
     ],
   };
 }
@@ -46,6 +58,18 @@ export function ServiceLanding({ data }: { data: ServicePageData }) {
           <div className="mt-7">
             <ContactActions title={data.badge} />
           </div>
+        </div>
+      </Section>
+
+      <Section className="pt-0">
+        <h2 className="display text-3xl tracking-tight">Who this is for</h2>
+        <div className="mt-6 grid gap-3 sm:grid-cols-2">
+          {data.whoFor.map((item) => (
+            <article key={item.title} className="rounded-3xl border border-black/10 bg-card p-5">
+              <h3 className="font-semibold tracking-tight">{item.title}</h3>
+              <p className="mt-2 text-sm text-[#6d655d]">{item.text}</p>
+            </article>
+          ))}
         </div>
       </Section>
 
@@ -84,6 +108,36 @@ export function ServiceLanding({ data }: { data: ServicePageData }) {
                     {step.title}
                   </p>
                   <p className="mt-1 text-sm text-[#6d655d]">{step.text}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </div>
+      </Section>
+
+      <Section className="pt-0">
+        <div className="grid gap-10 lg:grid-cols-2">
+          <div>
+            <h2 className="display text-3xl tracking-tight">Pricing — published starting points</h2>
+            <p className="mt-3 text-sm text-[#6d655d]">Real numbers from our catalog — final quotes are confirmed on WhatsApp or email after we understand your scope.</p>
+            <ul className="mt-5 divide-y divide-black/10 overflow-hidden rounded-2xl border border-black/10 bg-card">
+              {data.pricing.map((row) => (
+                <li key={row.item} className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 px-4 py-3">
+                  <span className="text-sm font-semibold">{row.item}</span>
+                  <span className="text-sm font-bold text-[#a14b30]">{row.price}</span>
+                  {row.note ? <span className="w-full text-xs text-[#6d655d]">{row.note}</span> : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div>
+            <h2 className="display text-3xl tracking-tight">Typical timeline</h2>
+            <p className="mt-3 text-sm text-[#6d655d]">Indicative windows — the exact schedule is agreed in scope before work starts.</p>
+            <ol className="mt-5 space-y-3">
+              {data.timeline.map((step) => (
+                <li key={step.phase} className="flex items-center justify-between gap-4 rounded-2xl border border-black/10 bg-card px-4 py-3">
+                  <span className="text-sm font-semibold">{step.phase}</span>
+                  <span className="shrink-0 rounded-full bg-[#c45c3a]/10 px-3 py-1 text-xs font-bold text-[#a14b30]">{step.duration}</span>
                 </li>
               ))}
             </ol>

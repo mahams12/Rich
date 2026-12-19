@@ -66,6 +66,12 @@ const nextConfig: NextConfig = {
     return [
       { source: "/blog", destination: "/blogs", permanent: true },
       { source: "/blog/:path*", destination: "/blogs/:path*", permanent: true },
+      // Pakistan-specific cost guide was rewritten as the global pricing guide.
+      { source: "/blogs/website-development-cost-in-pakistan", destination: "/blogs/website-development-cost-2026", permanent: true },
+      // Canonicalize trailing slashes in one hop — Search Console flagged the
+      // /x/ variants as redirect errors. API routes, the proxied Firebase auth
+      // helper and Next internals are excluded so POSTs are never rewritten.
+      { source: "/:path((?!(?:api|__|_next)/).+)/", destination: "/:path", permanent: true },
       { source: "/terms-and-conditions", destination: "/terms", permanent: true },
       { source: "/terms-of-service", destination: "/terms", permanent: true },
       { source: "/privacy", destination: "/privacy-policy", permanent: true },

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
+import { isPublicBlogPost } from "@/lib/blogIndexing";
 import { projects as seedProjects } from "@/data/projects";
 import { site } from "@/data/site";
 import { fetchCatalogServer } from "@/lib/firebase/rest";
@@ -14,6 +15,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     "/explore",
     "/services",
     "/web-development",
+    "/nextjs-development",
+    "/software-projects",
     "/mobile-app-development",
     "/custom-software-development",
     "/ai-automation",
@@ -69,7 +72,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const postRoutes = Array.from(
     new Map(
       posts
-        .filter((post) => post.status === "published" && !post.deleted && post.slug)
+        .filter((post) => isPublicBlogPost(post) && post.slug)
         .map((post) => [post.slug, post]),
     ).values(),
   ).map((post) => {

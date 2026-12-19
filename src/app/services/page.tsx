@@ -59,6 +59,8 @@ export default function ServicesPage() {
       <div className="mt-6 flex flex-wrap gap-2">
         {[
           { href: "/web-development", label: "Web development" },
+          { href: "/nextjs-development", label: "Next.js development" },
+          { href: "/software-projects", label: "Software projects" },
           { href: "/mobile-app-development", label: "Mobile app development" },
           { href: "/custom-software-development", label: "Custom software" },
           { href: "/ai-automation", label: "AI automation" },
