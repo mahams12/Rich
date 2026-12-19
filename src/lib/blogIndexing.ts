@@ -31,6 +31,28 @@ export function isPublicBlogPost(post: Pick<BlogPost, "slug" | "status" | "delet
   return isPublicBlogSlug(post.slug);
 }
 
+// Card/teaser views only read these fields — projecting them keeps the RSC
+// payload small when a whole catalog is serialized into a page (~2 KB/post
+// -> ~250 B/post). Anything a detail page needs stays on the hydrated post.
+export function toBlogTeaser(post: BlogPost): BlogPost {
+  return {
+    id: post.id,
+    slug: post.slug,
+    title: post.title,
+    excerpt: post.excerpt,
+    // A cover stored as a data: URI inlines the whole image into every page
+    // that lists the post (~124 KB seen live). Cards fall back to the curated
+    // per-slug/category covers instead; the hydrated post keeps the real one.
+    cover: post.cover?.startsWith("data:") ? undefined : post.cover,
+    tags: post.tags,
+    featured: post.featured,
+    status: post.status,
+    deleted: post.deleted,
+    publishedAt: post.publishedAt,
+    createdAt: post.createdAt,
+  } as BlogPost;
+}
+
 // Exact-match service anchors rendered under each kept article — feeds
 // internal links from informational posts into the commercial pages.
 export const postServiceLinks: Record<string, { href: string; label: string }> = {

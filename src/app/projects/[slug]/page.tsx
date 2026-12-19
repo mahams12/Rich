@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
-import { projects as seedProjects } from "@/data/projects";
+import { projects as seedProjects, toProjectTeaser } from "@/data/projects";
 import { site } from "@/data/site";
 import { fetchCatalogDocServer, fetchCatalogServer, fetchCatalogServerFull } from "@/lib/firebase/rest";
 import { ProjectDetailView } from "./ProjectDetailView";
@@ -41,9 +41,7 @@ const projectForSlug = cache(async (slug: string): Promise<{ projects: Project[]
   // Only the current project needs detail fields — the rest feed related
   // cards. Stripping them keeps the RSC payload small on every detail page.
   const projectsForView = projects.map((item) =>
-    item.id === slim.id
-      ? hydrated
-      : { ...item, description: "", features: [], included: [], notIncluded: [], customizationNotes: "" },
+    item.id === slim.id ? hydrated : toProjectTeaser(item),
   );
   return { projects: projectsForView, project: hydrated };
 });

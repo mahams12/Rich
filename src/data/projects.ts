@@ -1250,3 +1250,29 @@ export function relatedProjects(slug: string, list: Project[] = projects) {
     .filter((project, index, arr) => arr.findIndex((item) => item.id === project.id) === index)
     .slice(0, 4);
 }
+
+// ProjectCard + relatedProjects only read these fields. Serializing the full
+// record for every catalog entry (~30 projects) inlined tags, pricing and
+// empty detail arrays into each detail page's RSC payload.
+export function toProjectTeaser(project: Project): Project {
+  return {
+    id: project.id,
+    slug: project.slug,
+    title: project.title,
+    tagline: project.tagline,
+    category: project.category,
+    subcategory: project.subcategory,
+    cover: project.cover?.startsWith("data:") ? undefined : project.cover,
+    gallery: project.gallery?.filter((item) => !item.startsWith("data:")),
+    visual: project.visual,
+    featured: project.featured,
+    trending: project.trending,
+    rating: project.rating,
+    deliveryDays: project.deliveryDays,
+    status: project.status,
+    deleted: project.deleted,
+    // sortProjectsNewestFirst orders on these.
+    publishedAt: project.publishedAt,
+    createdAt: project.createdAt,
+  } as Project;
+}

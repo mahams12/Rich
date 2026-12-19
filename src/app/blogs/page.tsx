@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
 import { site } from "@/data/site";
 import { fetchCatalogServer } from "@/lib/firebase/rest";
-import { isPublicBlogPost } from "@/lib/blogIndexing";
+import { isPublicBlogPost, toBlogTeaser } from "@/lib/blogIndexing";
 import { BlogView } from "./BlogView";
 
 export const metadata: Metadata = {
@@ -32,6 +32,6 @@ export default async function BlogPage() {
   // noindexed and hidden. Cards only need meta — drop content from the payload.
   const posts = getBlogPostsWithFallback(catalog?.posts ?? seedPosts)
     .filter(isPublicBlogPost)
-    .map((post) => ({ ...post, content: "", gallery: undefined }));
+    .map(toBlogTeaser);
   return <BlogView initialPosts={posts} />;
 }

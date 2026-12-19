@@ -37,6 +37,9 @@ const fallbackCovers: Record<string, string> = {
   "website-development-cost-2026": "/blog-covers/website-development-cost-2026.svg",
   "mobile-app-development-cost-pakistan-2026-budget-guide": "/blog-covers/mobile-app-development-cost-pakistan-2026-budget-guide.svg",
   "ecommerce-platform-selection-2026-international-business-guide": "/blog-covers/ecommerce-platform-selection-2026-international-business-guide.svg",
+  // The stored cover on this post is a base64 data URI (~124 KB inlined into
+  // every payload); the extracted photo is served from /blog-covers instead.
+  "how-small-shops-can-automate-order-updates-without-expensive-software": "/blog-covers/how-small-shops-can-automate-order-updates-without-expensive-software.jpg",
   "custom-erp-software-cost-pakistan-2026-guide": "/blog-covers/custom-erp-software-cost-pakistan-2026-guide.svg",
   "ai-invoice-processing-automation-business-guide": "/blog-covers/ai-invoice-processing-automation-business-guide.svg",
   "multi-tenant-saas-architecture-guide": "/blog-covers/multi-tenant-saas-architecture-guide.svg",

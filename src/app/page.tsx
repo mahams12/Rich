@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
-import { projects as seedProjects } from "@/data/projects";
+import { projects as seedProjects, toProjectTeaser } from "@/data/projects";
 import { site } from "@/data/site";
 import { fetchCatalogServer } from "@/lib/firebase/rest";
-import { isPublicBlogSlug } from "@/lib/blogIndexing";
+import { isPublicBlogSlug, toBlogTeaser } from "@/lib/blogIndexing";
 import { HomeView } from "./HomeView";
 
 export const metadata: Metadata = {
@@ -17,14 +17,11 @@ export const dynamic = "force-dynamic";
 
 export default async function Page() {
   const catalog = await fetchCatalogServer();
-  // Teasers only — article bodies stay out of the home page payload, and
-  // noindexed posts never appear on the public site.
+  // Teasers only — article bodies, project detail fields and data: URI covers
+  // stay out of the home page payload; noindexed posts never appear publicly.
   const initialPosts = getBlogPostsWithFallback(catalog?.posts ?? seedPosts)
     .filter((post) => isPublicBlogSlug(post.slug))
-    .map(
-      ({ id, slug, title, excerpt, cover, tags, featured, publishedAt, createdAt }) => ({
-        id, slug, title, excerpt, cover, tags, featured, publishedAt, createdAt,
-      }),
-    );
-  return <HomeView initialProjects={catalog?.projects ?? seedProjects} initialPosts={initialPosts} />;
+    .map(toBlogTeaser);
+  const initialProjects = (catalog?.projects ?? seedProjects).map(toProjectTeaser);
+  return <HomeView initialProjects={initialProjects} initialPosts={initialPosts} />;
 }

@@ -5,7 +5,8 @@ import { getBlogPostsWithFallback, posts as seedPosts } from "@/data/posts";
 import { site } from "@/data/site";
 import { mapBlogDoc } from "@/lib/catalog";
 import { fetchCatalogDocServer, fetchCatalogServer, fetchCatalogServerFull } from "@/lib/firebase/rest";
-import { isPublicBlogPost } from "@/lib/blogIndexing";
+import { isPublicBlogPost, isPublicBlogSlug, toBlogTeaser } from "@/lib/blogIndexing";
+import { blogCoverSources } from "@/lib/blogCovers";
 import { BlogPostView } from "./BlogPostView";
 import type { BlogPost } from "@/types";
 
@@ -42,12 +43,26 @@ const postForSlug = cache(async (slug: string): Promise<{ posts: BlogPost[]; pos
     id: slim.id,
     content: typeof docData?.content === "string" ? docData.content : (slim.content ?? ""),
   };
-  // Only the current article needs its body — every other post is used for
-  // related-card links. Serializing full `content`/`gallery` for all ~90 posts
-  // added ~270 KB of inline RSC payload to every article page.
-  const postsForView = posts.map((item) =>
-    item.id === slim.id ? hydrated : { ...item, content: "", gallery: undefined },
-  );
+  // A cover saved as a base64 data URI would otherwise inline ~124 KB into
+  // metadata, JSON-LD and the post props several times over. blogCoverSources
+  // resolves the slug's curated local cover instead.
+  if (hydrated.cover?.startsWith("data:")) hydrated.cover = undefined;
+  if (hydrated.gallery) hydrated.gallery = hydrated.gallery.filter((item) => !item.startsWith("data:"));
+  // The serialized list feeds two things: the current-post lookup and
+  // related-card candidates. The view only ever shows 3 related posts scored
+  // by shared tags, so the payload carries the hydrated article plus the top
+  // teaser candidates — the live catalog recomputes the same set client-side.
+  const currentTags = new Set((hydrated.tags ?? []).map((tag) => tag.toLowerCase()));
+  const candidates = posts
+    .filter((item) => item.id !== slim.id && isPublicBlogSlug(item.slug))
+    .map((item) => ({
+      item,
+      score: (item.tags ?? []).filter((tag) => currentTags.has(tag.toLowerCase())).length,
+    }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8)
+    .map(({ item }) => toBlogTeaser(item));
+  const postsForView = [hydrated, ...candidates];
   return { posts: postsForView, post: hydrated };
 });
 
@@ -62,6 +77,8 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   if (!post) return { title: "Blog post", robots: { index: false } };
   const title = post.seoTitle || `${post.title} | NovexaHub Blog`;
   const description = post.seoDescription || post.excerpt;
+  const cover = blogCoverSources(post).src;
+  const ogImage = cover ? (cover.startsWith("http") ? cover : `${site.url}${cover}`) : undefined;
   return {
     title,
     description,
@@ -75,7 +92,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
       title: post.title,
       description,
       url: `${site.url}/blogs/${post.slug}`,
-      images: post.cover ? [{ url: post.cover }] : undefined,
+      images: ogImage ? [{ url: ogImage }] : undefined,
     },
   };
 }
@@ -103,7 +120,9 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
     },
     mainEntityOfPage: `${site.url}/blogs/${post.slug}`,
     keywords: (post.keywords ?? []).join(", "),
-    image: post.cover || undefined,
+    image: blogCoverSources(post).src
+      ? (blogCoverSources(post).src!.startsWith("http") ? blogCoverSources(post).src : `${site.url}${blogCoverSources(post).src}`)
+      : undefined,
   };
 
   return (
