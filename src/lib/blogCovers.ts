@@ -55,6 +55,7 @@ const fallbackCovers: Record<string, string> = {
   "business-data-retention-deletion-policy-guide": "/blog-covers/business-data-retention-deletion-policy-guide.svg",
   "software-acceptance-criteria-business-buyer-guide": "/blog-covers/software-acceptance-criteria-business-buyer-guide.svg",
   "process-mining-software-business-buyer-guide": "/blog-covers/process-mining-software-business-buyer-guide.svg",
+  "digital-product-passport-software-business-buyer-guide": "/blog-covers/digital-product-passport-software-business-buyer-guide.svg",
 };
 
 /**
