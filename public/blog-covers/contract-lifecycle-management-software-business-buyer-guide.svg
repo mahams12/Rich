@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Contract Lifecycle Management Software Buyer Guide</title>
+<desc id="desc">Original illustration of a contract moving through request, review, approval, signature and renewal stages with a searchable contract record.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#171512"/><stop offset="1" stop-color="#38251c"/></linearGradient>
+<linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#efb46d"/><stop offset="1" stop-color="#d96d43"/></linearGradient>
+<linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#332a23"/><stop offset="1" stop-color="#201e1b"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<g opacity=".12" stroke="#f3c38d" stroke-width="1"><path d="M0 150H1600M0 300H1600M0 450H1600M0 600H1600M0 750H1600"/><path d="M200 0V900M400 0V900M600 0V900M800 0V900M1000 0V900M1200 0V900M1400 0V900"/></g>
+<g transform="translate(105 150)">
+<text x="0" y="0" fill="#e9a96b" font-family="Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="5">NOVEXAHUB • BUYER GUIDE</text>
+<text x="0" y="112" fill="#fff7ec" font-family="Arial,sans-serif" font-size="61" font-weight="700">CONTRACT</text>
+<text x="0" y="180" fill="#fff7ec" font-family="Arial,sans-serif" font-size="61" font-weight="700">LIFECYCLE</text>
+<text x="0" y="248" fill="#fff7ec" font-family="Arial,sans-serif" font-size="61" font-weight="700">MANAGEMENT</text>
+<rect x="0" y="286" width="455" height="5" rx="2.5" fill="url(#accent)"/>
+<text x="0" y="345" fill="#d2c3b5" font-family="Arial,sans-serif" font-size="24">FROM REQUEST TO RENEWAL</text>
+<text x="0" y="390" fill="#9d8e80" font-family="Arial,sans-serif" font-size="18" letter-spacing="2">WORKFLOWS / OBLIGATIONS / GOVERNANCE</text>
+</g>
+<g transform="translate(790 130)">
+<rect width="690" height="610" rx="28" fill="url(#panel)" stroke="#947052" stroke-opacity=".6" stroke-width="2"/>
+<text x="38" y="55" fill="#e9a96b" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="3">ONE CONTROLLED AGREEMENT JOURNEY</text>
+<g transform="translate(42 95)">
+<rect width="270" height="395" rx="18" fill="#191816" stroke="#80634b"/>
+<text x="24" y="42" fill="#f2dfca" font-family="Arial,sans-serif" font-size="20" font-weight="700">CONTRACT FILE</text>
+<rect x="24" y="68" width="222" height="58" rx="9" fill="#302820"/>
+<path d="M42 88h92M42 104h150" stroke="#d6b08a" stroke-width="5" stroke-linecap="round"/>
+<rect x="24" y="144" width="222" height="58" rx="9" fill="#302820"/>
+<path d="M42 164h120M42 180h170" stroke="#d6b08a" stroke-width="5" stroke-linecap="round"/>
+<rect x="24" y="220" width="222" height="58" rx="9" fill="#302820"/>
+<path d="M42 240h96M42 256h150" stroke="#d6b08a" stroke-width="5" stroke-linecap="round"/>
+<rect x="24" y="296" width="222" height="70" rx="9" fill="#3b2b20" stroke="#d78b53"/>
+<text x="42" y="325" fill="#f1bd82" font-family="Arial,sans-serif" font-size="15" font-weight="700">SIGNED + AUDITABLE</text>
+<text x="42" y="348" fill="#d9c8b7" font-family="Arial,sans-serif" font-size="13">Owner • dates • obligations</text>
+</g>
+<g transform="translate(360 110)">
+<path d="M0 40H240M0 145H240M0 250H240M0 355H240" stroke="#9d6b48" stroke-width="5" stroke-linecap="round"/>
+<g fill="#f1bc80" stroke="#2a211b" stroke-width="5"><circle cx="0" cy="40" r="15"/><circle cx="240" cy="40" r="15"/><circle cx="0" cy="145" r="15"/><circle cx="240" cy="145" r="15"/><circle cx="0" cy="250" r="15"/><circle cx="240" cy="250" r="15"/><circle cx="0" cy="355" r="15"/><circle cx="240" cy="355" r="15"/></g>
+<g font-family="Arial,sans-serif" font-size="18" fill="#f5e8da"><text x="22" y="20">REQUEST</text><text x="22" y="125">REVIEW</text><text x="22" y="230">APPROVAL</text><text x="22" y="335">SIGN + TRACK</text></g>
+<path d="M120 50v80m0 25v80m0 25v80" stroke="#e7a76b" stroke-width="3" stroke-dasharray="6 8"/>
+</g>
+<rect x="42" y="525" width="606" height="48" rx="12" fill="#211d19" stroke="#8a6246"/>
+<text x="64" y="555" fill="#f3d9bd" font-family="Arial,sans-serif" font-size="17">CONTROL THE WORK. KEEP THE RECORD. TRACK THE PROMISES.</text>
+</g>
+<text x="105" y="820" fill="#9d8e80" font-family="Arial,sans-serif" font-size="17" letter-spacing="2">NOVEXAHUB.LIVE</text>
+</svg>
