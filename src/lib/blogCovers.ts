@@ -56,6 +56,7 @@ const fallbackCovers: Record<string, string> = {
   "software-acceptance-criteria-business-buyer-guide": "/blog-covers/software-acceptance-criteria-business-buyer-guide.svg",
   "process-mining-software-business-buyer-guide": "/blog-covers/process-mining-software-business-buyer-guide.svg",
   "digital-product-passport-software-business-buyer-guide": "/blog-covers/digital-product-passport-software-business-buyer-guide.svg",
+  "contract-lifecycle-management-software-business-buyer-guide": "/blog-covers/contract-lifecycle-management-software-business-buyer-guide.svg",
 };
 
 /**
