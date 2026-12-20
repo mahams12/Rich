@@ -134,7 +134,5 @@ export default nextConfig;
 // OpenNext's remote dev runtime is only needed for local development. Running
 // it during CI production builds tries to connect to Cloudflare and requires
 // an API token that the validation workflow intentionally does not provide.
-if (process.env.NODE_ENV === "development") {
-  const { initOpenNextCloudflareForDev } = await import("@opennextjs/cloudflare");
-  initOpenNextCloudflareForDev();
-}
+import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();
