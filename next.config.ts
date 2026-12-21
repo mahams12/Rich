@@ -6,6 +6,7 @@ import type { NextConfig } from "next";
 // Google consent screen read "novexahub.live" instead of
 // "novexahub-live.firebaseapp.com". Must stay in sync with
 // NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN and the OAuth redirect URI in Google Cloud.
+
 const firebaseAuthOrigin = `https://${process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID || "novexahub-live"}.firebaseapp.com`;
 
 const workerSafeAliases = {
@@ -130,5 +131,8 @@ const nextConfig: NextConfig = {
 
 export default nextConfig;
 
+// OpenNext's remote dev runtime is only needed for local development. Running
+// it during CI production builds tries to connect to Cloudflare and requires
+// an API token that the validation workflow intentionally does not provide.
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
-initOpenNextCloudflareForDev();
+if (process.env.NODE_ENV === "development") initOpenNextCloudflareForDev();
