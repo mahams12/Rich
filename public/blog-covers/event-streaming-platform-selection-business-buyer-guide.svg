@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Event Streaming Platforms for Business Systems</title>
+<desc id="desc">Original NovexaHub illustration showing business event producers publishing to a durable event stream consumed by independent enterprise applications.</desc>
+<defs>
+<linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#111923"/><stop offset="1" stop-color="#243342"/></linearGradient>
+<linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f3bd77"/><stop offset="1" stop-color="#e46d43"/></linearGradient>
+<linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#304657"/><stop offset="1" stop-color="#1c2b38"/></linearGradient>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<g opacity=".1" stroke="#9db5c5"><path d="M0 150H1600M0 300H1600M0 450H1600M0 600H1600M0 750H1600"/><path d="M200 0V900M400 0V900M600 0V900M800 0V900M1000 0V900M1200 0V900M1400 0V900"/></g>
+<g transform="translate(90 150)">
+<text x="0" y="0" fill="#f2ad6e" font-family="Arial,sans-serif" font-size="22" font-weight="700" letter-spacing="5">NOVEXAHUB • SOFTWARE ARCHITECTURE</text>
+<text x="0" y="115" fill="#f5f7f8" font-family="Arial,sans-serif" font-size="65" font-weight="700">EVENT</text>
+<text x="0" y="188" fill="#f5f7f8" font-family="Arial,sans-serif" font-size="65" font-weight="700">STREAMING</text>
+<text x="0" y="261" fill="#f5f7f8" font-family="Arial,sans-serif" font-size="65" font-weight="700">PLATFORMS</text>
+<rect x="0" y="300" width="470" height="5" rx="2.5" fill="url(#accent)"/>
+<text x="0" y="360" fill="#c7d4dd" font-family="Arial,sans-serif" font-size="22">EVENTS • CONTRACTS • RELIABLE DELIVERY</text>
+<text x="0" y="405" fill="#91a8b8" font-family="Arial,sans-serif" font-size="18" letter-spacing="2">A PRACTICAL BUSINESS BUYER'S GUIDE</text>
+</g>
+<g transform="translate(720 115)">
+<rect width="790" height="650" rx="28" fill="url(#panel)" stroke="#688397" stroke-opacity=".75" stroke-width="2"/>
+<text x="42" y="55" fill="#f2ad6e" font-family="Arial,sans-serif" font-size="18" font-weight="700" letter-spacing="3">PUBLISH ONCE • CONSUME INDEPENDENTLY</text>
+<g transform="translate(45 105)">
+<rect width="175" height="95" rx="14" fill="#14222d" stroke="#668397"/><circle cx="30" cy="31" r="10" fill="#e9a66a"/><text x="52" y="38" fill="#eef3f5" font-family="Arial,sans-serif" font-size="17" font-weight="700">ORDERS</text><text x="22" y="72" fill="#9fb4c2" font-family="Arial,sans-serif" font-size="13">business event</text>
+<rect y="120" width="175" height="95" rx="14" fill="#14222d" stroke="#668397"/><rect x="20" y="143" width="20" height="20" rx="4" fill="#e9a66a"/><text x="52" y="158" fill="#eef3f5" font-family="Arial,sans-serif" font-size="17" font-weight="700">PAYMENTS</text><text x="22" y="192" fill="#9fb4c2" font-family="Arial,sans-serif" font-size="13">business event</text>
+<rect y="240" width="175" height="95" rx="14" fill="#14222d" stroke="#668397"/><path d="M21 270h23l-11 20z" fill="#e9a66a"/><text x="52" y="278" fill="#eef3f5" font-family="Arial,sans-serif" font-size="17" font-weight="700">DEVICES</text><text x="22" y="312" fill="#9fb4c2" font-family="Arial,sans-serif" font-size="13">business event</text>
+<path d="M175 48H220M175 168H220M175 288H220M220 48V288M220 168H260" fill="none" stroke="#e9a66a" stroke-width="3"/>
+<path d="M250 158l12 10-12 10" fill="none" stroke="#e9a66a" stroke-width="4"/>
+<rect x="270" y="92" width="220" height="155" rx="20" fill="#13232e" stroke="#f0ad6c" stroke-width="3"/>
+<g fill="#e9a66a"><rect x="300" y="125" width="24" height="24" rx="5"/><rect x="340" y="125" width="24" height="24" rx="5"/><rect x="380" y="125" width="24" height="24" rx="5"/><rect x="420" y="125" width="24" height="24" rx="5"/></g>
+<path d="M300 170H455" stroke="#6c8799" stroke-width="7" stroke-linecap="round"/><text x="380" y="213" text-anchor="middle" fill="#f3f5f6" font-family="Arial,sans-serif" font-size="19" font-weight="700">DURABLE EVENT STREAM</text>
+<path d="M490 168H535" stroke="#e9a66a" stroke-width="4"/><path d="M525 158l12 10-12 10" fill="none" stroke="#e9a66a" stroke-width="4"/>
+<g transform="translate(550 55)">
+<rect width="165" height="78" rx="12" fill="#14222d" stroke="#668397"/><text x="82" y="46" text-anchor="middle" fill="#f1f4f5" font-family="Arial,sans-serif" font-size="17" font-weight="700">INVENTORY</text>
+<rect y="105" width="165" height="78" rx="12" fill="#14222d" stroke="#668397"/><text x="82" y="151" text-anchor="middle" fill="#f1f4f5" font-family="Arial,sans-serif" font-size="17" font-weight="700">ANALYTICS</text>
+<rect y="210" width="165" height="78" rx="12" fill="#14222d" stroke="#668397"/><text x="82" y="256" text-anchor="middle" fill="#f1f4f5" font-family="Arial,sans-serif" font-size="17" font-weight="700">NOTIFICATIONS</text>
+</g>
+</g>
+<rect x="42" y="540" width="706" height="65" rx="14" fill="#14222d" stroke="#5f7a8e"/>
+<text x="65" y="580" fill="#e9d9c8" font-family="Arial,sans-serif" font-size="18">PRODUCE • RETAIN • PROCESS • REPLAY • GOVERN</text>
+</g>
+<text x="90" y="830" fill="#91a8b8" font-family="Arial,sans-serif" font-size="17" letter-spacing="2">NOVEXAHUB.LIVE</text>
+</svg>
