@@ -3728,7 +3728,7 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-21T11:35:00.000Z",
     "publishedAt": "2026-12-21T11:35:00.000Z"
-  }
+  },
   {
     id: "novexa-20261222-source-code-escrow",
     slug: "software-source-code-escrow-business-continuity",
