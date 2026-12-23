@@ -3747,7 +3747,6 @@ export const posts: BlogPost[] = [
     createdAt: "2026-12-22T11:25:00.000Z",
     publishedAt: "2026-12-22T11:25:00.000Z"
   },
-,
   {
     id: "novexa-20261223-api-management-platforms",
     slug: "api-management-platform-governance-integration-scale",
