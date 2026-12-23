@@ -3764,10 +3764,10 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-23T06:00:00.000Z",
     publishedAt: "2026-12-23T06:00:00.000Z"
-  }
+  },
   {
     "id": "novexa-20261223-electronic-signature-platform-procurement",
-    "slug": "electronic-signature-platform-procurement-buyer-guide",
+    "slug": "electronic-signature-platform-selection",
     "title": "Electronic Signature Platforms: A Business Buyer’s Guide",
     "excerpt": "Choose an electronic signature platform with the right identity assurance, evidence, workflow integrations, security and records controls for your business documents.",
     "cover": "/blog-covers/electronic-signature-platform-procurement-buyer-guide.svg",
