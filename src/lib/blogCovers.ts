@@ -2,6 +2,7 @@ import type { BlogPost } from "@/types";
 
 // Curated local covers take precedence over stale or invalid stored URLs.
 const fallbackCovers: Record<string, string> = {
+  "api-management-platform-governance-integration-scale": "/blog-covers/api-management-platform-governance-integration-scale.svg",
   "software-source-code-escrow-business-continuity": "/blog-covers/software-source-code-escrow-business-continuity.svg",
   "event-streaming-platforms-enterprise-architecture": "/blog-covers/event-streaming-platform-selection-business-buyer-guide.svg",
   "master-data-management-platform-selection-enterprise-data": "/blog-covers/master-data-management-platform-selection-enterprise-data.svg",
