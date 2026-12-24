@@ -67,7 +67,8 @@ const fallbackCovers: Record<string, string> = {
   "process-mining-software-business-buyer-guide": "/blog-covers/process-mining-software-business-buyer-guide.svg",
   "digital-product-passport-software-business-buyer-guide": "/blog-covers/digital-product-passport-software-business-buyer-guide.svg",
   "contract-lifecycle-management-software-business-buyer-guide": "/blog-covers/contract-lifecycle-management-software-business-buyer-guide.svg",
-};
+  "observability-pipeline-platforms-enterprise-buyer-guide": "/blog-covers/observability-pipeline-platforms-enterprise-buyer-guide.svg",
+  };
 
 /**
  * Cover candidates for a post, best first. The stored cover (uploaded to
