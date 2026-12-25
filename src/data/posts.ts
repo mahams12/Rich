@@ -3828,7 +3828,7 @@ export const posts: BlogPost[] = [
     "author": "NovexaHub Studio",
     "createdAt": "2026-12-24T07:00:00.000Z",
     "publishedAt": "2026-12-24T07:00:00.000Z"
-  }
+  },
   {
     "id": "novexa-20261225-ai-agent-identity-governance",
     "slug": "enterprise-ai-agent-identity-governance-buyer-guide",
