@@ -3797,7 +3797,6 @@ export const posts: BlogPost[] = [
     "createdAt": "2026-12-23T11:32:00.000Z",
     "publishedAt": "2026-12-23T11:32:00.000Z"
   },
-,
   {
     "id": "novexa-20261224-observability-pipelines",
     "slug": "observability-pipeline-platforms-enterprise-buyer-guide",
