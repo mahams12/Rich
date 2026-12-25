@@ -14,6 +14,9 @@ const KEEP_SLUGS = new Set([
   "ecommerce-product-page-design-practical-buying-guide",
   "website-development-agency-business-buyer-guide",
   "software-requirements-specification-business-buyer-guide",
+  // Current December 2026 enterprise guides: substantial original articles, not templated buyer-guide batches.
+  "observability-pipeline-platforms-enterprise-buyer-guide",
+  "enterprise-ai-agent-identity-governance-buyer-guide",
   "business-intelligence-dashboard-development-buyer-guide",
   "ecommerce-platform-selection-2026-international-business-guide",
   // Substantive redesign-migration guide, not a templated post — slug trips
