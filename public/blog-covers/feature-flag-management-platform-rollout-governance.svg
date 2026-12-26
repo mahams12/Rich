@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Feature flag management and controlled software rollouts</title>
+<desc id="desc">Original editorial illustration showing a feature control panel routing a gradual release through staged user cohorts with monitoring checkpoints.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#111827"/><stop offset="1" stop-color="#242b38"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9a3c"/><stop offset="1" stop-color="#f05a28"/></linearGradient>
+  <filter id="shadow" x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="18" stdDeviation="18" flood-color="#000" flood-opacity=".25"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1390" cy="130" r="260" fill="#f47735" opacity=".08"/><circle cx="180" cy="790" r="300" fill="#f47735" opacity=".06"/>
+<g font-family="Inter,Arial,sans-serif">
+<text x="110" y="145" fill="#ff9a3c" font-size="25" font-weight="700" letter-spacing="5">NOVEXAHUB • ENGINEERING BUYER'S GUIDE</text>
+<text x="110" y="245" fill="#fff" font-size="62" font-weight="750">Feature flag</text>
+<text x="110" y="318" fill="#fff" font-size="62" font-weight="750">management</text>
+<text x="110" y="390" fill="#cbd5e1" font-size="31">Governed rollouts. Safer releases. Clear ownership.</text>
+<rect x="110" y="455" width="360" height="5" rx="3" fill="url(#accent)"/>
+<text x="110" y="525" fill="#e5e7eb" font-size="24">CONTROL THE CHANGE</text>
+<text x="110" y="565" fill="#9ca3af" font-size="21">From first cohort to full release</text>
+</g>
+<g filter="url(#shadow)">
+<rect x="700" y="170" width="770" height="555" rx="28" fill="#f8fafc"/>
+<rect x="700" y="170" width="770" height="82" rx="28" fill="#fff"/>
+<path d="M700 224h770" stroke="#e5e7eb" stroke-width="2"/>
+<circle cx="746" cy="211" r="9" fill="#f97316"/><circle cx="776" cy="211" r="9" fill="#cbd5e1"/><circle cx="806" cy="211" r="9" fill="#cbd5e1"/>
+<text x="850" y="220" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#1f2937">Release control centre</text>
+<text x="750" y="305" font-family="Arial,sans-serif" font-size="18" font-weight="700" fill="#475569">CHECKOUT_V2</text>
+<rect x="1250" y="277" width="165" height="42" rx="21" fill="#dcfce7"/><text x="1332" y="305" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#166534">ENABLED</text>
+<rect x="750" y="340" width="670" height="2" fill="#e2e8f0"/>
+<text x="750" y="390" font-family="Arial,sans-serif" font-size="18" fill="#64748b">Progressive rollout</text>
+<text x="1410" y="390" text-anchor="end" font-family="Arial,sans-serif" font-size="22" font-weight="700" fill="#1f2937">25%</text>
+<rect x="750" y="415" width="660" height="18" rx="9" fill="#e2e8f0"/><rect x="750" y="415" width="165" height="18" rx="9" fill="url(#accent)"/>
+<g font-family="Arial,sans-serif" font-size="16" fill="#64748b"><text x="750" y="466">Internal</text><text x="925" y="466">1%</text><text x="1090" y="466">25%</text><text x="1260" y="466">100%</text></g>
+<path d="M770 520H1390" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/>
+<g><circle cx="770" cy="520" r="17" fill="#f97316"/><circle cx="970" cy="520" r="17" fill="#f97316"/><circle cx="1170" cy="520" r="17" fill="#fff" stroke="#94a3b8" stroke-width="4"/><circle cx="1390" cy="520" r="17" fill="#fff" stroke="#94a3b8" stroke-width="4"/></g>
+<g font-family="Arial,sans-serif" font-size="17" fill="#334155"><text x="770" y="565" text-anchor="middle">Staff</text><text x="970" y="565" text-anchor="middle">1%</text><text x="1170" y="565" text-anchor="middle">25%</text><text x="1390" y="565" text-anchor="middle">100%</text></g>
+<rect x="750" y="610" width="310" height="78" rx="14" fill="#fff7ed"/><text x="775" y="642" font-family="Arial,sans-serif" font-size="16" fill="#9a3412">GUARDRAIL</text><text x="775" y="670" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#7c2d12">Error rate within SLO</text>
+<rect x="1080" y="610" width="340" height="78" rx="14" fill="#eff6ff"/><text x="1105" y="642" font-family="Arial,sans-serif" font-size="16" fill="#1d4ed8">ROLLBACK</text><text x="1105" y="670" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#1e3a8a">One-click disable path</text>
+</g>
+</svg>
