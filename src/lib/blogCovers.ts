@@ -69,6 +69,7 @@ const fallbackCovers: Record<string, string> = {
   "digital-product-passport-software-business-buyer-guide": "/blog-covers/digital-product-passport-software-business-buyer-guide.svg",
   "contract-lifecycle-management-software-business-buyer-guide": "/blog-covers/contract-lifecycle-management-software-business-buyer-guide.svg",
   "observability-pipeline-platforms-enterprise-buyer-guide": "/blog-covers/observability-pipeline-platforms-enterprise-buyer-guide.svg",
+  "nextjs-turbopack-webpack-migration-planning": "/blog-covers/nextjs-turbopack-webpack-migration-planning.svg",
   };
 
 /**
