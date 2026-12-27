@@ -4016,7 +4016,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-27T07:00:00.000Z",
     publishedAt: "2026-12-27T07:00:00.000Z",
-  },,
+  },
   {
     id: "novexa-20261227-mcp-server-security",
     slug: "mcp-server-security-enterprise-ai-integrations",
