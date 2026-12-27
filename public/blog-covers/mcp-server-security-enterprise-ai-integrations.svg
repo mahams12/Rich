@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">MCP server security for enterprise AI integrations</title>
+<desc id="desc">An original dark navy technical illustration showing an AI agent connected through a guarded MCP gateway to approved enterprise tools, with identity, policy and audit controls.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101827"/><stop offset="1" stop-color="#202b3b"/></linearGradient>
+  <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb15a"/><stop offset="1" stop-color="#f36a27"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="900" rx="42" fill="url(#bg)"/>
+<circle cx="800" cy="430" r="260" fill="#f36a27" opacity=".10" filter="url(#glow)"/>
+<g stroke="#64748b" stroke-width="3" opacity=".55" fill="none">
+ <path d="M300 450H560M1040 450H1300"/><path d="M800 245V330M800 570V660"/>
+ <path d="M560 450H650M950 450H1040"/>
+</g>
+<g fill="#182536" stroke="#ff9a45" stroke-width="5">
+ <rect x="105" y="350" width="250" height="200" rx="28"/>
+ <rect x="1245" y="350" width="250" height="200" rx="28"/>
+ <rect x="650" y="330" width="300" height="240" rx="34"/>
+</g>
+<g fill="url(#orange)">
+ <circle cx="230" cy="405" r="34"/><path d="M180 495q50-75 100 0" fill="none" stroke="#ffb15a" stroke-width="13" stroke-linecap="round"/>
+ <rect x="1320" y="395" width="100" height="82" rx="14"/><path d="M1340 418h60M1340 442h60" stroke="#182536" stroke-width="8" stroke-linecap="round"/>
+ <path d="M800 370l75 28v65q0 65-75 93q-75-28-75-93v-65z" fill="none" stroke="#ffad58" stroke-width="13"/>
+ <path d="M766 465l24 24 47-55" fill="none" stroke="#ffad58" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g fill="#f8fafc" font-family="Arial,Helvetica,sans-serif" text-anchor="middle">
+ <text x="230" y="590" font-size="28" font-weight="700">AI AGENT</text>
+ <text x="800" y="625" font-size="28" font-weight="700">POLICY GATEWAY</text>
+ <text x="1370" y="590" font-size="28" font-weight="700">APPROVED TOOLS</text>
+ <text x="800" y="130" font-size="54" font-weight="700">MCP SERVER SECURITY</text>
+ <text x="800" y="190" font-size="26" fill="#cbd5e1">Govern every connection. Verify every action.</text>
+</g>
+<g fill="#cbd5e1" font-family="Arial,Helvetica,sans-serif" font-size="22" text-anchor="middle">
+ <text x="800" y="730">IDENTITY  •  LEAST PRIVILEGE  •  ISOLATION  •  AUDIT</text>
+ <text x="800" y="790" fill="#ffad58" font-weight="700">NOVEXAHUB  /  ENGINEERING INSIGHT</text>
+</g>
+<g fill="#ffad58"><circle cx="430" cy="450" r="9"/><circle cx="1170" cy="450" r="9"/><circle cx="800" cy="285" r="8"/><circle cx="800" cy="615" r="8"/></g>
+</svg>
