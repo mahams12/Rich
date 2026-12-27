@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Database connection pooling architecture</title>
+<desc id="desc">Editorial illustration of application services sharing a managed database connection pool.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#171b25"/><stop offset="1" stop-color="#29202a"/></linearGradient>
+  <linearGradient id="orange" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffb15e"/><stop offset="1" stop-color="#ef653d"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1290" cy="180" r="210" fill="#e76b42" opacity=".13" filter="url(#shadow)"/>
+<g opacity=".16" stroke="#f7eee6" fill="none"><path d="M0 710H1600M0 760H1600M0 810H1600"/><path d="M1180 0V900M1240 0V900M1300 0V900M1360 0V900M1420 0V900"/></g>
+<text x="110" y="145" fill="#ffb36d" font-family="Arial,sans-serif" font-size="25" font-weight="700" letter-spacing="6">NOVEXAHUB • ENGINEERING INSIGHTS</text>
+<text x="110" y="265" fill="#fff8f1" font-family="Arial,sans-serif" font-size="67" font-weight="700">DATABASE</text>
+<text x="110" y="342" fill="#fff8f1" font-family="Arial,sans-serif" font-size="67" font-weight="700">CONNECTION</text>
+<text x="110" y="419" fill="#ffad66" font-family="Arial,sans-serif" font-size="67" font-weight="700">POOLING</text>
+<text x="115" y="490" fill="#cfc5c0" font-family="Arial,sans-serif" font-size="27">Scale application traffic without exhausting</text>
+<text x="115" y="528" fill="#cfc5c0" font-family="Arial,sans-serif" font-size="27">your database connection budget.</text>
+<g transform="translate(930 210)">
+  <rect x="0" y="0" width="470" height="105" rx="22" fill="#313746" stroke="#677082" stroke-width="2"/>
+  <g fill="#ffb36d"><rect x="30" y="32" width="38" height="38" rx="9"/><rect x="82" y="32" width="38" height="38" rx="9"/><rect x="134" y="32" width="38" height="38" rx="9"/></g>
+  <text x="205" y="64" fill="#fff8f1" font-family="Arial,sans-serif" font-size="26" font-weight="700">APP CLIENTS</text>
+  <path d="M235 108V176M115 176H355M115 176V208M355 176V208" stroke="#ff9a58" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <rect x="45" y="210" width="380" height="145" rx="26" fill="#3b2d32" stroke="#f18a53" stroke-width="3"/>
+  <circle cx="102" cy="282" r="24" fill="url(#orange)"/><circle cx="168" cy="282" r="24" fill="url(#orange)"/><circle cx="234" cy="282" r="24" fill="url(#orange)"/>
+  <path d="M290 265h90M290 300h65" stroke="#f7d6c3" stroke-width="8" stroke-linecap="round"/>
+  <text x="235" y="398" text-anchor="middle" fill="#ffb36d" font-family="Arial,sans-serif" font-size="24" font-weight="700">CONNECTION POOL</text>
+  <path d="M235 356V435" stroke="#ff9a58" stroke-width="5" stroke-linecap="round"/>
+  <path d="M150 435H320" stroke="#ff9a58" stroke-width="5" stroke-linecap="round"/>
+  <rect x="100" y="455" width="270" height="150" rx="24" fill="#242c39" stroke="#8490a0" stroke-width="3"/>
+  <ellipse cx="235" cy="493" rx="78" ry="23" fill="#ffad66"/>
+  <path d="M157 493v70c0 14 35 26 78 26s78-12 78-26v-70" fill="#c85d3c" stroke="#ffad66" stroke-width="3"/>
+  <ellipse cx="235" cy="563" rx="78" ry="23" fill="#a64e37" stroke="#ffad66" stroke-width="3"/>
+  <text x="235" y="652" text-anchor="middle" fill="#f7eee6" font-family="Arial,sans-serif" font-size="23" font-weight="700">DATABASE</text>
+</g>
+<text x="110" y="815" fill="#988d89" font-family="Arial,sans-serif" font-size="20" letter-spacing="2">ARCHITECTURE • CAPACITY • RELIABILITY</text>
+</svg>
