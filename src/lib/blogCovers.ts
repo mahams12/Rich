@@ -71,6 +71,7 @@ const fallbackCovers: Record<string, string> = {
   "contract-lifecycle-management-software-business-buyer-guide": "/blog-covers/contract-lifecycle-management-software-business-buyer-guide.svg",
   "observability-pipeline-platforms-enterprise-buyer-guide": "/blog-covers/observability-pipeline-platforms-enterprise-buyer-guide.svg",
   "nextjs-turbopack-webpack-migration-planning": "/blog-covers/nextjs-turbopack-webpack-migration-planning.svg",
+  "mcp-server-security-enterprise-ai-integrations": "/blog-covers/mcp-server-security-enterprise-ai-integrations.svg",
   };
 
 /**
