@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Data contracts connect producers and consumers through trusted, governed data</title>
+<desc id="desc">Original editorial illustration of data flowing from producer systems through a versioned contract with schema, quality, ownership and service-level controls to analytics and application consumers.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101b2b"/><stop offset="1" stop-color="#202b3a"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffb36b"/><stop offset="1" stop-color="#e56b43"/></linearGradient>
+  <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#27394d"/><stop offset="1" stop-color="#1b2a3d"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#07111e" flood-opacity=".4"/></filter>
+  <pattern id="grid" width="48" height="48" patternUnits="userSpaceOnUse"><path d="M48 0H0V48" fill="none" stroke="#8ba1b8" stroke-opacity=".09" stroke-width="1"/></pattern>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/><rect width="1600" height="900" fill="url(#grid)"/>
+<circle cx="1320" cy="110" r="240" fill="#e56b43" opacity=".08"/><circle cx="210" cy="820" r="260" fill="#70b6c4" opacity=".07"/>
+<text x="110" y="112" fill="#ffb36b" font-family="Arial,sans-serif" font-size="25" font-weight="700" letter-spacing="5">NOVEXAHUB / DATA ARCHITECTURE</text>
+<text x="110" y="190" fill="#f7f3ed" font-family="Arial,sans-serif" font-size="54" font-weight="700">Trust the data contract.</text>
+<text x="110" y="245" fill="#b9c6d3" font-family="Arial,sans-serif" font-size="27">Make expectations explicit before data moves.</text>
+<g filter="url(#shadow)">
+  <rect x="110" y="360" width="300" height="260" rx="28" fill="url(#panel)" stroke="#6d879f" stroke-opacity=".45"/>
+  <rect x="650" y="315" width="390" height="350" rx="30" fill="#f4eee5"/>
+  <rect x="1210" y="360" width="280" height="260" rx="28" fill="url(#panel)" stroke="#6d879f" stroke-opacity=".45"/>
+</g>
+<g font-family="Arial,sans-serif">
+  <text x="155" y="420" fill="#ffb36b" font-size="20" font-weight="700" letter-spacing="2">PRODUCERS</text>
+  <rect x="155" y="455" width="210" height="42" rx="10" fill="#344a60"/><circle cx="178" cy="476" r="7" fill="#72c5bd"/><text x="198" y="484" fill="#edf3f7" font-size="18">Operational DB</text>
+  <rect x="155" y="512" width="210" height="42" rx="10" fill="#344a60"/><circle cx="178" cy="533" r="7" fill="#72c5bd"/><text x="198" y="541" fill="#edf3f7" font-size="18">Event stream</text>
+  <text x="155" y="590" fill="#9fb1c3" font-size="16">Owned source data</text>
+  <text x="700" y="370" fill="#a14b30" font-size="19" font-weight="700" letter-spacing="2">VERSIONED CONTRACT</text>
+  <text x="700" y="430" fill="#1c2b3b" font-size="34" font-weight="700">orders.v2</text>
+  <path d="M700 455H990" stroke="#c9c0b5" stroke-width="2"/>
+  <g fill="#27394a" font-size="19"><text x="730" y="505">Schema &amp; semantics</text><text x="730" y="558">Quality expectations</text><text x="730" y="611">Owner, SLA &amp; access</text></g>
+  <g fill="url(#accent)"><circle cx="704" cy="498" r="9"/><circle cx="704" cy="551" r="9"/><circle cx="704" cy="604" r="9"/></g>
+  <text x="1250" y="420" fill="#ffb36b" font-size="20" font-weight="700" letter-spacing="2">CONSUMERS</text>
+  <rect x="1250" y="455" width="200" height="42" rx="10" fill="#344a60"/><circle cx="1273" cy="476" r="7" fill="#ffb36b"/><text x="1293" y="484" fill="#edf3f7" font-size="18">Analytics</text>
+  <rect x="1250" y="512" width="200" height="42" rx="10" fill="#344a60"/><circle cx="1273" cy="533" r="7" fill="#ffb36b"/><text x="1293" y="541" fill="#edf3f7" font-size="18">Applications</text>
+  <text x="1250" y="590" fill="#9fb1c3" font-size="16">Reliable data products</text>
+</g>
+<g fill="none" stroke="url(#accent)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+  <path d="M410 490H615"/><path d="M590 465L615 490L590 515"/>
+  <path d="M1040 490H1175"/><path d="M1150 465L1175 490L1150 515"/>
+</g>
+<g fill="#ffb36b"><circle cx="500" cy="490" r="8"/><circle cx="1100" cy="490" r="8"/></g>
+<text x="110" y="770" fill="#d5dee7" font-family="Arial,sans-serif" font-size="23">Schema  •  Quality  •  Ownership  •  Service levels  •  Change control</text>
+<text x="110" y="825" fill="#8297aa" font-family="Arial,sans-serif" font-size="17" letter-spacing="2">A PRACTICAL GUIDE FOR MODERN DATA TEAMS</text>
+</svg>
