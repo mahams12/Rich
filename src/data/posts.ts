@@ -4048,7 +4048,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-27T11:27:00.000Z",
     publishedAt: "2026-12-27T11:27:00.000Z"
-  }
+  },
   {
     id: "novexa-20261228-data-contract-management",
     slug: "data-contract-management-enterprise-data-quality-governance",
