@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Ruby 4.1 upgrade planning</title><desc id="desc">Original NovexaHub illustration showing Ruby 4.1, a compiler pipeline, memory layers and a secure cryptography shield.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#17191d"/><stop offset="1" stop-color="#29211f"/></linearGradient>
+  <linearGradient id="hot" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ff9b58"/><stop offset="1" stop-color="#d94b36"/></linearGradient>
+  <linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3c4249"/><stop offset="1" stop-color="#252a30"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="22"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1180" cy="430" r="280" fill="#e65f3e" opacity=".14" filter="url(#glow)"/>
+<path d="M0 710 Q360 600 710 760 T1600 690 V900 H0Z" fill="#111417" opacity=".65"/>
+<g opacity=".13" stroke="#d9d0c7" stroke-width="1"><path d="M0 150H1600M0 300H1600M0 450H1600M0 600H1600M0 750H1600"/><path d="M200 0V900M400 0V900M600 0V900M800 0V900M1000 0V900M1200 0V900M1400 0V900"/></g>
+<g transform="translate(130 170)">
+<text x="0" y="0" fill="#ff9b58" font-family="Arial,sans-serif" font-size="28" font-weight="700" letter-spacing="7">NOVEXAHUB / ENGINEERING BRIEF</text>
+<text x="0" y="150" fill="#fff8f1" font-family="Arial,sans-serif" font-size="108" font-weight="800" letter-spacing="-5">RUBY 4.1</text>
+<text x="4" y="215" fill="#e5d9d0" font-family="Arial,sans-serif" font-size="34">A production upgrade, not a blind version bump</text>
+<rect x="0" y="275" width="530" height="3" rx="2" fill="url(#hot)"/>
+<text x="0" y="345" fill="#ffb17c" font-family="Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="3">JIT  /  MEMORY  /  SECURITY  /  PARALLELISM</text>
+</g>
+<g transform="translate(900 150)">
+<rect x="0" y="0" width="520" height="550" rx="34" fill="url(#glass)" stroke="#59616a" stroke-width="2"/>
+<rect x="32" y="32" width="456" height="74" rx="18" fill="#191d22" stroke="#5a626b"/>
+<circle cx="66" cy="69" r="9" fill="#ff7656"/><circle cx="98" cy="69" r="9" fill="#ffbd69"/><circle cx="130" cy="69" r="9" fill="#80c99b"/>
+<text x="166" y="80" fill="#f4e8de" font-family="monospace" font-size="23">runtime / ruby 4.1.0</text>
+<g transform="translate(56 150)">
+<rect width="408" height="88" rx="18" fill="#252b31" stroke="#ff9862" stroke-width="2"/>
+<text x="24" y="36" fill="#ffb27e" font-family="Arial,sans-serif" font-size="18" font-weight="700">01 / JIT COMPILATION</text>
+<path d="M25 58H350" stroke="#e66a49" stroke-width="5" stroke-linecap="round"/><path d="M350 58l-16 -10v20z" fill="#e66a49"/>
+<rect y="112" width="408" height="88" rx="18" fill="#252b31" stroke="#707d89" stroke-width="2"/>
+<text x="24" y="148" fill="#dfe6ec" font-family="Arial,sans-serif" font-size="18" font-weight="700">02 / LOWER MEMORY</text>
+<g fill="#86c6a1"><rect x="25" y="165" width="44" height="17" rx="5"/><rect x="78" y="165" width="44" height="17" rx="5"/><rect x="131" y="165" width="44" height="17" rx="5"/><rect x="184" y="165" width="44" height="17" rx="5"/><rect x="237" y="165" width="44" height="17" rx="5"/></g>
+<rect y="224" width="408" height="88" rx="18" fill="#252b31" stroke="#707d89" stroke-width="2"/>
+<text x="24" y="260" fill="#dfe6ec" font-family="Arial,sans-serif" font-size="18" font-weight="700">03 / RACTOR GC</text>
+<g stroke="#83b5d7" stroke-width="3" fill="none"><circle cx="60" cy="285" r="11"/><circle cx="160" cy="285" r="11"/><circle cx="260" cy="285" r="11"/><path d="M71 285H149M171 285H249"/></g>
+<rect y="336" width="408" height="88" rx="18" fill="#252b31" stroke="#d78e68" stroke-width="2"/>
+<text x="24" y="372" fill="#ffc39d" font-family="Arial,sans-serif" font-size="18" font-weight="700">04 / POST-QUANTUM CRYPTO</text>
+<path d="M355 356l25 10v21c0 17-12 28-25 34-13-6-25-17-25-34v-21z" fill="none" stroke="#ff9d6d" stroke-width="4"/><path d="M344 385l8 8 16-18" fill="none" stroke="#ff9d6d" stroke-width="4" stroke-linecap="round"/>
+</g></g>
+<text x="132" y="820" fill="#a9a19a" font-family="Arial,sans-serif" font-size="22">DECEMBER 2026 RELEASE ANALYSIS  •  GLOBAL SOFTWARE TEAMS</text>
+</svg>
