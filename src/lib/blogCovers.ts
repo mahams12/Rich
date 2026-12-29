@@ -2,6 +2,7 @@ import type { BlogPost } from "@/types";
 
 // Curated local covers take precedence over stale or invalid stored URLs.
 const fallbackCovers: Record<string, string> = {
+  "opentelemetry-semantic-conventions-production-observability": "/blog-covers/opentelemetry-semantic-conventions-production-observability.svg",
   "data-contract-management-enterprise-data-quality-governance": "/blog-covers/data-contract-management-enterprise-data-quality-governance.svg",
   "database-connection-pooling-architecture-scaling": "/blog-covers/database-connection-pooling-architecture-scaling.svg",
   "feature-flag-management-platform-rollout-governance": "/blog-covers/feature-flag-management-platform-rollout-governance.svg",
