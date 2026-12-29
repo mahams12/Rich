@@ -4130,7 +4130,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-29T07:00:00.000Z",
     publishedAt: "2026-12-29T07:00:00.000Z"
-  }
+  },
   {
     id: "novexa-20261229-openssh-10-7-enterprise-hardening",
     slug: "openssh-10-7-enterprise-hardening-upgrade-planning",
