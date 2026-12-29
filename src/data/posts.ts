@@ -4098,7 +4098,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-28T11:32:00.000Z",
     publishedAt: "2026-12-28T11:32:00.000Z"
-  },,
+  },
   {
     id: "novexa-20261229-opentelemetry-semantic-conventions",
     slug: "opentelemetry-semantic-conventions-production-observability",
