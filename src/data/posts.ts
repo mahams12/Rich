@@ -4160,8 +4160,8 @@ export const posts: BlogPost[] = [
     trending: true,
     status: "published",
     author: "NovexaHub Studio",
-    createdAt: "2026-12-29T11:45:00.000Z",
-    publishedAt: "2026-12-29T11:45:00.000Z"
+    createdAt: "2026-12-29T11:31:00.000Z",
+    publishedAt: "2026-12-29T11:31:00.000Z"
   },
 ];
 
