@@ -74,6 +74,7 @@ const fallbackCovers: Record<string, string> = {
   "observability-pipeline-platforms-enterprise-buyer-guide": "/blog-covers/observability-pipeline-platforms-enterprise-buyer-guide.svg",
   "nextjs-turbopack-webpack-migration-planning": "/blog-covers/nextjs-turbopack-webpack-migration-planning.svg",
   "mcp-server-security-enterprise-ai-integrations": "/blog-covers/mcp-server-security-enterprise-ai-integrations.svg",
+  "openssh-10-7-enterprise-hardening-upgrade-planning": "/blog-covers/openssh-10-7-enterprise-hardening-upgrade-planning.svg",
   };
 
 /**
