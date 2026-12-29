@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">OpenTelemetry production observability architecture</title>
+<desc id="desc">An abstract observability pipeline connecting application services to an OpenTelemetry Collector and telemetry backends.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101820"/><stop offset="1" stop-color="#242b31"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f08a52"/><stop offset="1" stop-color="#ffbf75"/></linearGradient>
+  <filter id="glow"><feGaussianBlur stdDeviation="12" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1320" cy="150" r="240" fill="#f08a52" opacity=".06"/><circle cx="180" cy="760" r="300" fill="#78b6c4" opacity=".06"/>
+<g fill="none" stroke="#71808a" stroke-width="3" opacity=".7"><path d="M430 365 H575"/><path d="M430 515 H575"/><path d="M430 665 H575"/><path d="M1020 510 H1165"/><path d="M800 410 V300 H1165"/><path d="M800 610 V710 H1165"/></g>
+<g fill="#f08a52" filter="url(#glow)"><circle cx="500" cy="365" r="7"/><circle cx="500" cy="515" r="7"/><circle cx="500" cy="665" r="7"/><circle cx="1090" cy="510" r="7"/></g>
+<g font-family="Arial,Helvetica,sans-serif">
+<text x="120" y="135" fill="#ffb47d" font-size="24" font-weight="700" letter-spacing="6">NOVEXAHUB • ENGINEERING</text>
+<text x="120" y="220" fill="#fff" font-size="58" font-weight="700">OpenTelemetry</text>
+<text x="120" y="282" fill="#fff" font-size="42" font-weight="400">Production observability</text>
+<text x="120" y="335" fill="#aeb9c0" font-size="22">Consistent signals. Connected services. Actionable insight.</text>
+<g>
+<rect x="120" y="405" width="310" height="105" rx="18" fill="#303c44" stroke="#61717c" stroke-width="2"/>
+<rect x="120" y="555" width="310" height="105" rx="18" fill="#303c44" stroke="#61717c" stroke-width="2"/>
+<rect x="120" y="705" width="310" height="105" rx="18" fill="#303c44" stroke="#61717c" stroke-width="2"/>
+<text x="165" y="450" fill="#fff" font-size="25" font-weight="700">Web &amp; API</text><text x="165" y="482" fill="#aeb9c0" font-size="18">Traces · metrics · logs</text>
+<text x="165" y="600" fill="#fff" font-size="25" font-weight="700">Workers &amp; queues</text><text x="165" y="632" fill="#aeb9c0" font-size="18">Context propagation</text>
+<text x="165" y="750" fill="#fff" font-size="25" font-weight="700">Data services</text><text x="165" y="782" fill="#aeb9c0" font-size="18">Database · cache · jobs</text>
+</g>
+<rect x="575" y="390" width="445" height="240" rx="28" fill="#35434b" stroke="url(#accent)" stroke-width="3"/>
+<text x="797" y="465" text-anchor="middle" fill="#ffbd8e" font-size="21" font-weight="700" letter-spacing="3">COLLECT · PROCESS · EXPORT</text>
+<text x="797" y="525" text-anchor="middle" fill="#fff" font-size="38" font-weight="700">OTel Collector</text>
+<text x="797" y="570" text-anchor="middle" fill="#b9c4ca" font-size="20">Policy · routing · sampling</text>
+<rect x="1165" y="255" width="315" height="120" rx="18" fill="#303c44" stroke="#61717c" stroke-width="2"/>
+<rect x="1165" y="450" width="315" height="120" rx="18" fill="#303c44" stroke="#61717c" stroke-width="2"/>
+<rect x="1165" y="645" width="315" height="120" rx="18" fill="#303c44" stroke="#61717c" stroke-width="2"/>
+<text x="1322" y="305" text-anchor="middle" fill="#fff" font-size="27" font-weight="700">Traces</text><text x="1322" y="340" text-anchor="middle" fill="#b9c4ca" font-size="18">Trace context &amp; spans</text>
+<text x="1322" y="500" text-anchor="middle" fill="#fff" font-size="27" font-weight="700">Metrics</text><text x="1322" y="535" text-anchor="middle" fill="#b9c4ca" font-size="18">SLIs &amp; service health</text>
+<text x="1322" y="695" text-anchor="middle" fill="#fff" font-size="27" font-weight="700">Logs</text><text x="1322" y="730" text-anchor="middle" fill="#b9c4ca" font-size="18">Events &amp; diagnostics</text>
+<text x="1480" y="850" text-anchor="end" fill="#77858d" font-size="16" letter-spacing="2">ARCHITECTURE GUIDE</text>
+</g></svg>
