@@ -4180,6 +4180,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-30T06:58:00.000Z",
     publishedAt: "2026-12-30T06:58:00.000Z"
+  },
   {
     id: "novexa-20261230-github-secret-scanning-ai-oauth",
     slug: "github-secret-scanning-ai-oauth-token-protection",
@@ -4197,8 +4198,6 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-30T11:31:00.000Z",
     publishedAt: "2026-12-30T11:31:00.000Z"
-  },
-
   },
 
 ];
