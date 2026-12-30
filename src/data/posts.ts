@@ -4162,8 +4162,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2026-12-29T11:31:00.000Z",
     publishedAt: "2026-12-29T11:31:00.000Z"
-  },,
-
+  },
   {
     id: "novexa-20261230-web-accessibility-audit",
     slug: "web-accessibility-audit-wcag-22-continuous-quality",
