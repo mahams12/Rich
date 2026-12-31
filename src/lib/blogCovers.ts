@@ -77,6 +77,7 @@ const fallbackCovers: Record<string, string> = {
   "mcp-server-security-enterprise-ai-integrations": "/blog-covers/mcp-server-security-enterprise-ai-integrations.svg",
   "openssh-10-7-enterprise-hardening-upgrade-planning": "/blog-covers/openssh-10-7-enterprise-hardening-upgrade-planning.svg",
   "github-secret-scanning-ai-oauth-token-protection": "/blog-covers/github-secret-scanning-ai-oauth-token-protection.svg",
+  "finops-cost-allocation-focus-15-cloud-saas-ai-spend": "/blog-covers/finops-cost-allocation-focus-15-cloud-saas-ai-spend.svg",
   };
 
 /**
