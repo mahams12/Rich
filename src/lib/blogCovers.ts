@@ -1,6 +1,8 @@
 import type { BlogPost } from "@/types";
 
 // Curated local covers take precedence over stale or invalid stored URLs.
+// Keep this map in the client bundle: BlogView uses it to render committed SVG covers
+// when catalog records omit a usable stored image URL.
 const fallbackCovers: Record<string, string> = {
   "web-accessibility-audit-wcag-22-continuous-quality": "/blog-covers/web-accessibility-audit-wcag-22-continuous-quality.svg",
   "opentelemetry-semantic-conventions-production-observability": "/blog-covers/opentelemetry-semantic-conventions-production-observability.svg",
