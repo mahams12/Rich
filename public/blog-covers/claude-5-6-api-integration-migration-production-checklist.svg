@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img" aria-labelledby="title desc">
+<title id="title">Claude 5.6 API integration migration checklist</title>
+<desc id="desc">Original technical illustration showing an API integration pipeline, versioned model endpoints, schema validation, streaming events, and data-retention controls.</desc>
+<defs>
+  <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#101a27"/><stop offset="1" stop-color="#182e3a"/></linearGradient>
+  <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#f28a45"/><stop offset="1" stop-color="#f6bd72"/></linearGradient>
+  <linearGradient id="teal" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#4fd2c0"/><stop offset="1" stop-color="#247e8c"/></linearGradient>
+  <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="18"/></filter>
+</defs>
+<rect width="1600" height="900" fill="url(#bg)"/>
+<circle cx="1270" cy="210" r="250" fill="#f28a45" opacity=".10" filter="url(#shadow)"/>
+<circle cx="1130" cy="690" r="260" fill="#4fd2c0" opacity=".10" filter="url(#shadow)"/>
+<g opacity=".12" stroke="#a9c4cb" stroke-width="1"><path d="M0 150H1600M0 300H1600M0 450H1600M0 600H1600M0 750H1600"/><path d="M160 0V900M320 0V900M480 0V900M640 0V900M800 0V900M960 0V900M1120 0V900M1280 0V900M1440 0V900"/></g>
+<g transform="translate(120 150)">
+  <rect width="620" height="600" rx="30" fill="#142331" stroke="#41606c" stroke-width="2"/>
+  <rect x="32" y="32" width="556" height="66" rx="15" fill="#203645"/>
+  <circle cx="64" cy="65" r="8" fill="#f28a45"/><circle cx="91" cy="65" r="8" fill="#4fd2c0"/><circle cx="118" cy="65" r="8" fill="#9fb7c0"/>
+  <text x="155" y="73" font-family="Arial,sans-serif" font-size="21" fill="#d8e6e8" letter-spacing="2">MODEL INTEGRATION</text>
+  <rect x="42" y="132" width="536" height="105" rx="18" fill="#1b3443" stroke="#4fd2c0" stroke-width="2"/>
+  <text x="68" y="172" font-family="Arial,sans-serif" font-size="18" fill="#8edfd5" letter-spacing="2">MODEL ENDPOINT</text>
+  <text x="68" y="211" font-family="Arial,sans-serif" font-size="30" font-weight="700" fill="#ffffff">Claude 5.6</text>
+  <rect x="42" y="270" width="250" height="140" rx="18" fill="#1a2d3a" stroke="#426574"/>
+  <text x="66" y="309" font-family="Arial,sans-serif" font-size="17" fill="#f6bd72" letter-spacing="1.5">JSON SCHEMA</text>
+  <path d="M70 339h125m-125 18h95m-95 18h110" stroke="#8db4bc" stroke-width="8" stroke-linecap="round"/>
+  <rect x="310" y="270" width="268" height="140" rx="18" fill="#1a2d3a" stroke="#426574"/>
+  <text x="334" y="309" font-family="Arial,sans-serif" font-size="17" fill="#8edfd5" letter-spacing="1.5">STREAM EVENTS</text>
+  <path d="M340 355h35l18-25 28 48 24-33h96" fill="none" stroke="#4fd2c0" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+  <rect x="42" y="444" width="536" height="112" rx="18" fill="#1a2d3a" stroke="#426574"/>
+  <text x="68" y="485" font-family="Arial,sans-serif" font-size="17" fill="#f6bd72" letter-spacing="1.5">DATA POLICY + RELEASE GATE</text>
+  <rect x="68" y="506" width="18" height="18" rx="4" fill="url(#teal)"/>
+  <path d="m72 514 5 5 10-12" fill="none" stroke="#0c2530" stroke-width="3"/>
+  <text x="103" y="522" font-family="Arial,sans-serif" font-size="17" fill="#d6e3e5">Retention · Validation · Rollback</text>
+</g>
+<g transform="translate(820 200)">
+  <text x="0" y="0" font-family="Arial,sans-serif" font-size="20" font-weight="700" fill="#4fd2c0" letter-spacing="5">NOVEXAHUB / ENGINEERING</text>
+  <text x="0" y="105" font-family="Arial,sans-serif" font-size="68" font-weight="700" fill="#f7f4ee">Claude 5.6</text>
+  <text x="0" y="182" font-family="Arial,sans-serif" font-size="68" font-weight="700" fill="#f7f4ee">API Migration</text>
+  <rect x="0" y="222" width="460" height="7" rx="4" fill="url(#accent)"/>
+  <text x="0" y="295" font-family="Arial,sans-serif" font-size="28" fill="#c5d5d8">A production readiness</text>
+  <text x="0" y="337" font-family="Arial,sans-serif" font-size="28" fill="#c5d5d8">checklist for engineering teams</text>
+  <g transform="translate(0 415)">
+    <rect width="185" height="52" rx="26" fill="#244d55" stroke="#4fd2c0"/>
+    <text x="92" y="34" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#b8f0e8">SCHEMA TESTS</text>
+    <rect x="202" width="170" height="52" rx="26" fill="#45342b" stroke="#f28a45"/>
+    <text x="287" y="34" text-anchor="middle" font-family="Arial,sans-serif" font-size="17" font-weight="700" fill="#ffd4ae">DATA POLICY</text>
+  </g>
+</g>
+<text x="120" y="830" font-family="Arial,sans-serif" font-size="17" fill="#8ca5ae" letter-spacing="3">MODEL CHANGE ≠ DROP-IN REPLACEMENT</text>
+<text x="1480" y="830" text-anchor="end" font-family="Arial,sans-serif" font-size="17" fill="#8ca5ae" letter-spacing="3">DECEMBER 2026</text>
+</svg>
