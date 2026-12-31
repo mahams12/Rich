@@ -33,6 +33,13 @@ export type OrderStatus =
   | "cancelled"
   | "refunded";
 
+/** A building-block capability shipped inside a project (payments, auth, chat…). */
+export interface ProjectModule {
+  name: string;
+  summary: string;
+  image?: string;
+}
+
 export interface Project {
   id: string;
   slug: string;
@@ -44,6 +51,8 @@ export interface Project {
   tags: string[];
   technologies: string[];
   features: string[];
+  /** Modules bundled in this project — shown as "Modules inside" on the detail page. */
+  modules?: ProjectModule[];
   included: string[];
   notIncluded: string[];
   customizationNotes: string;

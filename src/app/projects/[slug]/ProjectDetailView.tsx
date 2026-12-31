@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { ProjectCard } from "@/components/projects/ProjectCard";
@@ -247,6 +248,35 @@ export function ProjectDetailView({ initialProjects }: { initialProjects?: Proje
           </button>
         </aside>
       </div>
+
+      {project.modules?.length ? (
+        <div className="mt-12">
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#a14b30]">Building blocks</p>
+          <h2 className="display mt-2 text-2xl">Modules inside {project.title}</h2>
+          <p className="mt-2 max-w-2xl text-sm text-[#6d655d]">
+            The ready-made capabilities this project ships with — the same modules we plug into client builds, already wired and tested here.
+          </p>
+          <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {project.modules.map((item) => (
+              <article key={item.name} className="overflow-hidden rounded-3xl border border-black/10 bg-card">
+                {item.image ? (
+                  <div className="relative aspect-video w-full">
+                    <Image src={item.image} alt={`${item.name} module in ${project.title}`} fill className="object-cover" sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw" />
+                  </div>
+                ) : (
+                  <div className="flex aspect-video w-full items-center justify-center bg-black/[0.03]">
+                    <Icon name="spark" className="h-8 w-8 text-[#a14b30]/60" />
+                  </div>
+                )}
+                <div className="p-5">
+                  <h3 className="font-semibold text-ink">{item.name}</h3>
+                  {item.summary ? <p className="mt-1.5 text-sm text-[#6d655d]">{item.summary}</p> : null}
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       <div className="mt-12">
         <h2 className="display text-2xl">Reviews</h2>

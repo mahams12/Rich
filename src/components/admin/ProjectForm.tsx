@@ -6,7 +6,7 @@ import { AdminGate, AdminNav } from "@/app/admin/AdminBits";
 import { useApp } from "@/components/providers/AppProvider";
 import { Button, Field, Section, inputClass } from "@/components/ui/Button";
 import { uid } from "@/lib/format";
-import type { CategoryId, Project } from "@/types";
+import type { CategoryId, Project, ProjectModule } from "@/types";
 
 type GallerySlots = [string, string, string, string];
 
@@ -56,14 +56,17 @@ function GalleryUpload({
   );
 }
 
+type ModuleDraft = ProjectModule & { uploading?: boolean };
+
 export function ProjectForm({ existing }: { existing?: Project }) {
   const { upsertProject, deleteProject, toast } = useApp();
   const router = useRouter();
   const [gallery, setGallery] = useState<GallerySlots>(emptyGallery(existing));
+  const [modules, setModules] = useState<ModuleDraft[]>(existing?.modules ?? []);
   const [uploadingSlot, setUploadingSlot] = useState<0 | 1 | 2 | 3 | null>(null);
   const [saving, setSaving] = useState(false);
   const projectId = existing?.id ?? uid("p");
-  const uploading = uploadingSlot !== null;
+  const uploading = uploadingSlot !== null || modules.some((item) => item.uploading);
 
   async function onFile(slot: 0 | 1 | 2 | 3, file?: File) {
     if (!file) return;
@@ -88,6 +91,25 @@ export function ProjectForm({ existing }: { existing?: Project }) {
     setGallery((current) => current.map((item, index) => (index === slot ? "" : item)) as GallerySlots);
   }
 
+  function setModule(index: number, patch: Partial<ModuleDraft>) {
+    setModules((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)));
+  }
+
+  async function onModuleFile(index: number, file?: File) {
+    if (!file) return;
+    setModule(index, { uploading: true });
+    try {
+      const { uploadModuleImage } = await import("@/lib/firebase/storage");
+      const url = await uploadModuleImage(file, projectId);
+      setModule(index, { image: url, uploading: false });
+      toast("Module image uploaded");
+    } catch (error) {
+      const { firebaseErrorMessage } = await import("@/lib/firebase/errors");
+      setModule(index, { uploading: false });
+      toast("Upload failed", firebaseErrorMessage(error));
+    }
+  }
+
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (uploading) {
@@ -99,6 +121,9 @@ export function ProjectForm({ existing }: { existing?: Project }) {
     const title = String(data.get("title"));
     const slug = existing?.slug || title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
     const cleanedGallery = gallery.map((item) => item.trim()).filter(Boolean);
+    const cleanedModules: ProjectModule[] = modules
+      .map(({ name, summary, image }) => ({ name: name.trim(), summary: summary.trim(), image: image?.trim() || undefined }))
+      .filter((item) => item.name);
     const now = new Date().toISOString();
     const project: Project = {
       ...(existing ?? {
@@ -137,6 +162,7 @@ export function ProjectForm({ existing }: { existing?: Project }) {
       publishedAt: now,
       cover: cleanedGallery[0] || "",
       gallery: cleanedGallery.length ? cleanedGallery : undefined,
+      modules: cleanedModules.length ? cleanedModules : undefined,
     };
     upsertProject(project);
     setSaving(false);
@@ -196,6 +222,91 @@ export function ProjectForm({ existing }: { existing?: Project }) {
                 />
               ))}
             </div>
+          </div>
+          <div className="rounded-2xl border border-black/10 bg-white/40 p-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-sm font-semibold text-ink">Modules inside this project</p>
+                <p className="mt-1 text-xs text-muted">
+                  The building blocks this project ships with — payment integration, auth, chat… Each gets a name, a one-line summary, and a screenshot. They render in a “Modules inside” section on the live page.
+                </p>
+              </div>
+              <button
+                type="button"
+                className="shrink-0 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs font-semibold text-ink transition hover:bg-black/[0.04]"
+                onClick={() => setModules((current) => [...current, { name: "", summary: "" }])}
+              >
+                + Add module
+              </button>
+            </div>
+            {modules.length ? (
+              <div className="mt-4 grid gap-3">
+                {modules.map((item, index) => (
+                  <div key={index} className="rounded-xl border border-black/10 bg-white/60 p-3">
+                    <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                      <input
+                        aria-label="Module name"
+                        placeholder="Module name — e.g. Payment integration"
+                        value={item.name}
+                        onChange={(e) => setModule(index, { name: e.target.value })}
+                        className={inputClass}
+                      />
+                      <input
+                        aria-label="Module summary"
+                        placeholder="What it does in this project"
+                        value={item.summary}
+                        onChange={(e) => setModule(index, { summary: e.target.value })}
+                        className={inputClass}
+                      />
+                      <button
+                        type="button"
+                        className="rounded-full border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50"
+                        onClick={() => setModules((current) => current.filter((_, i) => i !== index))}
+                      >
+                        Remove
+                      </button>
+                    </div>
+                    <div className="mt-3 flex items-center gap-3">
+                      {item.image ? (
+                        <img src={item.image} alt={item.name || "Module screenshot"} className="h-16 w-24 rounded-lg border border-black/10 object-cover" />
+                      ) : (
+                        <div className="flex h-16 w-24 items-center justify-center rounded-lg border border-dashed border-black/15 text-[10px] text-muted">
+                          No image
+                        </div>
+                      )}
+                      <div className="min-w-0">
+                        <label className="text-xs font-semibold text-ink">
+                          Screenshot
+                          <span className="ml-1 font-normal text-muted">(JPG/PNG/WebP under 5 MB — optional)</span>
+                        </label>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          disabled={item.uploading || uploading}
+                          onChange={(e) => {
+                            onModuleFile(index, e.target.files?.[0]);
+                            e.target.value = "";
+                          }}
+                          className="mt-1 block text-xs text-muted file:mr-3 file:rounded-full file:border file:border-black/10 file:bg-white file:px-3 file:py-1 file:text-xs file:font-semibold file:text-ink"
+                        />
+                        {item.uploading ? <p className="mt-1 text-xs text-[#a14b30]">Uploading…</p> : null}
+                      </div>
+                      {item.image ? (
+                        <button
+                          type="button"
+                          className="ml-auto rounded-full border border-black/10 px-3 py-1.5 text-xs text-muted transition hover:bg-black/[0.04]"
+                          onClick={() => setModule(index, { image: undefined })}
+                        >
+                          Clear image
+                        </button>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-4 text-xs text-muted">No modules yet — add the capabilities this project ships with.</p>
+            )}
           </div>
           <Field label="Tags (comma)"><input name="tags" defaultValue={existing?.tags.join(", ")} className={inputClass} /></Field>
           <Field label="Technologies (comma)"><input name="technologies" defaultValue={existing?.technologies.join(", ")} className={inputClass} /></Field>

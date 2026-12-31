@@ -314,6 +314,16 @@ export async function uploadProjectCover(file: File, projectId: string) {
   return uploadImage(file, "project-covers", projectId, { inlineFallback: "all" });
 }
 
+/**
+ * Module screenshots must always live in Storage — never inline. A data: URL
+ * stored on a module would be serialized into every page that lists the
+ * project (a ~124 KB inline cover already shipped once this way), so a
+ * storage failure surfaces as an error the admin can retry.
+ */
+export async function uploadModuleImage(file: File, projectId: string) {
+  return uploadImage(file, "project-covers", `${projectId}-modules`, { inlineFallback: "none" });
+}
+
 /** Same Storage folder + auth path as project covers (production rules already allow it). */
 export async function uploadBlogCover(file: File, postId: string) {
   return uploadImage(file, "project-covers", postId, { inlineFallback: "all" });

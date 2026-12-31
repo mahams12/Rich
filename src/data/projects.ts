@@ -468,6 +468,16 @@ export const projects: Project[] = [
     availability: "ready",
     support: "Webhook checklist included",
     visual: { kind: "module", mood: "gold", height: "medium" },
+    modules: [
+      {
+        name: "Payment integration",
+        summary: "Provider-ready payment flow — totals, success/failure states and webhook-friendly order events, without touching raw card data.",
+      },
+      {
+        name: "Order summary",
+        summary: "Line items, taxes, delivery estimates and promo flags rendered in a checkout layout customers trust.",
+      },
+    ],
   },
   {
     id: "p13",
