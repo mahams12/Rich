@@ -66,6 +66,9 @@ const nextConfig: NextConfig = {
     // Canonical homes for common legal-page URLs payment reviewers use.
     return [
       { source: "/blog", destination: "/blogs", permanent: true },
+      // Keep /blog/ -> /blogs a single hop — the trailing-slash rule below
+      // would otherwise bounce it through /blog first (a 2-hop chain).
+      { source: "/blog/", destination: "/blogs", permanent: true },
       { source: "/blog/:path*", destination: "/blogs/:path*", permanent: true },
       // Pakistan-specific cost guide was rewritten as the global pricing guide.
       { source: "/blogs/website-development-cost-in-pakistan", destination: "/blogs/website-development-cost-2026", permanent: true },
