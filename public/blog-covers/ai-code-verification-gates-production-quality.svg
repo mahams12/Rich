@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900">
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#171512"/><stop offset="1" stop-color="#302018"/></linearGradient><linearGradient id="gold" x2="1" y2="1"><stop stop-color="#ffb15c"/><stop offset="1" stop-color="#ef7131"/></linearGradient></defs>
+<rect width="1600" height="900" fill="url(#bg)"/><circle cx="1320" cy="160" r="300" fill="#f88733" opacity=".09"/><circle cx="220" cy="820" r="360" fill="#f88733" opacity=".06"/>
+<g fill="none" stroke="#f88733" opacity=".18"><path d="M0 680H1600M0 720H1600M0 760H1600M0 800H1600"/><path d="M1180 0V900M1220 0V900M1260 0V900M1300 0V900"/></g>
+<rect x="105" y="110" width="1390" height="680" rx="34" fill="#211d19" stroke="#5b3b28" stroke-width="2"/>
+<text x="165" y="205" fill="#f99a52" font-family="Arial,sans-serif" font-size="26" font-weight="700" letter-spacing="7">NOVEXAHUB • ENGINEERING INSIGHT</text>
+<text x="165" y="340" fill="#fff8f1" font-family="Arial,sans-serif" font-size="76" font-weight="700">AI writes faster.</text>
+<text x="165" y="430" fill="#fff8f1" font-family="Arial,sans-serif" font-size="76" font-weight="700">Can your team</text>
+<text x="165" y="520" fill="#f88733" font-family="Arial,sans-serif" font-size="76" font-weight="700">verify faster?</text>
+<g transform="translate(1110 300)"><rect width="250" height="300" rx="22" fill="#171512" stroke="#f88733" stroke-width="4"/><path d="M55 78h140M55 125h115M55 172h90" stroke="#f8e8dc" stroke-width="12" stroke-linecap="round" opacity=".75"/><circle cx="190" cy="220" r="48" fill="url(#gold)"/><path d="m166 220 17 17 34-39" fill="none" stroke="#21150e" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text x="165" y="690" fill="#d6c7ba" font-family="Arial,sans-serif" font-size="28">A practical production quality framework for AI-assisted software</text>
+<text x="165" y="745" fill="#a89a8e" font-family="Arial,sans-serif" font-size="20" letter-spacing="3">REQUIREMENTS  /  TESTS  /  SECURITY  /  HUMAN REVIEW</text>
+</svg>
