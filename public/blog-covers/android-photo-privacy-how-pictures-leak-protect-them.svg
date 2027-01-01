@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="675" viewBox="0 0 1200 675" role="img" aria-labelledby="title desc">
+<title id="title">Android photo privacy</title><desc id="desc">Original illustration of a smartphone photo gallery, location metadata and a privacy shield.</desc>
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#101a2c"/><stop offset="1" stop-color="#263b53"/></linearGradient>
+ <linearGradient id="accent" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9b45"/><stop offset="1" stop-color="#f05b3d"/></linearGradient>
+ <linearGradient id="shield" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#68d5c4"/><stop offset="1" stop-color="#279b92"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="16" stdDeviation="18" flood-color="#050b14" flood-opacity=".35"/></filter>
+</defs>
+<rect width="1200" height="675" rx="36" fill="url(#bg)"/>
+<circle cx="1030" cy="85" r="220" fill="#3c627a" opacity=".18"/><circle cx="130" cy="600" r="250" fill="#f18a42" opacity=".09"/>
+<g opacity=".18" stroke="#8bb0c4"><path d="M0 140H1200M0 540H1200M180 0V675M1020 0V675" stroke-dasharray="5 12"/></g>
+<g filter="url(#shadow)">
+ <rect x="125" y="112" width="360" height="450" rx="42" fill="#0a1220" stroke="#6e879b" stroke-width="5"/>
+ <rect x="145" y="154" width="320" height="365" rx="22" fill="#17283a"/>
+ <rect x="265" y="127" width="80" height="8" rx="4" fill="#6e879b"/>
+ <g>
+  <rect x="165" y="174" width="132" height="112" rx="12" fill="#36566c"/>
+  <circle cx="260" cy="203" r="17" fill="#ffc36b"/>
+  <path d="M170 272l46-48 32 29 22-20 22 28v13H170z" fill="#6cb9a6"/>
+  <rect x="313" y="174" width="132" height="112" rx="12" fill="#425c76"/>
+  <circle cx="410" cy="203" r="16" fill="#ffbd69"/>
+  <path d="M318 273l36-44 30 26 23-31 33 49z" fill="#81b8a0"/>
+  <rect x="165" y="301" width="132" height="112" rx="12" fill="#4d536d"/>
+  <circle cx="201" cy="329" r="15" fill="#ffb46a"/>
+  <path d="M170 399l42-49 25 25 26-27 29 39v26H170z" fill="#8bb9c2"/>
+  <rect x="313" y="301" width="132" height="112" rx="12" fill="#3c6270"/>
+  <circle cx="415" cy="329" r="14" fill="#ffca7b"/>
+  <path d="M318 400l40-45 28 23 24-31 35 43v23H318z" fill="#7ab6a0"/>
+ </g>
+ <rect x="165" y="432" width="280" height="64" rx="14" fill="#243d52"/>
+ <circle cx="195" cy="464" r="12" fill="#f58b48"/><path d="M191 464h8m-4-4v8" stroke="#17283a" stroke-width="2"/>
+ <text x="220" y="471" fill="#dbe7ed" font-family="Arial,sans-serif" font-size="18">PHOTO LIBRARY</text>
+</g>
+<g filter="url(#shadow)">
+ <path d="M760 150l150 55v111c0 110-72 177-150 214-78-37-150-104-150-214V205z" fill="url(#shield)" stroke="#b7f1e7" stroke-width="5"/>
+ <path d="M760 202l100 37v76c0 78-47 129-100 159-53-30-100-81-100-159v-76z" fill="#153e4a" opacity=".45"/>
+ <path d="M708 328l36 36 72-82" fill="none" stroke="#eafff8" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</g>
+<g transform="translate(955 355)" filter="url(#shadow)">
+ <path d="M0-80c-38 0-69 31-69 69 0 50 69 111 69 111S69 39 69-11C69-49 38-80 0-80z" fill="url(#accent)"/>
+ <circle cy="-12" r="23" fill="#fff2e7"/>
+ <circle cy="-12" r="9" fill="#f05b3d"/>
+</g>
+<g fill="#f7f5ef" font-family="Arial,sans-serif">
+ <text x="555" y="115" font-size="22" letter-spacing="5" fill="#8de0d2" font-weight="700">NOVEXAHUB • DIGITAL PRIVACY</text>
+ <text x="555" y="510" font-size="52" font-weight="700">YOUR PHOTOS.</text>
+ <text x="555" y="568" font-size="52" font-weight="700">YOUR PRIVACY?</text>
+ <text x="557" y="610" font-size="21" fill="#b8c8d4">The hidden risks behind everyday sharing</text>
+</g>
+<path d="M555 640H1090" stroke="url(#accent)" stroke-width="7" stroke-linecap="round"/>
+</svg>
