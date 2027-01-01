@@ -4497,7 +4497,7 @@ export const posts: BlogPost[] = [
       "## The takeaway",
       "Android has real security protections. The mistake is treating those protections as a guarantee that every photo, backup, shared link and metadata field is private. Review permissions, understand cloud copies, secure the account and device, keep software current, and inspect sensitive images before sending them. If you are building a mobile product that handles user media, design for least privilege and clear retention from the first release.",
       "NovexaHub helps teams plan and build mobile products with clear permission flows, secure media handling and maintainable app architecture. Explore our [mobile app development services](/mobile-app-development) or [contact the studio](/contact) to discuss your product requirements."
-    ].join("\\n\\n"),
+    ].join("\n\n"),
     featured: false,
     trending: false,
     status: "published",
