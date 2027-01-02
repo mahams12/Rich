@@ -4669,7 +4669,6 @@ export const posts: BlogPost[] = [
     createdAt: "2027-01-02T07:00:00.000Z",
     publishedAt: "2027-01-02T07:00:00.000Z",
   },
-,
   {
     id: "b73",
     slug: "enterprise-ai-agent-identity-machine-access-governance",
@@ -4744,7 +4743,7 @@ export const posts: BlogPost[] = [
       "- [Google Cloud: Service account best practices](https://cloud.google.com/iam/docs/best-practices-service-accounts)",
       "## Build AI workflows with clear security boundaries",
       "An enterprise agent should be designed around the business process, the data it can reach and the authority it may exercise. NovexaHub helps businesses scope and build custom software, AI-enabled workflows and connected web platforms with clear requirements and practical delivery controls. Explore our [AI automation services](/ai-automation) and [custom software development](/custom-software-development), then share the workflow, integrations and risk requirements you need to support."
-    ].join("\\n\\n"),
+    ].join("\n\n"),
     tags: ["AI agents", "enterprise security", "machine identity", "IAM", "workload identity"],
     keywords: ["AI agent security", "enterprise AI agent identity", "machine-to-machine authentication", "workload identity federation", "least privilege access", "AI agent governance", "secure agent integrations"],
     seoTitle: "Enterprise AI Agent Security & Identity Governance | NovexaHub",
