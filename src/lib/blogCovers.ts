@@ -4,6 +4,7 @@ import type { BlogPost } from "@/types";
 // Keep this map in the client bundle: BlogView uses it to render committed SVG covers
 // when catalog records omit a usable stored image URL.
 const fallbackCovers: Record<string, string> = {
+  "enterprise-passkey-deployment-guide": "/blog-covers/enterprise-passkey-deployment-guide.svg",
   "ai-code-verification-gates-production-quality": "/blog-covers/ai-code-verification-gates-production-quality.svg",
   "android-photo-privacy-how-pictures-leak-protect-them": "/blog-covers/android-photo-privacy-how-pictures-leak-protect-them.svg",
   "multi-agent-systems-enterprise-architecture-governance": "/blog-covers/multi-agent-systems-enterprise-architecture-governance.svg",
