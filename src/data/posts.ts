@@ -4504,7 +4504,7 @@ export const posts: BlogPost[] = [
     author: "NovexaHub Studio",
     createdAt: "2027-01-01T11:30:00.000Z",
     publishedAt: "2027-01-01T11:30:00.000Z"
-  },,
+  },
   {
     id: "b71",
     slug: "ai-code-verification-gates-production-quality",
